@@ -94,3 +94,29 @@ test("seletor de pacote: o bloco da marca e a barra alta não cortam a lista abe
   }
   assert.deepEqual(cortam, []);
 });
+
+/** As regras de um CSS que citam `classe`, com a @media de cada uma ("" fora de @media). */
+function regrasDe(texto: string, classe: string): Array<{ media: string; seletor: string; corpo: string }> {
+  const out: Array<{ media: string; seletor: string; corpo: string }> = [];
+  const ler = (css: string, media: string) => {
+    for (const [, seletor, corpo] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) if (seletor.includes(classe)) out.push({ media, seletor: seletor.trim(), corpo });
+  };
+  const limpo = texto.replace(/\/\*[\s\S]*?\*\//g, "");
+  const blocos = /@media\s+([^{]+)\{((?:[^{}]*\{[^{}]*\})*[^{}]*)\}/g;
+  for (const [, media, dentro] of limpo.matchAll(blocos)) ler(dentro, media.trim());
+  ler(limpo.replace(blocos, ""), "");
+  return out;
+}
+
+// Missões: uma rolagem só, a da página. Com a caixa presa no topo, ela cobre a lista em tela baixa
+// (celular deitado, janela baixa). A lista só rola por dentro em tela larga E alta, onde as duas cabem.
+test("Missões: a caixa de nova missão não gruda e a lista só rola por dentro em tela larga e alta", () => {
+  const css = readFileSync(join(UI, "estilo", "missoes.css"), "utf8");
+  for (const r of regrasDe(css, ".missoes-comando")) assert.doesNotMatch(r.corpo, /position\s*:\s*(sticky|fixed)/, `${r.media} ${r.seletor}`);
+  // Altura descontada da tela em px não acompanha o tamanho da caixa: o espaço que sobra é do flex.
+  for (const r of regrasDe(css, ".missoes-colunas")) assert.doesNotMatch(r.corpo, /height\s*:[^;]*(vv-altura|\d[sld]?vh)/, `${r.media} ${r.seletor}`);
+  const rolam = regrasDe(css, ".coluna-rolagem").filter((r) => /overflow(-y)?\s*:\s*(auto|scroll)/.test(r.corpo));
+  assert.equal(rolam.length, 1);
+  assert.match(rolam[0].media, /min-width:\s*1200px/);
+  assert.match(rolam[0].media, /min-height:\s*900px/);
+});
