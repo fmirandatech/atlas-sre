@@ -128,12 +128,14 @@
 .como-foi-agente { margin-top: 8px; }
 .como-foi-agente .rotulo { font: 600 11px var(--rotulo); letter-spacing: .12em; text-transform: var(--caixa); color: var(--texto-fraco); }
 
-/* ---- Missões: comando em cima, duas colunas que cabem na tela -----------------------
+/* ---- Missões: comando em cima, as colunas embaixo ------------------------------------
  * Até o tab: uma coluna por vez (abas Missões / Chamados) e o comando empilhado.
- * Na mesa: as duas colunas lado a lado e os controles à direita do campo. */
+ * Na mesa: as duas colunas lado a lado e os controles à direita do campo.
+ * Uma rolagem só, a da página: o comando sobe junto e a lista usa a tela toda. Só em tela larga
+ * e alta o comando fica à vista e cada coluna rola por dentro, no espaço que sobra (flex). */
 .missoes-tela { display: flex; flex-direction: column; gap: 10px; }
-/* No tel o comando não gruda no topo: com o campo e os controles empilhados, ele tomaria a tela. */
-.missoes-comando { position: static; z-index: 5; background: var(--painel); border-top: 4px solid var(--missao); border-radius: 0 0 var(--raio, 10px) var(--raio, 10px);
+/* O comando não gruda no topo: em tela baixa (celular deitado, janela baixa) ele cobriria a lista. */
+.missoes-comando { background: var(--painel); border-top: 4px solid var(--missao); border-radius: 0 0 var(--raio, 10px) var(--raio, 10px);
   padding: 10px 12px; box-shadow: 0 8px 16px -10px color-mix(in srgb, var(--sombra) 80%, transparent); }
 .comando-linha { display: flex; gap: 10px; flex-direction: column; align-items: stretch; }
 .comando-linha textarea { flex: 1; min-width: 0; resize: none; font-size: 15px; line-height: 1.4; }
@@ -145,20 +147,14 @@
 .comando-opcoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
 .missoes-comando .anexos-barra { margin-top: 2px; }
 .missoes-abas { display: flex; gap: 6px; }
-/* No tel as colunas crescem com o conteúdo e a página rola (sem rolagem dentro de rolagem). */
+/* As colunas crescem com o conteúdo e a página rola (sem rolagem dentro de rolagem). */
 .missoes-colunas { display: grid; grid-template-columns: 1fr; gap: 10px; }
-.missoes-colunas .coluna-rolagem { overflow-y: visible; }
-@media (min-width: 600px) {
-  .missoes-comando { position: sticky; top: var(--folga-topo, 0px); }
-  .missoes-colunas { height: calc(var(--vv-altura, 100vh) - 400px); min-height: 420px; }
-  .missoes-colunas .coluna-rolagem { overflow-y: auto; }
-}
 .missoes-colunas.uma { grid-template-columns: 1fr; }
 .missoes-colunas > div { min-height: 0; min-width: 0; display: flex; }
 .missoes-colunas.mostra-missoes .col-chamados, .missoes-colunas.mostra-chamados .col-missoes { display: none; }
 @media (min-width: 1200px) {
   .missoes-abas { display: none; }
-  .missoes-colunas { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); height: calc(var(--vv-altura, 100vh) - 380px); }
+  .missoes-colunas { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
   .missoes-colunas.uma { grid-template-columns: 1fr; }
   .missoes-colunas.mostra-missoes .col-chamados, .missoes-colunas.mostra-chamados .col-missoes { display: flex; }
   .comando-linha { flex-direction: row; align-items: flex-start; }
@@ -168,7 +164,14 @@
 .coluna-missoes { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
 .coluna-missoes > .corpo { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 0; }
 .coluna-topo { display: flex; flex-direction: column; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--linha); }
-.coluna-rolagem { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+.coluna-rolagem { flex: 1; min-height: 0; padding-right: 4px; }
+/* Tela larga e alta: a tela de Missões ocupa a altura do conteúdo e as colunas, o que sobra do comando.
+ * Se o comando crescer (mais opções, anexos), elas param em 320px e a página volta a rolar. */
+@media (min-width: 1200px) and (min-height: 900px) {
+  .troca-estacao:has(> .missoes-tela), .missoes-tela { height: 100%; }
+  .missoes-colunas { flex: 1 1 0; min-height: 320px; }
+  .coluna-rolagem { overflow-y: auto; overscroll-behavior: contain; }
+}
 .subtitulo-coluna, h3.subtitulo-coluna { margin: 4px 0 6px; font: 600 12px var(--rotulo); letter-spacing: .14em; text-transform: var(--caixa); color: var(--texto-fraco); }
 .subtitulo-coluna h3 { font: inherit; letter-spacing: inherit; }
 .cartao.pedindo { animation: borda-viva 2.4s ease-in-out infinite; }
