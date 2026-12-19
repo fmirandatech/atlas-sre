@@ -1,0 +1,10 @@
+[Unit]
+Description=Atlas SRE - executor nao-prod a cada 15 min (depois do sensor e do investigador)
+
+[Timer]
+OnCalendar=*:12/15
+Persistent=true
+Unit=atlas-executor.service
+
+[Install]
+WantedBy=timers.target

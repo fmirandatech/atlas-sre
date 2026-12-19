@@ -1,0 +1,62 @@
+/**
+ * Partida do atlas-entrada: banco próprio (atlas_entrada), segredos dos pacotes atrás da entrada,
+ * aviso de primeiro acesso enquanto não há conta, e o servidor (padrão 127.0.0.1:8780).
+ * Configuração: ~/.config/atlas/entrada.env (ATLAS_ENTRADA_ORIGEM, ATLAS_ENTRADA_ENDERECO, ATLAS_ENTRADA_PORTA,
+ * ATLAS_ENTRADA_PROXY_CONFIAVEL, ATLAS_ENTRADA_ORIGENS_EXTRAS) e ~/.config/atlas/secrets-entrada.env (usuário e senha do banco da entrada).
+ */
+import { armazemDoBanco } from "./armazem.ts";
+import { lerRegistro } from "../registro.ts";
+import * as c from "./contas.ts";
+import { abrirBanco } from "./banco.ts";
+import { segredoDoPacote } from "./segredo.ts";
+import { criarEntrada, origensExtras, type Armazem } from "./server.ts";
+
+const ORIGEM = (process.env.ATLAS_ENTRADA_ORIGEM || "http://localhost:8780").replace(/\/+$/, "");
+const ENDERECO = process.env.ATLAS_ENTRADA_ENDERECO || "127.0.0.1";
+const PORTA = Number(process.env.ATLAS_ENTRADA_PORTA || 8780);
+const PROXY = process.env.ATLAS_ENTRADA_PROXY_CONFIAVEL === "1";
+const EXTRAS = origensExtras(process.env.ATLAS_ENTRADA_ORIGENS_EXTRAS);
+
+const { q, fechar } = await abrirBanco();
+
+// Registro relido a cada pedido (barato; o admin registra pacote sem reiniciar a entrada). Erro = lista vazia, com log.
+let ultimoErro = "";
+const registro = () => {
+  try { const r = lerRegistro(); ultimoErro = ""; return r; }
+  catch (e: any) { if (e.message !== ultimoErro) console.error(`registro de pacotes: ${e.message}`); ultimoErro = e.message; return []; }
+};
+for (const p of registro()) if (p.atras_da_entrada) segredoDoPacote(p.id, true);
+
+if (!(await c.haContas(q))) {
+  const pelaTela = ["127.0.0.1", "::1", "localhost"].includes(ENDERECO) && !PROXY && !ORIGEM.startsWith("https://");
+  console.log(pelaTela
+    ? `primeiro acesso: abra ${ORIGEM}/ e defina o nome e a senha do administrador`
+    : "primeiro acesso: defina o administrador no servidor com: node src/entrada/admin.ts (a tela não cria administrador fora da máquina)");
+}
+
+const armazem: Armazem = armazemDoBanco(q, c);
+
+const { criarOnboarding, destinoDoPrimeiroAcesso } = await import("./onboarding.ts");
+const { homedir } = await import("node:os");
+const { execFile } = await import("node:child_process");
+const { CAMINHO_REGISTRO } = await import("../registro.ts");
+const { config: cfgAtlas } = await import("../config.ts");
+const depsOnb = {
+  home: homedir(), cfg: process.env.ATLAS_SEGREDOS_DIR || `${homedir()}/.config/atlas`, registro: CAMINHO_REGISTRO, raizAtlas: cfgAtlas.root, origem: ORIGEM,
+  lerRegistro: registro, segredo: (id: string) => segredoDoPacote(id, true),
+  systemctl: (a: string[]) => new Promise<string>((ok, erro) => execFile("systemctl", ["--user", ...a], { timeout: 15000 }, (e, so) => e ? erro(e) : ok(String(so)))),
+};
+const onboarding = { atender: criarOnboarding(depsOnb), destino: (c: any) => destinoDoPrimeiroAcesso(depsOnb, c) };
+
+// As páginas de login e de boas-vindas vestem o tema padrão da instalação (relido a cada página: barato).
+const { temaDaInstalacao } = await import("../temas/servidor.ts");
+const { lerTemaDaInstalacao } = await import("../config.ts");
+// Só o tema da instalação: embutido não lê pasta nenhuma; tema do usuário lê só a pasta dele, com cache.
+const temaDasPaginas = () => temaDaInstalacao(lerTemaDaInstalacao());
+
+const server = criarEntrada({ onboarding, temaDasPaginas,
+  armazem, registro, origem: ORIGEM, proxyConfiavel: PROXY, endereco: ENDERECO, porta: PORTA, extras: EXTRAS,
+  segredo: (id) => { const p = registro().find((r) => r.id === id); return p?.atras_da_entrada ? segredoDoPacote(id, true) : segredoDoPacote(id, false); },
+});
+server.listen(PORTA, ENDERECO, () => console.log(`atlas-entrada em http://${ENDERECO}:${PORTA} (origem pública ${ORIGEM})`));
+for (const s of ["SIGINT", "SIGTERM"] as const) process.on(s, () => server.close(() => void fechar().then(() => process.exit(0))));

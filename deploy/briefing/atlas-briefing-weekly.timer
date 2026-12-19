@@ -1,0 +1,11 @@
+[Unit]
+Description=Atlas SRE - fechamento da semana
+
+[Timer]
+OnCalendar=Fri 17:00
+Persistent=true
+RandomizedDelaySec=120
+Unit=atlas-briefing-weekly.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,267 @@
+/*
+ * Missões, a tela da missão, aprovações, chamados, progresso ao vivo, entrega e anexos.
+ * Dono: frente B.
+ */
+
+/* Quadro de missões: os cartões em andamento ficam numa coluna no tel, em duas no tab e, da
+ * mesa em diante, em quantas couberem com ao menos 28rem (na mesa comum, uma; no ultrawide, várias).
+ * O espaço entre linhas continua sendo a margem do .cartao. */
+.andamento-cartoes { grid-template-columns: minmax(0, 1fr); gap: 0 10px; }
+@media (min-width: 600px) { .andamento-cartoes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .andamento-cartoes { grid-template-columns: repeat(auto-fill, minmax(min(100%, 28rem), 1fr)); } }
+.andamento-cartoes > .cartao { min-width: 0; }
+
+/* pedido de permissão */
+.aprovacao { border: 1.5px solid var(--aguardo); border-radius: 10px; padding: 10px 12px; background: color-mix(in srgb, var(--aguardo) 7%, var(--casco)); }
+.aprovacao h4 { margin: 0 0 6px; color: var(--aguardo); letter-spacing: 0.12em; text-transform: var(--caixa); font-size: 13px; }
+/* Observação e botões: no tel, um por linha e na largura inteira; do tab em diante, numa linha só. */
+.aprovacao-botoes { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.aprovacao-botoes input { width: 100%; box-sizing: border-box; }
+.aprovacao-botoes .pilula { justify-content: center; text-align: center; }
+@media (min-width: 600px) {
+  .aprovacao-botoes { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .aprovacao-botoes input { flex: 1; min-width: 180px; width: auto; }
+}
+.explica-sempre { margin-top: 6px; }
+/* Destaque rápido ao chegar num pedido pela tripulação. */
+.aprovacao.destaque { outline: 2px solid var(--frota); outline-offset: 4px; transition: outline-color .3s; }
+
+/* Missões: chamados em seu nome */
+.chamados-acoes { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.chamados-lista { max-height: 560px; overflow-y: auto; padding-right: 4px; }
+.chamado-linha { display: grid; grid-template-columns: auto auto 1fr; gap: 10px; align-items: start; padding: 8px 6px;
+  border-bottom: 1px solid var(--linha); border-left: 3px solid transparent; }
+.chamado-linha.marcado { border-left-color: var(--missao); background: color-mix(in srgb, var(--missao) 8%, transparent); }
+.chamado-linha input[type=checkbox] { width: auto; margin-top: 4px; }
+.chamado-linha .lampada { margin-top: 6px; }
+.chamado-linha .titulo { font-weight: 600; font-size: 15px; }
+.chamado-linha .botoes { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-start; grid-column: 1 / -1; }
+@media (min-width: 1200px) {
+  .chamado-linha { grid-template-columns: auto auto 1fr auto; }
+  .chamado-linha .botoes { grid-column: auto; justify-content: flex-end; }
+}
+
+/* Missão de follow-up: tela de decisão enxuta */
+.decisao-topo { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.decisao-topo .proximo { flex: 1; min-width: min(100%, 260px); font-size: 17px; font-weight: 600; }
+.decisao-topo .proximo .rotulo, .decisao-bloco .rotulo { display: block; font: 700 11px var(--rotulo); letter-spacing: 0.2em; text-transform: var(--caixa); color: var(--texto-fraco); margin-bottom: 4px; }
+.decisao-bloco { margin-bottom: 10px; }
+.decisao-bloco textarea { font: 14px var(--dado); line-height: 1.5; }
+.decisao-botoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.decisao-detalhe, .decisao-mais details { border-top: 1px solid var(--linha); padding: 8px 0; }
+.decisao-detalhe summary, .decisao-mais summary { cursor: pointer; font: 700 12px var(--rotulo); letter-spacing: 0.18em; text-transform: var(--caixa); color: var(--texto-fraco); }
+.decisao-detalhe[open] summary, .decisao-mais details[open] summary { color: var(--saude); margin-bottom: 8px; }
+.decisao-mais { background: var(--painel); border-radius: 10px; padding: 4px 14px; }
+.decisao-topo { align-items: stretch; }
+.veredito { flex: 0 1 380px; border-left: 4px solid var(--cor); background: var(--painel-2); padding: 6px 12px; border-radius: 0 8px 8px 0; font-weight: 600; color: var(--cor); }
+.veredito .rotulo { display: block; font: 700 11px var(--rotulo); letter-spacing: 0.2em; text-transform: var(--caixa); color: var(--texto-fraco); margin-bottom: 2px; }
+
+/* ---- Anexos de missão ---- */
+.area-anexos { display: flex; flex-direction: column; gap: 6px; border: 1px dashed transparent; border-radius: 8px; transition: border-color .15s, background .15s; text-transform: none; letter-spacing: 0; }
+.area-anexos.sobre { border-color: var(--missao); background: color-mix(in srgb, var(--missao) 8%, transparent); }
+.area-anexos textarea { width: 100%; box-sizing: border-box; }
+.anexos-barra { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.anexos-lista { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.anexo-miniatura { position: relative; display: flex; gap: 8px; align-items: center; max-width: 260px; padding: 4px 26px 4px 4px; border: 1px solid var(--linha);
+  border-radius: 8px; background: var(--painel-2); color: var(--texto); text-decoration: none; text-transform: none; letter-spacing: 0; font-size: 13px; }
+.anexo-miniatura img { width: 56px; height: 40px; object-fit: cover; border-radius: 4px; flex: none; }
+.anexo-miniatura .icone { width: 56px; height: 40px; display: grid; place-items: center; border-radius: 4px; flex: none; font: 600 11px var(--dado); color: var(--missao); background: color-mix(in srgb, var(--missao) 12%, transparent); }
+.anexo-miniatura .info { min-width: 0; }
+.anexo-miniatura .nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+.anexo-miniatura.enviando { opacity: .65; }
+.anexo-miniatura.erro { border-color: var(--alerta); }
+.anexo-miniatura .tirar { position: absolute; top: 2px; right: 4px; background: none; border: 0; color: var(--texto-fraco); font-size: 16px; cursor: pointer; line-height: 1; }
+.anexo-miniatura .tirar:hover { color: var(--alerta); }
+
+/* ---- Progresso ao vivo da missão ---- */
+.progresso { margin-top: 10px; border-radius: 10px; }
+.progresso.vivo { padding: 10px 12px; background: color-mix(in srgb, var(--missao) 7%, var(--painel-2)); border: 1px solid color-mix(in srgb, var(--missao) 45%, transparent);
+  animation: borda-viva 2.4s ease-in-out infinite; }
+.progresso.fim { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; animation: entra .35s ease-out; }
+.progresso-topo { display: flex; gap: 12px; align-items: center; }
+.ao-vivo { display: inline-flex; gap: 6px; align-items: center; font: 600 11px var(--dado); letter-spacing: .14em; text-transform: var(--caixa); color: var(--alerta); }
+.ao-vivo i { width: 8px; height: 8px; border-radius: 50%; background: var(--alerta); box-shadow: 0 0 0 0 var(--alerta); animation: batida 1.4s ease-out infinite; }
+@keyframes batida { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--alerta) 70%, transparent); } 70% { box-shadow: 0 0 0 9px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+.cronometro { font-size: 18px; color: var(--texto); }
+.fases { display: flex; gap: 0; list-style: none; padding: 0; margin: 10px 0 8px; flex-wrap: wrap; }
+.fases li { position: relative; flex: 1 1 0; min-width: 110px; padding: 6px 8px 4px; font: 600 11px var(--rotulo); letter-spacing: .1em; text-transform: var(--caixa);
+  color: var(--texto-fraco); border-top: 3px solid var(--linha); }
+.fases li.feita { color: var(--texto); border-top-color: var(--missao); }
+.fases li.atual { color: var(--missao); border-top-color: var(--missao); }
+.fases li.atual::before { content: ""; position: absolute; top: -3px; left: 0; height: 3px; width: 100%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--brilho) 53%, transparent), transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: varre 1.6s linear infinite; }
+.agora { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.agora .rotulo, .ultima-fala .rotulo { font: 600 11px var(--rotulo); letter-spacing: .12em; text-transform: var(--caixa); color: var(--texto-fraco); }
+.agora .frase { font-size: 16px; font-weight: 600; animation: acende .5s ease-out; }
+.agora .frase::after { content: "▍"; margin-left: 2px; color: var(--missao); animation: pulso 1s steps(2) infinite; }
+.progresso .varredura { margin: 8px 0; }
+.raias { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 8px; margin: 6px 0; }
+.raia { padding: 6px 10px; border-radius: 8px; border-left: 3px solid var(--saude); background: var(--painel); }
+.raia.viva { animation: borda-raia 1.8s ease-in-out infinite; }
+@keyframes borda-raia { 50% { border-left-color: transparent; } }
+.raia.feita { border-left-color: var(--ok); opacity: .8; }
+.raia-cab { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
+.raia-tarefa { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.passos { list-style: none; padding: 0; margin: 6px 0; font-size: 13px; }
+.passos li { display: flex; gap: 8px; align-items: center; padding: 3px 0; animation: entra .3s ease-out; }
+.passos li > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.passos .icone { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.passos .rodando .icone { border: 2px solid var(--missao); border-right-color: transparent; animation: gira .8s linear infinite; }
+.passos .ok .icone { background: var(--ok); }
+.passos .erro .icone { background: var(--alerta); }
+.ultima-fala { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--linha); color: var(--texto-fraco); }
+@media (prefers-reduced-motion: reduce) {
+  .progresso.vivo, .ao-vivo i, .fases li.atual::before, .agora .frase::after, .raia.viva, .passos .rodando .icone { animation: none; }
+}
+.cartao-agora { display: flex; gap: 6px; align-items: center; margin-top: 6px; min-width: 0; }
+.cartao-agora .faz { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texto); }
+
+/* ---- Entrega da missão e "ver como foi" ---- */
+.entrega { margin-top: 10px; padding: 8px 10px; border-left: 3px solid var(--cor); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--cor) 8%, transparent); font-size: 14px; }
+.entrega ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
+.entrega li.erro { color: var(--alerta); }
+.progresso.fim { flex-wrap: wrap; }
+.como-foi { flex: 1 1 100%; margin-top: 8px; padding: 10px; border-radius: 8px; background: var(--painel-2); animation: entra .3s ease-out; }
+.barra-fases { display: flex; gap: 2px; margin-bottom: 10px; min-height: 30px; overflow-x: auto; }
+.barra-fases span { flex-basis: 0; min-width: 90px; padding: 4px 6px; font-size: 11px; background: color-mix(in srgb, var(--missao) 22%, transparent); border-top: 3px solid var(--missao); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.barra-fases b { font: 600 10px var(--rotulo); letter-spacing: .08em; text-transform: var(--caixa); }
+.como-foi-agente { margin-top: 8px; }
+.como-foi-agente .rotulo { font: 600 11px var(--rotulo); letter-spacing: .12em; text-transform: var(--caixa); color: var(--texto-fraco); }
+
+/* ---- Missões: comando em cima, duas colunas que cabem na tela -----------------------
+ * Até o tab: uma coluna por vez (abas Missões / Chamados) e o comando empilhado.
+ * Na mesa: as duas colunas lado a lado e os controles à direita do campo. */
+.missoes-tela { display: flex; flex-direction: column; gap: 10px; }
+/* No tel o comando não gruda no topo: com o campo e os controles empilhados, ele tomaria a tela. */
+.missoes-comando { position: static; z-index: 5; background: var(--painel); border-top: 4px solid var(--missao); border-radius: 0 0 var(--raio, 10px) var(--raio, 10px);
+  padding: 10px 12px; box-shadow: 0 8px 16px -10px color-mix(in srgb, var(--sombra) 80%, transparent); }
+.comando-linha { display: flex; gap: 10px; flex-direction: column; align-items: stretch; }
+.comando-linha textarea { flex: 1; min-width: 0; resize: none; font-size: 15px; line-height: 1.4; }
+.comando-controles { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-start; max-width: none; }
+.comando-controles select { max-width: 230px; }
+.mais-opcoes { background: none; border: 0; color: var(--texto-fraco); font-size: 12px; cursor: pointer; text-decoration: underline dotted; }
+/* Antes, uma regra solta de 4 colunas fixas vinha depois da media query e anulava as 2 colunas
+ * do celular (a tela de Missões transbordava). Agora: 2 colunas até o tab, 4 + resto na mesa. */
+.comando-opcoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+.missoes-comando .anexos-barra { margin-top: 2px; }
+.missoes-abas { display: flex; gap: 6px; }
+/* No tel as colunas crescem com o conteúdo e a página rola (sem rolagem dentro de rolagem). */
+.missoes-colunas { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.missoes-colunas .coluna-rolagem { overflow-y: visible; }
+@media (min-width: 600px) {
+  .missoes-comando { position: sticky; top: var(--folga-topo, 0px); }
+  .missoes-colunas { height: calc(var(--vv-altura, 100vh) - 400px); min-height: 420px; }
+  .missoes-colunas .coluna-rolagem { overflow-y: auto; }
+}
+.missoes-colunas.uma { grid-template-columns: 1fr; }
+.missoes-colunas > div { min-height: 0; min-width: 0; display: flex; }
+.missoes-colunas.mostra-missoes .col-chamados, .missoes-colunas.mostra-chamados .col-missoes { display: none; }
+@media (min-width: 1200px) {
+  .missoes-abas { display: none; }
+  .missoes-colunas { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); height: calc(var(--vv-altura, 100vh) - 380px); }
+  .missoes-colunas.uma { grid-template-columns: 1fr; }
+  .missoes-colunas.mostra-missoes .col-chamados, .missoes-colunas.mostra-chamados .col-missoes { display: flex; }
+  .comando-linha { flex-direction: row; align-items: flex-start; }
+  .comando-controles { justify-content: flex-end; max-width: 46%; }
+  .comando-opcoes { grid-template-columns: repeat(4, minmax(140px, 200px)) 1fr; }
+}
+.coluna-missoes { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.coluna-missoes > .corpo { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 0; }
+.coluna-topo { display: flex; flex-direction: column; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--linha); }
+.coluna-rolagem { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+.subtitulo-coluna, h3.subtitulo-coluna { margin: 4px 0 6px; font: 600 12px var(--rotulo); letter-spacing: .14em; text-transform: var(--caixa); color: var(--texto-fraco); }
+.subtitulo-coluna h3 { font: inherit; letter-spacing: inherit; }
+.cartao.pedindo { animation: borda-viva 2.4s ease-in-out infinite; }
+.recentes { display: flex; flex-direction: column; }
+.recente { display: flex; gap: 8px; align-items: center; padding: 6px 4px; border-bottom: 1px solid var(--linha); color: var(--texto); text-decoration: none; min-width: 0; }
+.recente:hover { background: color-mix(in srgb, var(--texto) 5%, transparent); }
+.recente .tit { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recente .etiqueta { margin-top: 0 !important; }
+.recente .quando { white-space: nowrap; }
+.busca-coluna { width: 100%; box-sizing: border-box; background: color-mix(in srgb, var(--brilho) 4%, transparent); color: var(--texto); border: 1px solid var(--linha); border-radius: 8px; padding: 5px 9px; font: 13px inherit; }
+/* No toque, 16 px no campo de busca, para o iOS não dar zoom no foco. */
+@media (pointer: coarse) { .busca-coluna { font-size: 16px; } }
+.link-lote { background: none; border: 0; padding: 0; color: var(--missao); font-size: 12px; cursor: pointer; text-align: left; text-decoration: underline dotted; }
+.chip.icone-atualizar { font-size: 14px; padding: 0 8px; }
+.chamado-compacto { border-bottom: 1px solid var(--linha); border-left: 3px solid transparent; }
+.chamado-compacto.marcado { border-left-color: var(--missao); background: color-mix(in srgb, var(--missao) 8%, transparent); }
+.chamado-compacto.aberto { background: color-mix(in srgb, var(--texto) 4%, transparent); }
+.chamado-compacto .cabeca { display: flex; gap: 8px; align-items: center; padding: 6px 4px; cursor: pointer; min-width: 0; }
+.chamado-compacto .cabeca input[type=checkbox] { width: auto; margin: 0; }
+.chamado-compacto .chave { white-space: nowrap; }
+.chamado-compacto .tit { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.chamado-compacto .dias { font: 12px var(--dado); white-space: nowrap; }
+.chamado-compacto .detalhe { padding: 2px 8px 10px 30px; }
+.lote-barra { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 4px 2px; border-top: 1px solid var(--missao); font-size: 13px; animation: entra .25s ease-out; }
+@media (prefers-reduced-motion: reduce) { .cartao.pedindo { animation: none; } }
+
+/* cabeçalho da barra de comando: deixa claro que ali se despacha uma missão */
+.comando-cab { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; margin-bottom: 8px; }
+.comando-cab h2 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: 0.16em; text-transform: var(--caixa); color: var(--missao); }
+.comando-cab h2::before { content: "›"; margin-right: 8px; animation: pulso 1.6s ease-in-out infinite; }
+.comando-cab .atalhos { margin-left: auto; font-size: 12px; color: var(--texto-fraco); }
+.missoes-comando textarea:focus { outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--missao) 60%, transparent); }
+@media (prefers-reduced-motion: reduce) { .comando-cab h2::before { animation: none; } }
+
+.dica-autonomia { margin-top: 6px; }
+.plano-texto { max-height: 420px; overflow: auto; padding: 8px 10px; border-left: 3px solid var(--aguardo); background: var(--painel-2); border-radius: 0 8px 8px 0; }
+
+.missao-pronta { padding: 8px 10px; border-left: 3px solid var(--missao); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--missao) 8%, transparent); }
+.missao-pronta .rotulo { font: 600 11px var(--rotulo); letter-spacing: .12em; text-transform: var(--caixa); color: var(--missao); margin-bottom: 2px; }
+
+/* Balão de diálogo da missão ao vivo (RPG de Super Nintendo): fala digitada, sem histórico. */
+.balao { position: relative; margin: 14px 0 6px; padding: 14px 18px 12px; border-radius: 10px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--missao) 14%, var(--painel-2)), var(--painel-2));
+  border: 2px solid var(--missao); box-shadow: inset 0 0 0 3px var(--painel-2), inset 0 0 0 4px color-mix(in srgb, var(--missao) 45%, transparent);
+  animation: balao-pagina .22s ease-out; }
+@keyframes balao-pagina { from { opacity: 0; transform: translateY(4px); } }
+.balao-nome { position: absolute; top: -11px; left: 14px; padding: 1px 10px; border-radius: 6px; background: var(--missao); color: var(--sobre-cor);
+  font: 700 11px var(--rotulo); letter-spacing: .14em; text-transform: var(--caixa); }
+/* 3 linhas fixas; se a fala passar, ancora embaixo: some o começo e fica a frase que está sendo dita. */
+.balao-texto { margin: 0; font-size: 17px; line-height: 1.5; height: calc(1.5em * 3); overflow: hidden;
+  display: flex; flex-direction: column; justify-content: flex-start; }
+.balao-texto.transborda { justify-content: flex-end; }
+.balao-cursor { color: var(--missao); margin-left: 1px; animation: pulso 1s steps(2) infinite; }
+.balao-seta { position: absolute; right: 14px; bottom: 6px; color: var(--missao); font-size: 12px; animation: balao-seta 1s ease-in-out infinite; }
+@keyframes balao-seta { 50% { transform: translateY(3px); opacity: .5; } }
+.agora.placa .frase { font-size: 13px; font-weight: 500; color: var(--texto-fraco); }
+@media (prefers-reduced-motion: reduce) { .balao, .balao-cursor, .balao-seta { animation: none; } }
+
+/* Modo livre: sem perguntar. */
+select.modo-livre { border-color: var(--alerta-vivo) !important; color: var(--alerta-claro); }
+.aviso-livre { color: var(--alerta-claro); text-transform: none; letter-spacing: 0; }
+
+/* Toque: alvos de 44 px nos botões soltos de Missões (links de lote, mais opções, linha do chamado). */
+@media (pointer: coarse) {
+  .mais-opcoes, .link-lote { min-height: var(--alvo-toque, 44px); }
+  .chamado-compacto .cabeca { min-height: var(--alvo-toque, 44px); }
+  .recente { min-height: var(--alvo-toque, 44px); }
+  .anexo-miniatura .tirar { min-width: 32px; min-height: 32px; }
+}
+
+/* ---- tema padrão (moldura reta): a caixa de comando é um cartão; o pedido ocupa a largura toda e
+   os controles ficam numa linha embaixo, com o botão de despachar no fim ------------------------- */
+:root[data-moldura="reta"] .missoes-comando { background: var(--painel); border: 1px solid var(--p-borda); border-radius: var(--raio); padding: 16px 18px 18px; box-shadow: var(--p-realce), var(--p-sombra); }
+:root[data-moldura="reta"] .comando-cab { padding-bottom: 12px; margin: 0 -18px 14px; padding-inline: 18px; border-bottom: 1px solid var(--p-borda); }
+:root[data-moldura="reta"] .comando-cab h2 { font-size: var(--p-titulo); font-weight: 700; color: var(--texto); }
+:root[data-moldura="reta"] .comando-cab h2::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 10px; border-radius: 3px; background: var(--missao); vertical-align: 1px; animation: none; }
+:root[data-moldura="reta"] .comando-linha { flex-direction: column; align-items: stretch; gap: 12px; }
+:root[data-moldura="reta"] .comando-linha textarea { min-height: 92px; font-size: 15.5px; }
+:root[data-moldura="reta"] .comando-controles { max-width: none; justify-content: flex-start; gap: 10px; }
+:root[data-moldura="reta"] .comando-controles select { flex: 1 1 200px; max-width: 320px; }
+:root[data-moldura="reta"] .comando-controles .pilula { order: 3; margin-left: auto; min-width: 140px; }
+:root[data-moldura="reta"] .comando-controles .mais-opcoes { order: 2; }
+:root[data-moldura="reta"] .missoes-comando textarea:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--frota) 30%, transparent); }
+:root[data-moldura="reta"] .mais-opcoes { font-size: 13.5px; color: var(--texto-fraco); }
+:root[data-moldura="reta"] .aprovacao { border: 1px solid color-mix(in srgb, var(--aguardo) 55%, transparent); border-left: 4px solid var(--aguardo); border-radius: var(--raio); padding: 14px 16px;
+  background: color-mix(in srgb, var(--aguardo) 8%, var(--painel)); }
+:root[data-moldura="reta"] .aprovacao h4 { font-size: 15px; font-weight: 700; }
+:root[data-moldura="reta"] .veredito, :root[data-moldura="reta"] .entrega, :root[data-moldura="reta"] .plano-texto, :root[data-moldura="reta"] .missao-pronta, :root[data-moldura="reta"] .raia {
+  border-radius: 0 var(--p-raio-peq) var(--p-raio-peq) 0; }
+:root[data-moldura="reta"] .fases li { font-weight: 650; font-size: 12.5px; }
+:root[data-moldura="reta"] .chamado-linha, :root[data-moldura="reta"] .chamado-compacto, :root[data-moldura="reta"] .recente { border-bottom-color: var(--p-borda); }
+:root[data-moldura="reta"] .subtitulo-coluna, :root[data-moldura="reta"] h3.subtitulo-coluna { font-size: 13px; font-weight: 700; color: var(--texto-fraco); }
+:root[data-moldura="reta"] .busca-coluna { background: var(--campo); border-color: var(--p-borda-forte); }
+:root[data-moldura="reta"] .balao { border-width: 1px; box-shadow: none; border-color: color-mix(in srgb, var(--missao) 55%, transparent); border-radius: var(--raio); background: color-mix(in srgb, var(--missao) 8%, var(--painel-2)); }
+:root[data-moldura="reta"] .balao-nome { border-radius: 6px; font-weight: 700; }
+:root[data-moldura="reta"] .ultima-fala { border-top-style: solid; border-top-color: var(--p-borda); }

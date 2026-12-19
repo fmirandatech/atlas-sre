@@ -1,0 +1,13 @@
+# Caddy na frente da entrada única, numa VPS: o certificado sai sozinho (Let's Encrypt) só com o nome do domínio.
+# Aponte o DNS do domínio (um registro A comum, sem curinga) para a VPS, defina ATLAS_DOMINIO e rode o Caddy.
+# Na entrada (~/.config/atlas/entrada.env):
+#   ATLAS_ENTRADA_ORIGEM=https://<o mesmo domínio>
+#   ATLAS_ENTRADA_PROXY_CONFIAVEL=1
+# e deixe a entrada em 127.0.0.1:8780 (o Caddy é quem fala com a internet).
+{$ATLAS_DOMINIO} {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8780 {
+		# a transmissão ao vivo (SSE) não pode ficar em buffer
+		flush_interval -1
+	}
+}

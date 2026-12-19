@@ -1,0 +1,19 @@
+[Unit]
+Description=Atlas SRE - fechamento da semana
+
+[Service]
+Type=oneshot
+@AMBIENTE@
+EnvironmentFile=-%h/.config/atlas/secrets.env
+WorkingDirectory=@RAIZ@
+Environment=HOME=%h
+# PATH explícito: o systemd não carrega o shell. ansible-inventory vem de ~/.local/bin.
+Environment=PATH=@PATH@
+Environment=NODE_ENV=production
+StandardOutput=journal
+StandardError=journal
+TimeoutStartSec=2400
+ExecStart=@NODE@ @RAIZ@/src/briefing/main.ts weekly
+
+[Install]
+WantedBy=default.target

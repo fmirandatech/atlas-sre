@@ -1,0 +1,123 @@
+/*
+ * As outras estações: Diário de bordo, Esteira, Trilha, Comunicações, Encaminhamentos, Registros
+ * e Executor. Dono: frente C. Mobile first: a regra solta vale no tel, e os cortes a ajustam.
+ */
+
+/* ---- peças das estações -------------------------------------------------------------
+ * .inteira-no-tab: um c4 ou c5 que no tab ficaria sozinho na meia largura ocupa a linha toda;
+ * da mesa em diante volta à largura de sempre.
+ * .filtros-rolam: no tel, os filtros ficam numa linha só que rola de lado; do tab em diante, quebram. */
+@media (min-width: 600px) { .grade > .inteira-no-tab { grid-column: span 12; } }
+@media (min-width: 1200px) { .grade > .inteira-no-tab.c4 { grid-column: span 4; } .grade > .inteira-no-tab.c5 { grid-column: span 5; } }
+@media (min-width: 2560px) { .grade > .inteira-no-tab.c4 { grid-column: span 8; } .grade > .inteira-no-tab.c5 { grid-column: span 10; } }
+.filtros-rolam { max-width: 100%; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; padding-bottom: 4px; }
+.filtros-rolam > * { flex-shrink: 0; }
+@media (min-width: 600px) {
+  .filtros-rolam { max-width: none; flex-wrap: wrap; overflow-x: visible; padding-bottom: 0; }
+  .filtros-rolam > * { flex-shrink: 1; }
+}
+
+/* ---- Diário de bordo ----
+ * Na mesa, lista e leitor lado a lado, cada um com a sua rolagem. No tel e no tab, um painel por
+ * vez (.lendo mostra o leitor), na largura toda e sem rolagem dentro da rolagem. */
+.diario .painel .corpo { min-height: 0; }
+.diario.lendo > .diario-lista, .diario:not(.lendo) > .diario-leitor { display: none; }
+@media (min-width: 1200px) {
+  .grade.diario > .diario-lista, .grade.diario > .diario-leitor { display: flex; }
+  .diario-a-lista { display: none; }
+}
+/* Os filtros: a busca na linha de cima e os chips numa linha que rola (no tel); quebram do tab em diante. */
+.filtros-diario { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-bottom: 10px; }
+.filtros-diario .grupo-filtro { display: flex; gap: 4px; flex-wrap: nowrap; align-items: center; }
+.filtros-diario .rotulo { font: 600 11px var(--rotulo); letter-spacing: .1em; text-transform: var(--caixa); color: var(--texto-fraco); margin-right: 2px; }
+.diario-chips { display: flex; gap: 6px 14px; align-items: center; width: 100%; }
+@media (min-width: 600px) {
+  .diario-chips { display: contents; }
+  .filtros-diario .grupo-filtro { flex-wrap: wrap; }
+}
+.busca-diario { flex: 1 1 100%; background: color-mix(in srgb, var(--brilho) 4%, transparent); color: var(--texto); border: 1px solid var(--linha); border-radius: 8px; padding: 6px 10px; font: 14px inherit; }
+.linha-tempo { padding-right: 4px; }
+.dia-diario { margin-bottom: 10px; }
+.dia-cab { position: sticky; top: var(--folga-topo, 0px); z-index: 1; display: flex; gap: 10px; align-items: baseline; padding: 6px 0 4px; background: var(--painel); border-bottom: 1px solid var(--linha); }
+.dia-cab .marca-dia { font: 600 13px var(--dado); color: var(--comms); letter-spacing: .08em; }
+.dia-cab .fraco { text-transform: capitalize; }
+.entrada-diario { display: block; width: 100%; text-align: left; background: transparent; border: 0; border-left: 3px solid color-mix(in srgb, var(--cor) 55%, transparent);
+  color: var(--texto); padding: 7px 10px; margin: 4px 0; border-radius: 0 8px 8px 0; cursor: pointer; font: inherit; }
+.entrada-diario:hover { background: color-mix(in srgb, var(--cor) 8%, transparent); }
+.entrada-diario.atual { background: color-mix(in srgb, var(--cor) 16%, transparent); border-left-color: var(--cor); }
+.entrada-diario .topo { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.entrada-diario .hora { color: var(--texto-fraco); font-size: 12px; }
+.entrada-diario .tit { font-weight: 600; margin-top: 2px; }
+.entrada-diario .res { color: var(--texto-fraco); font-size: 13px; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.entrada-diario .chave { font: 12px var(--dado); color: var(--saude); }
+.entrada-diario .chave:hover { text-decoration: underline; }
+.selo-plat { font: 600 10px var(--dado); text-transform: var(--caixa); letter-spacing: .08em; color: var(--cor); border: 1px solid color-mix(in srgb, var(--cor) 60%, transparent); border-radius: 7px; padding: 0 6px; }
+.leitor-nota { padding-right: 6px; }
+@media (min-width: 1200px) {
+  .linha-tempo { max-height: calc(100vh - 290px); overflow: auto; }
+  .leitor-nota { max-height: calc(100vh - 210px); overflow: auto; }
+}
+.leitor-barra { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; position: sticky; top: var(--folga-topo, 0px); background: var(--painel); padding-bottom: 6px; z-index: 1; }
+.leitor-titulo { font: 600 20px var(--rotulo); letter-spacing: .04em; margin: 8px 0 4px; }
+.leitor-meta { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+
+/* ---- Estação Esteira ---- */
+.esteira-topo { display: flex; gap: 16px; flex-wrap: wrap; align-items: baseline; }
+.selo.esteira-classe { margin-left: 0; min-width: 62px; text-align: center; color: var(--cor); background: color-mix(in srgb, var(--cor) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cor) 45%, transparent); }
+.esteira-erro { white-space: pre-wrap; word-break: break-word; font-size: 12.5px; }
+.esteira-log { max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 11.5px; }
+.esteira-linha.apagada { opacity: 0.6; }
+/* No tel a cabeça da falha vira cartão: classe e nome na linha de cima, quando e quem embaixo. */
+.alerta-linha.esteira-linha > .cabeca { flex-wrap: wrap; row-gap: 2px; }
+.alerta-linha.esteira-linha .tit { flex: 1 1 0; }
+.alerta-linha.esteira-linha .quando { flex-basis: 100%; margin-left: 0; white-space: normal; }
+.alerta-linha.esteira-linha .detalhe { padding-left: 4px; }
+@media (min-width: 600px) {
+  .alerta-linha.esteira-linha > .cabeca { flex-wrap: nowrap; }
+  .alerta-linha.esteira-linha .tit { flex: 0 1 auto; }
+  .alerta-linha.esteira-linha .quando { flex-basis: auto; margin-left: auto; white-space: nowrap; }
+  .alerta-linha.esteira-linha .detalhe { padding-left: 26px; }
+}
+.esteira-analise { margin-top: 8px; padding: 8px 10px; border-left: 2px solid var(--saude); background: color-mix(in srgb, var(--saude) 6%, transparent); border-radius: 0 6px 6px 0; }
+
+/* ---- Trilha (plano 6B): no tel, hora e tipo numa linha e o que foi feito embaixo ---- */
+.trilha { display: grid; gap: 2px; font-size: 13px; }
+.trilha-linha { display: grid; grid-template-columns: 60px 1fr; gap: 8px; padding: 4px 6px; border-bottom: 1px solid color-mix(in srgb, var(--brilho) 5%, transparent); align-items: start; }
+.trilha-linha.com-erro { background: color-mix(in srgb, var(--alerta-vivo) 6%, transparent); }
+.trilha-hora { color: var(--texto-fraco); font-variant-numeric: tabular-nums; }
+.trilha-tipo { font-size: 11px; text-transform: var(--caixa); letter-spacing: .08em; color: var(--texto-fraco); }
+.trilha-tipo.tipo-comando { color: var(--informacao); } .trilha-tipo.tipo-edicao { color: var(--agente-7); } .trilha-tipo.tipo-permissao { color: var(--agente-5); } .trilha-tipo.tipo-operador { color: var(--agente-3); }
+.trilha-quem { display: none; color: var(--texto-fraco); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trilha-o-que { grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; }
+.trilha-o-que code { white-space: pre-wrap; }
+.trilha-filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+/* No tel, período e tipo lado a lado e a busca na linha de baixo; do tab em diante, tudo numa linha. */
+.trilha-filtros select { flex: 1 1 8rem; width: auto; }
+.trilha-filtros .trilha-busca { flex: 1 1 100%; width: auto; min-width: 0; }
+@media (min-width: 600px) {
+  .trilha-linha { grid-template-columns: 70px 90px 110px 1fr; }
+  .trilha-quem { display: block; }
+  .trilha-o-que { grid-column: auto; }
+  .trilha-filtros select { flex: 0 0 auto; }
+  .trilha-filtros .trilha-busca { flex: 1 1 16rem; }
+}
+
+/* ---- Encaminhamentos e Executor: botões e campo que quebram a linha quando não cabem ---- */
+.encaminhar-recusa { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.encaminhar-recusa input { flex: 1 1 16rem; width: auto; min-width: 0; }
+.encaminhar-botoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.executor-avaliar { display: flex; gap: 6px; flex-wrap: wrap; }
+.executor-avaliar input { flex: 1 1 180px; width: auto; min-width: 180px; }
+
+/* ---- toque: alvos das estações com pelo menos 44 px ---- */
+@media (pointer: coarse) {
+  .busca-diario { font-size: 16px; }
+  .entrada-diario .chave { display: inline-flex; align-items: center; min-height: var(--alvo-toque); padding: 0 4px; }
+  .alerta-linha.esteira-linha > .cabeca { min-height: var(--alvo-toque); }
+  .trilha summary, .esteira-linha summary { padding-block: 12px; }
+}
+
+/* ---- tema padrão (moldura reta) ---- */
+:root[data-moldura="reta"] .busca-diario { background: var(--campo); border-color: var(--p-borda-forte); }
+:root[data-moldura="reta"] .dia-cab { background: var(--painel); border-bottom-color: var(--p-borda); }
+:root[data-moldura="reta"] .selo-plat { font-family: var(--rotulo); font-weight: 700; }

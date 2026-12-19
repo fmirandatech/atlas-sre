@@ -1,0 +1,11 @@
+[Unit]
+Description=Atlas SRE - frentes e cobrancas em dias uteis (depois do briefing e no inicio da tarde)
+
+[Timer]
+OnCalendar=Mon..Fri 07:50
+OnCalendar=Mon..Fri 13:30
+Persistent=true
+Unit=atlas-frentes.service
+
+[Install]
+WantedBy=timers.target

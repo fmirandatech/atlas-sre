@@ -1,0 +1,133 @@
+# Instalar o Atlas SRE
+
+O Atlas roda na sua máquina, como serviços do systemd do seu usuário:
+- uma **entrada única** no navegador, com login, em `http://localhost:8780`;
+- um **pacote** por projeto, cada um com os seus processos, o seu banco e as suas credenciais;
+- os **agentes de IA**, que trabalham na pasta do projeto com as ferramentas do Claude Code e pedem permissão na tela.
+
+## Requisitos
+- Linux com systemd e `apt`, `dnf` ou `pacman`.
+- `git` e `curl`.
+- `sudo`, pedido uma vez: instala e liga o Postgres e mantém os serviços do seu usuário no ar depois que você sai da sessão (`loginctl enable-linger`).
+- Acesso a um modelo Claude, por um destes caminhos:
+  - o login do Claude Code nesta máquina (rode `claude` uma vez e entre com a sua conta);
+  - uma chave da API da Anthropic, que você cola na tela do primeiro acesso;
+  - Claude no Bedrock ou no Vertex, declarado no `.mise.toml` da pasta do pacote (`CLAUDE_CODE_USE_BEDROCK = "1"`, o perfil da AWS e assim por diante).
+
+O Atlas nunca pede a senha da sua conta do Claude, e não lê, não guarda e não repassa o token de assinatura do Claude Code.
+
+macOS e Windows ainda não são atendidos.
+
+## Instalar
+```bash
+git clone https://github.com/fmirandatech/atlas-sre.git
+cd atlas-sre
+./instalar.sh
+```
+
+O instalador diz o que faz em cada etapa:
+1. confere a máquina (Linux, systemd, gerenciador de pacotes);
+2. instala o Node 24 para o seu usuário, pelo [mise](https://mise.jdx.dev). O Node do sistema não é usado: em algumas distribuições ele vem sem suporte a TypeScript, e o Atlas roda TypeScript direto;
+3. instala e liga o Postgres, se faltar;
+4. cria o usuário de administração do banco, sem superusuário e com senha gerada. Você não digita nem vê senha: ela fica em `~/.config/atlas/secrets-admin.env`, legível só pelo seu usuário;
+5. instala as dependências e monta a interface;
+6. instala os serviços, liga a entrada única e cria o pacote **Atlas**, a sala de controle onde você conversa com o agente que ajuda a configurar o resto.
+
+No fim, ele mostra `Pronto. Abra http://localhost:8780`. Rodar o `./instalar.sh` de novo é seguro: ele confere o que já existe e continua de onde parou.
+
+## Primeiro acesso
+Em `http://localhost:8780`:
+1. **Crie a sua conta.** A primeira é a do administrador. A senha precisa de pelo menos 12 caracteres.
+2. **Escolha o seu papel.** Ele decide com quais painéis a sua tela inicial começa.
+3. **Conecte o seu agente.** O Atlas procura o login do Claude Code na máquina e testa a conexão. Sem login, a tela mostra como instalar o Claude Code, ou você cola uma chave da API.
+4. **Crie o primeiro pacote.** Conversando com o agente do Atlas, ou digitando o caminho de uma pasta de projeto na mesma tela.
+
+Depois, abra o pacote, vá a **Missões**, escolha um agente e peça algo.
+
+## Onde fica cada coisa
+
+| Caminho | O que é |
+|---|---|
+| `~/.config/atlas/pacotes.yaml` | o registro dos pacotes: pasta, banco e portas de cada um |
+| `~/.config/atlas/entrada.env` | a configuração da entrada única (origem, endereço) |
+| `~/.config/atlas/secrets-admin.env` | a credencial de administração do Postgres, usada só pelo provisionador de pacotes |
+| `~/.config/atlas/secrets-<id>.env` | a credencial do banco de cada pacote |
+| `~/.config/atlas/secrets.env` | a chave da API, se você colou uma |
+| `~/.config/atlas/temas/` | os seus temas (`docs/TEMAS.md`) |
+| `~/.local/share/atlas/casa` | a pasta do pacote Atlas, a sala de controle |
+| `~/.local/share/atlas/trabalho/` | as cópias de trabalho dos agentes que escrevem código |
+| `<pasta do projeto>/.atlas/` | as definições do pacote e a equipe de agentes dele |
+
+Os arquivos de `~/.config/atlas/` com segredo têm permissão 600. Nenhum deles entra em repositório.
+
+## Serviços
+
+| Serviço | O que faz |
+|---|---|
+| `atlas-entrada` | o endereço único: login, contas e o repasse ao pacote certo |
+| `atlas-core@<id>` | o núcleo de um pacote: missões, cartões de permissão, equipe e trilha |
+| `atlas-web@<id>` | serve a interface e as leituras de um pacote |
+| `atlas-provisionar@<id>` | roda uma vez por pacote: cria o usuário e o banco dele e liga os dois serviços acima |
+
+```bash
+systemctl --user list-units 'atlas*'        # o que está rodando
+journalctl --user -u atlas-entrada -f       # os registros da entrada
+journalctl --user -u atlas-core@<id> -f     # os registros do núcleo de um pacote
+```
+
+Os serviços agendados de um pacote (sensores, relatórios) não são ligados pelo instalador. Ligue um a um, pela interface ou com `systemctl --user enable --now <timer>`.
+
+Se o seu ambiente precisa de variáveis extras nos serviços de um pacote (uma autoridade certificadora interna, um proxy), coloque-as em `~/.config/atlas/ambiente-<id>.env`.
+
+## Contas e pacotes
+- As contas se criam em Configuração › Contas. O administrador vê todos os pacotes; uma conta de operador vê só os pacotes liberados para ela.
+- Os pacotes se criam em Configuração › Pacotes, ou pela conversa com o agente do Atlas. Cada pacote novo ganha um banco e serviços próprios.
+
+## Acesso de outros aparelhos
+Por padrão, tudo escuta só em `127.0.0.1`. Para chegar ao Atlas de outro aparelho, ponha um proxy com TLS na frente da entrada. A entrada se recusa a escutar fora da máquina sem uma origem `https`.
+
+**Na rede local (celular e tablet na mesma rede):** deixe a entrada em `127.0.0.1:8780`, ponha o Caddy escutando só no IP da rede com `tls internal` (o aparelho avisa sobre o certificado na primeira vez) e acrescente ao `~/.config/atlas/entrada.env`:
+```
+ATLAS_ENTRADA_ORIGENS_EXTRAS=https://<ip>:<porta>
+ATLAS_ENTRADA_PROXY_CONFIAVEL=1
+```
+A origem principal continua `http://localhost:8780`. Libere no firewall só a faixa da rede.
+
+**Num servidor com domínio:** deixe a entrada em `127.0.0.1:8780` e ponha o Caddy na frente (`deploy/Caddyfile.exemplo`). Ele obtém o certificado sozinho, só com um registro DNS comum apontando para o servidor. No `entrada.env`:
+```
+ATLAS_ENTRADA_ORIGEM=https://<seu domínio>
+ATLAS_ENTRADA_PROXY_CONFIAVEL=1
+```
+Nesse caso o administrador é definido no servidor, com `node src/entrada/admin.ts` (ele pergunta o nome e a senha). A tela de primeiro acesso só existe com a entrada fechada na própria máquina, para ninguém chegar antes de você.
+
+**O que ainda não existe:** login único (SSO) e segundo fator.
+
+## Segurança, em uma lista
+- A interface não executa nada. Quem age é o atlas-core de cada pacote.
+- Os agentes usam as ferramentas nativas do Claude Code na pasta do pacote, sob as regras de permissão do próprio Claude Code (as suas e as da pasta). O que essas regras não liberam vira um cartão na tela.
+- Tudo o que o agente faz entra na trilha do pacote, que pode ser exportada.
+- Cada pacote tem processos, banco, credenciais e pasta próprios. Isso não é um sandbox: o agente roda com o seu usuário.
+- O usuário de administração do Postgres não é superusuário: ele só cria os usuários e os bancos dos pacotes (veja abaixo).
+- As ferramentas de infraestrutura do Atlas (comando por SSH e ações do catálogo) passam por um portão próprio: o primeiro acesso a cada alvo numa missão pede autorização, mudança pede sempre e comando destrutivo é negado. O executor de ações começa em modo sombra, em que só registra o que faria.
+
+## Administrador do Postgres sem superusuário
+O `atlas_admin`, usado só pelo provisionador, tem `LOGIN CREATEDB CREATEROLE NOSUPERUSER`. Ele cria o usuário e o banco de cada pacote e não tem poder sobre o resto do Postgres.
+
+Numa instalação de antes, em que ele era superusuário, rodar `./instalar.sh` de novo faz duas coisas, nesta ordem e numa transação só:
+1. dá a ele os papéis dos pacotes que já existem (o `ATLAS_DB_USER` de cada `~/.config/atlas/secrets-<id>.env`) com `ADMIN`, `INHERIT` e `SET`;
+2. tira o superusuário.
+
+Se der erro, nada muda e o instalador avisa.
+
+Para fazer à mão, como `postgres`, troque `<papel>` por cada usuário de pacote (por exemplo `atlas_atlas` e `atlas_entrada`):
+
+```
+sudo -u postgres psql -1 -c 'GRANT "<papel>" TO atlas_admin WITH ADMIN TRUE, INHERIT TRUE, SET TRUE' -c 'ALTER ROLE atlas_admin NOSUPERUSER CREATEDB CREATEROLE'
+```
+
+No Postgres 15 ou anterior, use `GRANT "<papel>" TO atlas_admin WITH ADMIN OPTION`.
+
+Uma exceção: `node src/provisionar.ts <id> --migrar` passa ao usuário do pacote os objetos de um banco que outro usuário criou. Para isso, o administrador precisa ser membro desse outro dono. Faça essa migração antes de rebaixar, ou rode-a como `postgres`.
+
+## Instalação manual (avançado)
+O `./instalar.sh` é o caminho recomendado. Quem prefere montar à mão, ou está desenvolvendo, encontra em `deploy/DEPLOY.md` como os serviços são gerados e ligados.

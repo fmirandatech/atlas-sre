@@ -1,0 +1,70 @@
+/**
+ * Trilha (plano 6B): tudo o que o agente fez numa missão, legível e exportável. Derivada dos eventos da
+ * transmissão: comando e resultado, edição com a diferença, leitura, busca, web, ferramentas MCP,
+ * pedido de permissão e quem respondeu, mensagem do operador. Pura.
+ */
+import { textoDoPedido } from "./harness.ts";
+
+export type TipoTrilha = "comando" | "edicao" | "leitura" | "busca" | "web" | "ferramenta" | "permissao" | "operador" | "subagente";
+export interface ItemTrilha {
+  id: number; em: string; missao_id: number; agente: string | null; conta: string | null;
+  tipo: TipoTrilha; ferramenta: string; detalhe: string; diferenca?: string;
+  resultado?: { resumo: string; erro: boolean };
+}
+
+function classificar(nome: string, e: any): { tipo: TipoTrilha; detalhe: string; diferenca?: string } {
+  if (nome === "Bash") return { tipo: "comando", detalhe: String(e?.command ?? "") };
+  if (/^(Edit|MultiEdit|Write|NotebookEdit)$/.test(nome)) return { tipo: "edicao", detalhe: String(e?.file_path ?? e?.notebook_path ?? ""), diferenca: textoDoPedido(nome, e ?? {}) };
+  if (nome === "Read") return { tipo: "leitura", detalhe: String(e?.file_path ?? "") };
+  if (nome === "Grep" || nome === "Glob") return { tipo: "busca", detalhe: String(e?.pattern ?? "") + (e?.path ? ` em ${e.path}` : "") };
+  if (nome === "WebFetch" || nome === "WebSearch") return { tipo: "web", detalhe: String(e?.url ?? e?.query ?? "") };
+  return { tipo: "ferramenta", detalhe: JSON.stringify(e ?? {}).slice(0, 300) };
+}
+
+export function montarTrilha(eventos: any[]): ItemTrilha[] {
+  const out: ItemTrilha[] = [];
+  const porId = new Map<string, ItemTrilha>();
+  const semResultado = new Map<string, ItemTrilha[]>();   // por agente, para eventos antigos sem id
+  const aprovacoes = new Map<string, ItemTrilha>();
+  for (const ev of eventos) {
+    const d = ev.dados ?? {};
+    const base = { id: Number(ev.id), em: ev.em instanceof Date ? ev.em.toISOString() : String(ev.em), missao_id: Number(ev.missao_id), agente: ev.agente ?? null, conta: ev.conta ?? null };
+    if (ev.tipo === "ferramenta") {
+      const item: ItemTrilha = { ...base, ferramenta: String(d.nome ?? "?"), ...classificar(String(d.nome ?? ""), d.entrada) };
+      out.push(item);
+      if (d.id) porId.set(String(d.id), item);
+      const fila = semResultado.get(base.agente ?? "") ?? [];
+      fila.push(item); semResultado.set(base.agente ?? "", fila);
+    } else if (ev.tipo === "resultado") {
+      const r = { resumo: String(d.resumo ?? ""), erro: !!d.erro };
+      let alvo = d.id ? porId.get(String(d.id)) : undefined;
+      const fila = semResultado.get(base.agente ?? "") ?? [];
+      if (!alvo) alvo = fila.find((x) => !x.resultado);
+      if (alvo) { alvo.resultado = r; const i = fila.indexOf(alvo); if (i >= 0) fila.splice(i, 1); }
+    } else if (ev.tipo === "aprovacao") {
+      // Pedido e decisão do mesmo cartão (mesmo id) viram uma linha só, com o estado final e quem respondeu.
+      const detalhe = `${d.estado ?? "?"}: ${d.resumo ?? ""}${d.observacao ? ` (${d.observacao})` : ""}`.slice(0, 600);
+      const ja = d.id !== undefined ? aprovacoes.get(String(d.id)) : undefined;
+      if (ja) { ja.detalhe = detalhe; if (base.conta) ja.conta = base.conta; continue; }
+      const item: ItemTrilha = { ...base, tipo: "permissao", ferramenta: String(d.ferramenta ?? ""), detalhe };
+      out.push(item);
+      if (d.id !== undefined) aprovacoes.set(String(d.id), item);
+    } else if (ev.tipo === "intervencao") {
+      out.push({ ...base, tipo: "operador", ferramenta: "", detalhe: String(d.texto ?? "").slice(0, 2000) });
+    } else if (ev.tipo === "subagente") {
+      out.push({ ...base, tipo: "subagente", ferramenta: String(d.nome ?? ""), detalhe: `${d.fase === "inicio" ? "começou" : "terminou"}: ${d.tarefa ?? d.resumo ?? ""}`.slice(0, 600) });
+    }
+  }
+  return out;
+}
+
+const celula = (v: unknown) => {
+  const s = v === null || v === undefined ? "" : String(v);
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+export function paraCsv(itens: ItemTrilha[]): string {
+  const cab = ["em", "missao", "agente", "conta", "tipo", "ferramenta", "detalhe", "resultado", "erro"];
+  const linhas = itens.map((i) => [i.em, i.missao_id, i.agente, i.conta, i.tipo, i.ferramenta, i.detalhe, i.resultado?.resumo ?? "", i.resultado ? (i.resultado.erro ? "sim" : "nao") : "nao"].map(celula).join(","));
+  return [cab.join(","), ...linhas].join("\r\n");
+}

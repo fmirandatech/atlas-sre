@@ -1,0 +1,62 @@
+# Atlas: o tema padrão. Escuro índigo, de estrutura à mostra: três níveis de superfície bem
+# separados (fundo, cartão, elemento dentro do cartão), bordas visíveis, um acento principal
+# (índigo claro) e as cores de função vivas para os blocos. O espaço fica no fundo da página
+# (estrelas contidas, só nas margens) e no topo do menu. Contraste conferido (WCAG AA): texto e
+# texto-fraco passam de 5,5:1 em todas as superfícies, inclusive na cor da linha; as cores de
+# função passam de 5:1 sobre os cartões; sobre-cor passa de 6,9:1 sobre o acento e os estados.
+id: padrao
+nome: Atlas
+descricao: Tema principal do Atlas, escuro e estruturado, com o espaço no fundo.
+autor: Atlas SRE
+formato: 1
+
+cores:
+  fundo: "#0c0a1a"
+  painel: "#16132a"
+  painel-2: "#201c3a"
+  linha: "#2f2a55"
+  texto: "#f2effc"
+  texto-fraco: "#aaa4c8"
+  acento: "#9d93ff"
+  missao: "#d08af2"
+  saude: "#34d3c0"
+  alerta: "#ff6f6f"
+  comunicacao: "#e2c690"
+  ok: "#52d98a"
+  aguardo: "#f7c04a"
+  producao: "#f99550"
+  nao-producao: "#3fc8e8"
+  sobre-cor: "#120f24"
+  campo: "#0f0c21"
+  sombra: "#000000"
+  brilho: "#ffffff"
+  informacao: "#6fa8ff"
+  agente-1: "#e8a33d"
+  agente-2: "#7aa2f7"
+  agente-3: "#9ece6a"
+  agente-4: "#bb9af7"
+  agente-5: "#f7768e"
+  agente-6: "#2ac3de"
+  agente-7: "#e0af68"
+  agente-8: "#73daca"
+
+fontes:
+  rotulo: manrope
+  dado: jetbrains-mono
+
+formas:
+  moldura: reta
+  raio: 12
+  transicao: suave
+  relogio: comum
+  caixa-rotulos: normal
+
+movimento:
+  fundo: estrelas
+  intensidade: 0.3
+  entrada-paineis: true
+
+som:
+  de-inicio: desligado
+
+icones: linha

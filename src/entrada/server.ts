@@ -1,0 +1,339 @@
+/**
+ * atlas-entrada: o único endereço do Atlas. Exige login e repassa /<id>/... ao atlas-web do pacote e
+ * /<id>/core/... ao atlas-core dele, com o segredo do pacote (X-Atlas-Entrada), a conta (X-Atlas-Conta)
+ * e a base do caminho (X-Atlas-Base). Os X-Atlas-* e o cookie do navegador nunca passam adiante.
+ * Não executa nada: só autentica, autoriza o pacote e repassa.
+ */
+import { createServer, request, type IncomingMessage, type ServerResponse, type Server } from "node:http";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { PacoteDoRegistro } from "../registro.ts";
+import { Tentativas, ipDoPedido, type Conta } from "./contas.ts";
+import { rotear, podeVer, caminhoHostil, soAdmin } from "./rotear.ts";
+import { preferenciaEfetiva, type PreferenciasConta } from "./preferencias.ts";
+import { confere } from "./segredo.ts";
+import { vestirPagina, arquivoDeFonte } from "../temas/servidor.ts";
+import { textosDaEntrada, traduzirPagina } from "./vocabulario.ts";
+import type { Tema } from "../temas/tema.ts";
+
+export interface Armazem {
+  sessaoValida(id: string | undefined): Promise<Conta | null>;
+  conferirLogin(nome: string, senha: string): Promise<Conta | null>;
+  abrirSessao(nome: string, longa: boolean): Promise<string>;
+  fecharSessao(id: string): Promise<void>;
+  haContas(): Promise<boolean>;
+  criarPrimeiroAdmin(nome: string, senha: string): Promise<void>;
+  listarContas(): Promise<Conta[]>;
+  criarConta(d: { nome: string; senha: string; papel: "admin" | "operador"; pacotes: string[] }): Promise<void>;
+  alterarConta(nome: string, m: { papel?: "admin" | "operador"; pacotes?: string[]; ativa?: boolean; senha?: string }): Promise<void>;
+  evento(tipo: string, conta: string | null, ip: string, dados?: object): Promise<void>;
+  /** Papel e Ponte de cada conta (plano 9A). */
+  lerPreferencias(conta: string): Promise<PreferenciasConta>;
+  /** Sem pacote: o papel e a Ponte gerais. Com pacote: os daquele pacote ("limpar" volta ao geral). */
+  salvarPreferencias(conta: string, p: { funcao?: string | null; ponte?: string[] | null; limpar?: boolean; tema?: string | null }, pacote?: string): Promise<void>;
+}
+
+const PAPEIS_VALIDOS = new Set(["devops", "dev", "techlead", "arquiteto", "gerente", "outro"]);
+/** Valida papel e Ponte vindos da tela ou do Imediato. Pura. */
+const ID_PACOTE = /^[a-z0-9][a-z0-9-]{0,40}$/;
+const ID_TEMA = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+export function validarPreferencias(b: any): { funcao?: string | null; ponte?: string[] | null; limpar?: boolean; pacote?: string; tema?: string | null } | string {
+  const out: { funcao?: string | null; ponte?: string[] | null; limpar?: boolean; pacote?: string; tema?: string | null } = {};
+  if (b?.pacote !== undefined && b.pacote !== null) { if (!ID_PACOTE.test(String(b.pacote))) return "pacote inválido"; out.pacote = String(b.pacote); }
+  if (b?.limpar === true) { if (!out.pacote) return "limpar só vale para um pacote"; out.limpar = true; }
+  if (b?.funcao !== undefined) { if (b.funcao !== null && !PAPEIS_VALIDOS.has(String(b.funcao))) return "papel desconhecido"; out.funcao = b.funcao; }
+  if (b?.ponte !== undefined) {
+    if (b.ponte !== null && (!Array.isArray(b.ponte) || b.ponte.length > 40 || !b.ponte.every((x: unknown) => typeof x === "string" && /^[a-z][a-z0-9-]{1,40}$/.test(x)))) return "lista de painéis inválida";
+    out.ponte = b.ponte;
+  }
+  // O tema vale para a conta inteira (todos os pacotes); null volta ao padrão da instalação.
+  if (b?.tema !== undefined) {
+    if (b.tema !== null && (typeof b.tema !== "string" || b.tema.length > 40 || !ID_TEMA.test(b.tema))) return "tema inválido (o id do tema: letras minúsculas, números e hífen)";
+    if (out.pacote) return "o tema vale para a conta, não para um pacote";
+    out.tema = b.tema;
+  }
+  return out;
+}
+
+export interface DepsEntrada {
+  armazem: Armazem;
+  registro: () => PacoteDoRegistro[];
+  segredo: (id: string) => string | null;
+  origem: string;            // ATLAS_ENTRADA_ORIGEM, ex.: https://atlas.empresa.com
+  proxyConfiavel: boolean;   // ATLAS_ENTRADA_PROXY_CONFIAVEL
+  endereco: string;          // onde escuta (só para validar a combinação com a origem)
+  /** Primeiro acesso guiado (plano 7): rotas e o passo que falta. */
+  onboarding?: { atender: (req: IncomingMessage, res: ServerResponse, url: URL, conta: Conta, json: any, lerJson: any) => Promise<boolean>; destino: (conta: Conta) => string | null };
+  porta?: number;            // porta onde escuta (para aceitar localhost e 127.0.0.1)
+  extras?: string[];         // ATLAS_ENTRADA_ORIGENS_EXTRAS: outras origens aceitas (ex.: o Caddy da rede local)
+  /** O tema padrão da instalação, já validado: veste as páginas de login e de boas-vindas e dá o vocabulário delas (plano 12). */
+  temaDasPaginas?: () => Tema | null;
+}
+
+const PAGINAS = join(dirname(fileURLToPath(import.meta.url)), "paginas");
+export const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+const SEGURANCA: Record<string, string> = { "x-content-type-options": "nosniff", "referrer-policy": "same-origin", "x-frame-options": "DENY" };
+// Cabeçalhos que não atravessam um proxy (RFC 9110 7.6.1).
+const SALTO = new Set(["connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade", "te", "trailer", "proxy-authorization", "proxy-authenticate"]);
+
+const local = (e: string) => e === "127.0.0.1" || e === "::1" || e === "localhost";
+
+/** Origens aceitas para escrita: a pública e, com a entrada só na máquina, as duas formas de loopback. Pura. */
+export function origensDaEntrada(origem: string, endereco: string, porta: number, extras: string[] = []): Set<string> {
+  const s = new Set([origem, ...extras]);
+  if (local(endereco)) { s.add(`http://localhost:${porta}`); s.add(`http://127.0.0.1:${porta}`); }
+  return s;
+}
+
+/**
+ * Origens extras (ATLAS_ENTRADA_ORIGENS_EXTRAS, separadas por vírgula), por exemplo o Caddy da rede local
+ * em https. Só https ou loopback; o resto é ignorado. Pura.
+ */
+export function origensExtras(texto: string | undefined): string[] {
+  return String(texto ?? "").split(",").map((x) => x.trim().replace(/\/+$/, ""))
+    .filter((x) => /^https:\/\/[^\s/]+$/.test(x) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(x));
+}
+
+/** O cookie de sessão leva Secure? Com a origem principal em https, ou com o pedido vindo em https pelo proxy confiável. Pura. */
+export function cookieSeguro(origem: string, proxyConfiavel: boolean, proto: unknown): boolean {
+  return origem.startsWith("https://") || (proxyConfiavel && String(proto ?? "").split(",")[0].trim() === "https");
+}
+
+/** Caminho de volta depois do login: só caminho local ("/x"), nunca "//host" nem esquema. */
+export function voltaSegura(v: unknown): string {
+  const s = String(v ?? "");
+  return /^\/(?![\/\\])[^\s]*$/.test(s) && !caminhoHostil(s) ? s : "/";
+}
+
+function cookieDaSessao(req: IncomingMessage): string | undefined {
+  for (const parte of String(req.headers.cookie ?? "").split(";")) {
+    const [k, ...v] = parte.trim().split("=");
+    if (k === "atlas_sessao") return v.join("=");
+  }
+  return undefined;
+}
+
+function json(res: ServerResponse, status: number, corpo: unknown, extra: Record<string, string | string[]> = {}) {
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "content-security-policy": CSP, ...SEGURANCA, ...extra }).end(JSON.stringify(corpo));
+}
+
+async function lerJson(req: IncomingMessage): Promise<any> {
+  let t = "";
+  for await (const d of req) { t += d; if (t.length > 64_000) throw new Error("corpo grande demais"); }
+  try { return t ? JSON.parse(t) : {}; } catch { return {}; }
+}
+
+const TIPOS: Record<string, string> = { html: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8" };
+function pagina(res: ServerResponse, nome: string, tema: (() => Tema | null) | undefined = undefined) {
+  const ext = nome.split(".").pop()!;
+  let corpo: Buffer | string = readFileSync(join(PAGINAS, nome));
+  // As páginas HTML saem com as cores e a fonte do tema da instalação (um <style>, sem script: a CSP não deixa).
+  // e com as frases no vocabulário dele (sem tema: o padrão). Traduz primeiro, veste depois.
+  if (ext === "html") {
+    let t: Tema | null = null;
+    try { t = tema?.() ?? null; } catch { t = null; }
+    const texto = traduzirPagina(corpo.toString("utf8"), textosDaEntrada(t));
+    try { corpo = t ? vestirPagina(texto, t) : texto; } catch { corpo = texto; /* sem tema: fica o visual de login.css */ }
+  }
+  res.writeHead(200, { "content-type": TIPOS[ext], "cache-control": "no-store", "content-security-policy": CSP, ...SEGURANCA }).end(corpo);
+}
+
+/** Arquivo de fonte das páginas da entrada (só os da lista de src/temas/servidor.ts). */
+function fonte(res: ServerResponse, nome: string) {
+  const arq = arquivoDeFonte(nome);
+  let corpo: Buffer | null = null;
+  try { corpo = arq ? readFileSync(arq) : null; } catch { corpo = null; }
+  if (!corpo) { res.writeHead(404, { "content-type": "text/plain; charset=utf-8", ...SEGURANCA }).end("não encontrado"); return; }
+  res.writeHead(200, { "content-type": "font/woff2", "cache-control": "public, max-age=86400", ...SEGURANCA }).end(corpo);
+}
+
+export function criarEntrada(d: DepsEntrada): Server {
+  if (!local(d.endereco) && !d.origem.startsWith("https://")) {
+    throw new Error(`a entrada só escuta fora da máquina (${d.endereco}) com ATLAS_ENTRADA_ORIGEM em https; hoje ela é ${d.origem || "(vazia)"}. Ponha um proxy com TLS na frente (o Caddy do deploy) e defina a origem https.`);
+  }
+  const tentativas = new Tentativas();
+  const seguro = d.origem.startsWith("https://");
+  // Primeiro acesso pela tela só com a entrada fechada na máquina (sem proxy, sem https): só quem já está
+  // na máquina chega à tela. Na VPS, o administrador é definido pelo instalador (node src/entrada/admin.ts).
+  const pelaTela = local(d.endereco) && !d.proxyConfiavel && !seguro;
+  const seguroNo = (req: IncomingMessage) => cookieSeguro(d.origem, d.proxyConfiavel, req.headers["x-forwarded-proto"]);
+  const cookie = (id: string, longa: boolean, req: IncomingMessage) => `atlas_sessao=${id}; Path=/; HttpOnly; SameSite=Strict${seguroNo(req) ? "; Secure" : ""}${longa ? "; Max-Age=2592000" : ""}`;
+  const origens = origensDaEntrada(d.origem, d.endereco, d.porta ?? 0, d.extras ?? []);
+  const escritaOk = (req: IncomingMessage) => ["GET", "HEAD"].includes(req.method ?? "GET") || origens.has(String(req.headers.origin ?? ""));
+
+  async function entradaPropria(req: IncomingMessage, res: ServerResponse, url: URL, conta: Conta | null, ip: string): Promise<void> {
+    const r = url.pathname, m = req.method;
+    if (m === "GET" && (r === "/entrada/login" || r === "/entrada/login.html")) return pagina(res, "login.html", d.temaDasPaginas);
+    if (m === "GET" && r.startsWith("/entrada/fonte/")) return fonte(res, r.slice(15));
+    if (m === "GET" && (r === "/entrada/login.css" || r === "/entrada/login.js" || r === "/entrada/boas-vindas.js")) return pagina(res, r.slice(9));
+    if (m === "GET" && r === "/entrada/boas-vindas") { if (!conta) { res.writeHead(302, { location: "/entrada/login?volta=%2Fentrada%2Fboas-vindas", ...SEGURANCA }).end(); return; } return pagina(res, "boas-vindas.html", d.temaDasPaginas); }
+    // O Imediato monta a Ponte de quem confirmou: só com o segredo do pacote Atlas (chamada interna, sem sessão).
+    if (m === "POST" && r === "/entrada/interno/preferencias") {
+      const h = req.headers["x-atlas-entrada"];
+      if (!h) return json(res, 401, { erro: "só para o Atlas" });
+      if (!confere(h as string, d.segredo("atlas"))) return json(res, 403, { erro: "segredo errado" });
+      const b = await lerJson(req);
+      if (!/^[a-z][a-z0-9._-]{1,39}$/.test(String(b.conta ?? ""))) return json(res, 400, { erro: "conta inválida" });
+      const v = validarPreferencias(b); if (typeof v === "string") return json(res, 400, { erro: v });
+      const { pacote: pacI, ...mudancaI } = v;
+      if (pacI && !d.registro().some((p) => p.id === pacI)) return json(res, 400, { erro: "pacote desconhecido" });
+      await d.armazem.salvarPreferencias(String(b.conta), mudancaI, pacI);
+      return json(res, 200, { ok: true });
+    }
+    // O Imediato lê o papel de quem conversa com ele (atlas_minha_ponte): só com o segredo do pacote Atlas.
+    if (m === "GET" && r === "/entrada/interno/eu") {
+      const h = req.headers["x-atlas-entrada"];
+      if (!h) return json(res, 401, { erro: "só para o Atlas" });
+      if (!confere(h as string, d.segredo("atlas"))) return json(res, 403, { erro: "segredo errado" });
+      const nome = String(url.searchParams.get("conta") ?? ""), pac = url.searchParams.get("pacote");
+      if (!/^[a-z][a-z0-9._-]{1,39}$/.test(nome) || (pac && !ID_PACOTE.test(pac))) return json(res, 400, { erro: "conta ou pacote inválido" });
+      const pr = await d.armazem.lerPreferencias(nome).catch(() => ({ funcao: null, ponte: null, pacotes: {} }));
+      return json(res, 200, preferenciaEfetiva(pr, pac));
+    }
+    if (m === "GET" && r === "/entrada/estado") return json(res, 200, { primeiro_acesso: !(await d.armazem.haContas()), pela_tela: pelaTela, conectado: !!conta });
+    if (m !== "GET" && !escritaOk(req)) return json(res, 403, { erro: "escrita só pela própria entrada do Atlas" });
+
+    if (m === "POST" && r === "/entrada/login") {
+      const b = await lerJson(req);
+      const nome = String(b.nome ?? "").trim().toLowerCase();
+      if (tentativas.bloqueado(`ip:${ip}`) || tentativas.bloqueado(`conta:${nome}`)) {
+        await d.armazem.evento("login-bloqueado", nome || null, ip);
+        return json(res, 429, { erro: "muitas tentativas erradas; espere 15 minutos e tente de novo" });
+      }
+      const c = await d.armazem.conferirLogin(nome, String(b.senha ?? ""));
+      if (!c) {
+        tentativas.registrarErro(`ip:${ip}`); tentativas.registrarErro(`conta:${nome}`);
+        await d.armazem.evento("login-falhou", nome || null, ip);
+        return json(res, 401, { erro: "conta ou senha incorreta" });
+      }
+      const id = await d.armazem.abrirSessao(c.nome, b.manter === true);
+      await d.armazem.evento("login", c.nome, ip);
+      return json(res, 200, { ok: true, volta: voltaSegura(b.volta) }, { "set-cookie": cookie(id, b.manter === true, req) });
+    }
+    if (m === "POST" && r === "/entrada/primeiro-admin") {
+      if (await d.armazem.haContas()) return json(res, 404, { erro: "não encontrado" });
+      if (!pelaTela || !local(String(req.socket.remoteAddress ?? "").replace(/^::ffff:/, ""))) {
+        return json(res, 403, { erro: "nesta instalação o administrador é definido no servidor: rode node src/entrada/admin.ts" });
+      }
+      const b = await lerJson(req);
+      try { await d.armazem.criarPrimeiroAdmin(String(b.nome ?? "").trim().toLowerCase(), String(b.senha ?? "")); }
+      catch (e: any) { return json(res, 400, { erro: e.message }); }
+      await d.armazem.evento("primeiro-admin", String(b.nome), ip);
+      return json(res, 200, { ok: true });
+    }
+    if (!conta) return json(res, 401, { erro: "faça login" });
+    if (m === "POST" && r === "/entrada/sair") {
+      const id = cookieDaSessao(req); if (id) await d.armazem.fecharSessao(id);
+      await d.armazem.evento("sair", conta.nome, ip);
+      return json(res, 200, { ok: true }, { "set-cookie": `atlas_sessao=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${seguroNo(req) ? "; Secure" : ""}` });
+    }
+    if (m === "GET" && r === "/entrada/eu") {
+      const pac = url.searchParams.get("pacote");
+      if (pac && (!ID_PACOTE.test(pac) || !podeVer(conta, pac))) return json(res, 403, { erro: "este pacote não é da sua conta" });
+      const pr = await d.armazem.lerPreferencias(conta.nome).catch(() => ({ funcao: null, ponte: null, pacotes: {} }));
+      return json(res, 200, { nome: conta.nome, papel: conta.papel, ...preferenciaEfetiva(pr, pac), tema: pr.tema ?? null });
+    }
+    if (m === "POST" && r === "/entrada/preferencias") {
+      const v = validarPreferencias(await lerJson(req)); if (typeof v === "string") return json(res, 400, { erro: v });
+      const { pacote, ...mudanca } = v;
+      if (pacote && !podeVer(conta, pacote)) return json(res, 403, { erro: "este pacote não é da sua conta" });
+      await d.armazem.salvarPreferencias(conta.nome, mudanca, pacote);
+      return json(res, 200, { ok: true });
+    }
+    if (d.onboarding && await d.onboarding.atender(req, res, url, conta, json, lerJson)) return;
+    if (m === "GET" && r === "/entrada/pacotes") {
+      return json(res, 200, { pacotes: d.registro().filter((p) => podeVer(conta, p.id)).map((p) => ({ id: p.id, nome: p.nome })) });
+    }
+    if (r === "/entrada/contas" || r.startsWith("/entrada/contas/")) {
+      if (conta.papel !== "admin") return json(res, 403, { erro: "só o administrador gerencia contas" });
+      try {
+        if (m === "GET" && r === "/entrada/contas") return json(res, 200, { contas: await d.armazem.listarContas() });
+        const ids = new Set(d.registro().map((p) => p.id));
+        const pacotesOk = (l: unknown) => Array.isArray(l) && l.every((x) => ids.has(String(x))) ? (l as string[]).map(String) : null;
+        if (m === "POST" && r === "/entrada/contas") {
+          const b = await lerJson(req);
+          const pacotes = pacotesOk(b.pacotes ?? []); if (!pacotes) return json(res, 400, { erro: "pacote desconhecido na lista" });
+          await d.armazem.criarConta({ nome: String(b.nome ?? "").trim().toLowerCase(), senha: String(b.senha ?? ""), papel: b.papel, pacotes });
+          await d.armazem.evento("conta-criada", conta.nome, ip, { conta: b.nome, papel: b.papel, pacotes });
+          return json(res, 200, { ok: true });
+        }
+        const mm = /^\/entrada\/contas\/([a-z][a-z0-9._-]{1,39})$/.exec(r);
+        if (m === "POST" && mm) {
+          const b = await lerJson(req);
+          const alt: any = {};
+          if (b.papel !== undefined) alt.papel = b.papel;
+          if (b.ativa !== undefined) alt.ativa = b.ativa === true;
+          if (b.senha !== undefined) alt.senha = String(b.senha);
+          if (b.pacotes !== undefined) { const p = pacotesOk(b.pacotes); if (!p) return json(res, 400, { erro: "pacote desconhecido na lista" }); alt.pacotes = p; }
+          if (mm[1] === conta.nome && (alt.ativa === false || alt.papel === "operador")) return json(res, 400, { erro: "você não pode desativar nem rebaixar a sua própria conta" });
+          await d.armazem.alterarConta(mm[1], alt);
+          await d.armazem.evento("conta-alterada", conta.nome, ip, { conta: mm[1], ...alt, ...(alt.senha ? { senha: "(trocada)" } : {}) });
+          return json(res, 200, { ok: true });
+        }
+      } catch (e: any) { return json(res, 400, { erro: e.message }); }
+    }
+    return json(res, 404, { erro: "não encontrado" });
+  }
+
+  function repassar(req: IncomingMessage, res: ServerResponse, porta: number, caminho: string, id: string, conta: Conta) {
+    const h: Record<string, any> = {};
+    for (const [k, v] of Object.entries(req.headers)) {
+      if (SALTO.has(k) || k === "cookie" || k === "host" || k.startsWith("x-atlas-") || k === "x-forwarded-for") continue;
+      h[k] = v;
+    }
+    const segredo = d.segredo(id);
+    if (!segredo) return json(res, 503, { erro: "este pacote ainda não foi colocado atrás da entrada; use o endereço antigo dele, ou marque atras_da_entrada no registro e reinicie a entrada e o pacote" });
+    Object.assign(h, { host: `127.0.0.1:${porta}`, "x-atlas-entrada": segredo, "x-atlas-conta": conta.nome, "x-atlas-base": `/${id}` });
+    const interno = request({ host: "127.0.0.1", port: porta, method: req.method, path: caminho, headers: h }, (r) => {
+      const volta: Record<string, any> = {};
+      for (const [k, v] of Object.entries(r.headers)) if (!SALTO.has(k) && k !== "set-cookie") volta[k] = v;
+      if (!volta["content-security-policy"]) volta["content-security-policy"] = CSP;
+      res.writeHead(r.statusCode ?? 502, { ...volta, ...SEGURANCA });
+      res.flushHeaders();
+      r.pipe(res);
+      // O pacote caiu no meio (core reiniciando): o pipe não termina a resposta, e a conexão do navegador ficaria
+      // aberta e muda. Fecha também, para o navegador reconectar (a transmissão ao vivo depende disso).
+      const cortar = () => { if (!res.writableEnded) res.destroy(); };
+      r.on("aborted", cortar);
+      r.on("error", cortar);
+      r.on("close", () => { if (!r.complete) cortar(); });
+    });
+    interno.on("error", () => { if (!res.headersSent) json(res, 502, { erro: "o pacote não respondeu; veja se o atlas-web e o atlas-core dele estão no ar" }); else res.destroy(); });
+    res.on("close", () => interno.destroy());
+    req.pipe(interno);
+  }
+
+  return createServer(async (req, res) => {
+    try {
+      const bruto = req.url ?? "/";
+      const url = new URL(bruto, "http://entrada");
+      const ip = ipDoPedido(req, d.proxyConfiavel);
+      const conta = await d.armazem.sessaoValida(cookieDaSessao(req));
+      if (url.pathname.startsWith("/entrada/") || url.pathname === "/entrada") return await entradaPropria(req, res, url, conta, ip);
+      const querPagina = req.method === "GET" && String(req.headers.accept ?? "").includes("text/html");
+      if (!conta) {
+        if (querPagina) { res.writeHead(302, { location: `/entrada/login?volta=${encodeURIComponent(voltaSegura(bruto))}`, ...SEGURANCA }).end(); return; }
+        return json(res, 401, { erro: "faça login" });
+      }
+      if (url.pathname === "/") {
+        const falta = d.onboarding?.destino(conta);
+        if (falta) { res.writeHead(302, { location: falta, ...SEGURANCA }).end(); return; }
+        const meus = d.registro().filter((p) => podeVer(conta, p.id));
+        const primeiro = meus.find((p) => p.id === "atlas" && p.atras_da_entrada) ?? meus.find((p) => p.atras_da_entrada) ?? meus[0];
+        res.writeHead(302, { location: primeiro ? `/${primeiro.id}/` : "/entrada/login?vazio=1", ...SEGURANCA }).end(); return;
+      }
+      const dest = rotear(bruto, conta, d.registro());
+      if (!dest || dest.tipo === "entrada") return json(res, 404, { erro: "não encontrado" });
+      if (dest.tipo === "redirecionar") { res.writeHead(302, { location: dest.caminho, ...SEGURANCA }).end(); return; }
+      if (!escritaOk(req)) return json(res, 403, { erro: "escrita só pela própria interface do Atlas" });
+      if (dest.tipo === "core" && soAdmin(req.method ?? "GET", dest.caminho) && conta.papel !== "admin") {
+        return json(res, 403, { erro: "só o administrador muda a configuração e registra pacotes" });
+      }
+      const porta = dest.tipo === "core" ? dest.pacote.porta_core : dest.pacote.porta_web;
+      repassar(req, res, porta, dest.caminho, dest.pacote.id, conta);
+    } catch (e: any) {
+      if (!res.headersSent) json(res, 500, { erro: `erro na entrada: ${e?.message ?? e}` }); else res.destroy();
+    }
+  });
+}

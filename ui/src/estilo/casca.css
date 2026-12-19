@@ -1,0 +1,606 @@
+/*
+ * Casca da Ponte: a moldura em L (faixa lateral de estações + barra superior), o cabeçalho, a
+ * barra inferior e a folha "mais" do celular, a transição entre estações, o seletor de pacote,
+ * o sino e a tripulação do topo. Cor = função, nunca decoração:
+ *   frota âmbar · missões violeta · saúde ciano · alerta vermelho · comunicações areia
+ * Dono: fundação.
+ *
+ * Mobile first: as regras soltas valem para o celular (tel); a moldura em L entra no tab
+ * (600 px) e ganha a largura cheia da faixa na mesa (1200 px).
+ * Só o .conteudo rola; a ponte ocupa a altura visível (--vv-altura, gravada por main.tsx a
+ * partir do visualViewport, para o teclado do celular não cobrir o campo).
+ */
+
+/* ---- moldura --------------------------------------------------------------------- */
+.ponte { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 4px;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  min-height: 100vh; min-height: 100dvh; }
+.cotovelo-alto, .faixa, .cotovelo-baixo, .barra-baixa, .transicao { display: none; }
+
+/* ---- cabeçalho (compacto no tel: título com reticências, seletor de pacote e sino) ---- */
+.barra-alta { grid-column: 1; grid-row: 1; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 10px; min-width: 0; position: sticky; top: 0; z-index: 20;
+  border-left: 6px solid var(--frota); border-radius: 0 0 0 12px; background: var(--painel); }
+.barra-alta .bloco { background: var(--frota); height: 28px; align-self: flex-start; border-radius: 0 14px 14px 0; }
+.barra-alta > .bloco { display: none; }
+.titulo-ponte { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 0; min-width: 0; flex: 1; }
+.titulo-ponte h1 { margin: 0; font-weight: 700; font-size: 17px; letter-spacing: 0.06em; text-transform: var(--caixa); line-height: 1.1;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }
+.titulo-ponte .sub { color: var(--texto-fraco); font-size: 11px; letter-spacing: 0.08em; text-transform: var(--caixa); margin-top: 0; flex: none; white-space: nowrap; }
+.titulo-ponte .sub-texto { display: none; }
+.titulo-ponte .seletor-botao { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.indicadores { display: flex; gap: 6px; flex-wrap: wrap; align-items: flex-start; justify-content: flex-end; }
+.barra-alta .indicadores { flex: none; align-items: center; }
+.barra-alta .tripulacao, .barra-alta .indicador, .barra-alta .indicadores > a, .barra-alta .relogio, .barra-alta .botao-som { display: none; }
+.indicador { background: var(--painel); border-left: 6px solid var(--linha); padding: 4px 10px; min-width: 0; border-radius: 0 10px 10px 0; }
+.indicador .n { font: 600 20px/1.1 var(--dado); transition: color 0.3s; }
+.indicador .r { font-size: 11px; letter-spacing: 0.14em; text-transform: var(--caixa); color: var(--texto-fraco); }
+.indicador.atencao { border-left-color: var(--aguardo); animation: pulso 2.4s ease-in-out infinite; }
+.indicador.alarme { border-left-color: var(--alerta); }
+.indicador.pulsando .n { color: var(--missao); animation: pulso 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .indicador.pulsando .n { animation: none; } }
+.relogio { font: 600 15px var(--dado); color: var(--frota); letter-spacing: 0.08em; text-align: right; padding-right: 4px; }
+
+/* Relógio de bordo, sino e o botão dos bipes, sob o relógio. */
+.relogio-e-som { display: flex; flex-direction: row; align-items: center; gap: 6px; }
+.barra-baixa .relogio { flex: none; font-size: 13px; white-space: nowrap; padding: 0 4px 2px; }
+.botao-som { display: inline-flex; align-items: center; gap: 6px; border: none; cursor: pointer; border-radius: 0 12px 12px 0;
+  padding: 3px 12px 3px 8px; font: 600 11px var(--rotulo); letter-spacing: 0.22em; text-transform: var(--caixa);
+  background: var(--painel-2); color: var(--texto-fraco); box-shadow: inset 4px 0 0 var(--linha); }
+.botao-som .icone { font: 11px var(--dado); letter-spacing: 0; }
+.botao-som.ligado { color: var(--saude); box-shadow: inset 4px 0 0 var(--saude); }
+.botao-som:hover { filter: brightness(1.25); }
+
+/* ---- faixa lateral de estações (tab em diante) ----------------------------------- */
+.faixa { grid-column: 1; grid-row: 2; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.faixa::-webkit-scrollbar { display: none; }
+.estacao-btn { display: flex; align-items: flex-end; justify-content: flex-end; text-align: right; min-height: 46px; padding: 4px 12px 5px;
+  background: var(--cor, var(--frota)); color: var(--sobre-cor); border: none; cursor: pointer; font-weight: 600; text-transform: var(--caixa);
+  letter-spacing: 0.1em; font-size: 14px; border-radius: 0; opacity: 0.72; transition: opacity 0.15s, filter 0.15s, transform 0.15s; position: relative; }
+.estacao-btn:hover { opacity: 0.95; }
+@media (hover: hover) { .estacao-btn:hover { transform: translateX(3px); } }
+.estacao-btn.ativa { opacity: 1; filter: brightness(1.12); animation: bordo-aciona 0.3s ease-out; }
+.estacao-btn.ativa::before { content: ""; position: absolute; left: 6px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--sobre-cor); }
+/* Na faixa lateral, o ícone da estação fica no canto de cima, à esquerda; o nome segue embaixo, à direita.
+   O ícone aceso faz o papel do ponto da estação atual. */
+.faixa .icone-faixa { position: absolute; left: 8px; top: 6px; color: var(--sobre-cor); opacity: 0.5; transition: opacity 0.15s; }
+.faixa .estacao-btn.ativa .icone-faixa { opacity: 0.95; }
+.faixa .estacao-btn.ativa::before { display: none; }
+.faixa .estacao-btn { padding-top: 24px; }
+.estacao-btn .contador, .atalho .contador { position: absolute; left: 8px; bottom: 5px; font: 600 12px var(--dado); background: var(--sobre-cor); color: var(--aguardo); padding: 0 5px; border-radius: 8px; }
+.faixa .resto { flex: 1; background: var(--frota); opacity: 0.35; min-height: 20px; }
+.cotovelo-alto { grid-column: 1; grid-row: 1; background: var(--frota); border-top-left-radius: var(--raio-cotovelo); min-height: 64px; position: relative; }
+.cotovelo-alto::after { content: ""; position: absolute; right: -6px; bottom: 0; width: 24px; height: 24px; background: var(--casco); border-top-left-radius: 18px; }
+.cotovelo-baixo { grid-column: 1; grid-row: 3; background: var(--frota); opacity: 0.35; border-bottom-left-radius: var(--raio-cotovelo); min-height: 40px; }
+.barra-baixa { grid-column: 2; grid-row: 3; gap: 6px; align-items: flex-end; min-width: 0; }
+.barra-baixa .bloco { background: var(--frota); opacity: 0.35; height: 18px; border-radius: 0 9px 9px 0; }
+.letreiro { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; font: 12px var(--dado); color: var(--texto-fraco); padding-bottom: 2px; }
+
+/* ---- conteúdo: a única área que rola --------------------------------------------- */
+.conteudo { grid-column: 1; grid-row: 2; min-width: 0; min-height: 0; padding: 4px 8px 12px 8px; overflow: visible;
+  scrollbar-width: thin; scrollbar-color: var(--linha) transparent; }
+.conteudo::-webkit-scrollbar { width: 10px; }
+.conteudo::-webkit-scrollbar-thumb { background: var(--linha); border-radius: 0 6px 6px 0; border: 2px solid var(--casco); }
+.conteudo::-webkit-scrollbar-thumb:hover { background: var(--frota); }
+@media (prefers-reduced-motion: reduce) { .conteudo { scroll-behavior: auto; } }
+.troca-estacao { animation: acende 0.35s ease-out; }
+
+/* ---- barra inferior do celular: 4 atalhos e o "mais" ------------------------------ */
+.barra-tel { grid-column: 1; grid-row: 3; position: sticky; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px;
+  padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); background: var(--casco); border-top: 1px solid var(--linha); }
+.atalho { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; min-height: var(--barra-tel);
+  padding: 8px 2px 6px; border: none; border-top: 4px solid var(--cor, var(--frota)); border-radius: 0 0 10px 10px; background: var(--painel);
+  color: var(--texto-fraco); cursor: pointer; font: 600 11px var(--rotulo); letter-spacing: 0.06em; text-transform: var(--caixa); min-width: 0; }
+.atalho .nome { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* O ícone da estação (pack em icones.tsx), na cor dela; aceso quando é a estação atual. */
+.atalho .marca { color: var(--cor, var(--frota)); opacity: 0.7; transition: opacity 0.2s, filter 0.2s, transform 0.2s; }
+.atalho.ativa { color: var(--texto); background: color-mix(in srgb, var(--cor, var(--frota)) 20%, var(--painel)); }
+.atalho.ativa .marca { opacity: 1; filter: drop-shadow(0 0 5px var(--cor, var(--frota))); transform: translateY(-1px); }
+@media (prefers-reduced-motion: no-preference) { .atalho.ativa .marca { animation: icone-acende 0.35s ease-out; } }
+@keyframes icone-acende { from { transform: translateY(2px) scale(0.85); opacity: 0.4; } to { transform: translateY(-1px) scale(1); opacity: 1; } }
+.folha-estacoes .icone-folha { margin-right: 8px; color: var(--sobre-cor); opacity: 0.8; flex: none; }
+.atalho .contador { left: auto; right: 6px; top: 4px; bottom: auto; }
+.atalho.mais { --cor: var(--frota); }
+.atalho.mais .marca { color: var(--frota); }
+
+/* Folha "mais": sobe de baixo com todas as estações liberadas, os contadores, o relógio e o som. */
+.folha-fundo { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--sombra) 67%, transparent); display: flex; align-items: flex-end; animation: acende 0.2s ease-out both; }
+.folha { width: 100%; max-height: calc(var(--vv-altura, 100dvh) - 40px); overflow-y: auto; overscroll-behavior: contain; background: var(--painel);
+  border-top: 4px solid var(--frota); border-radius: 16px 16px 0 0; padding: 8px 12px calc(14px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 12px; animation: folha-sobe 0.2s ease-out both; }
+@keyframes folha-sobe { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.folha-alca { align-self: center; width: 44px; height: 4px; border-radius: 2px; background: var(--linha); }
+.folha-cab { display: flex; align-items: center; gap: 8px; }
+.folha-cab h2 { margin: 0; flex: 1; font-size: 14px; letter-spacing: 0.16em; text-transform: var(--caixa); color: var(--frota); }
+.folha-estacoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.folha-estacoes .estacao-btn { min-height: var(--alvo-toque); justify-content: flex-start; align-items: center; text-align: left; padding: 6px 12px 6px 22px; font-size: 13px; letter-spacing: 0.06em; }
+.folha-estacoes .estacao-btn .contador { left: auto; right: 8px; bottom: auto; }
+.folha-indicadores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.folha-indicadores > a { display: block; text-decoration: none; color: inherit; }
+.folha-rodape { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.folha-rodape .relogio { text-align: left; font-size: 13px; }
+.folha-rodape .botao-som { min-height: var(--alvo-toque); }
+
+/* ---- tab: a moldura em L, faixa mais estreita, até 4 avatares e contadores sem largura mínima ---- */
+@media (min-width: 600px) {
+  .ponte { --faixa: 112px; --raio-cotovelo: 26px; grid-template-columns: var(--faixa) 1fr; grid-template-rows: auto 1fr auto; gap: 6px;
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+  /* A moldura fica parada na tela e só o conteúdo rola. */
+  .ponte { height: 100vh; height: 100dvh; height: var(--vv-altura, 100dvh); min-height: 0; overflow: hidden; }
+  .barra-alta { position: static; }
+  .conteudo { overflow-y: auto; overscroll-behavior: contain; scroll-behavior: smooth; }
+  .cotovelo-alto, .cotovelo-baixo { display: block; }
+  .faixa, .barra-baixa { display: flex; }
+  .barra-tel, .folha-fundo { display: none; }
+  .barra-alta { grid-column: 2; grid-row: 1; align-items: stretch; gap: 6px; padding: 0; border-left: 0; border-radius: 0; background: none; flex-wrap: wrap; }
+  .barra-alta > .bloco { display: block; }
+  /* O título fica com a largura do nome (nunca menos, sem quebrar): quem se ajeita são os indicadores ao
+     lado, que ocupam o resto e quebram a linha entre si (avatares, contadores e relógio). Vale até o ultra. */
+  .titulo-ponte { flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 0; padding: 0 14px; flex: 0 1 auto; min-width: min-content; }
+  .titulo-ponte h1 { font-size: 22px; letter-spacing: 0.1em; line-height: 1; flex: initial; white-space: nowrap; overflow: visible; }
+  .titulo-ponte .sub { font-size: 12px; letter-spacing: 0.12em; margin-top: 4px; flex: initial; white-space: normal; }
+  .titulo-ponte .sub-texto { display: inline; }
+  .titulo-ponte .seletor-botao { max-width: none; overflow: visible; white-space: normal; vertical-align: baseline; }
+  /* No tablet, os indicadores ganham a linha de baixo inteira; da mesa em diante, dividem a linha com o título. */
+  .barra-alta .indicadores { flex: 1 1 100%; min-width: 0; align-items: flex-start; justify-content: flex-start; padding: 0 14px; }
+  .barra-alta .tripulacao { display: flex; }
+  .barra-alta .indicador, .barra-alta .indicadores > a, .barra-alta .relogio { display: block; }
+  .barra-alta .botao-som { display: inline-flex; }
+  .relogio-e-som { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+  .tripulante:nth-child(n+5):not(.novo) { display: none; }
+  .estacao-btn { font-size: 12.5px; letter-spacing: 0.06em; padding: 4px 8px 5px; }
+  .conteudo { grid-column: 2; padding: 4px 8px 12px 8px; }
+  .transicao { display: flex; }
+}
+
+/* ---- mesa em diante: a moldura cheia de sempre ---------------------------------------- */
+@media (min-width: 1200px) {
+  .ponte { --faixa: 132px; --raio-cotovelo: 34px; }
+  .titulo-ponte h1 { font-size: 26px; letter-spacing: 0.12em; }
+  .barra-alta .indicadores { flex: 1 1 0; justify-content: flex-end; padding: 0; }
+  .titulo-ponte .sub { font-size: 13px; letter-spacing: 0.16em; }
+  .indicador { min-width: 112px; }
+  .relogio-e-som { flex-wrap: nowrap; align-self: flex-start; padding-top: 4px; }
+  .tripulante:nth-child(n+5):not(.novo) { display: flex; }
+  .estacao-btn { font-size: 14px; letter-spacing: 0.1em; padding: 4px 12px 5px; }
+}
+
+/* ---- transição entre estações (computador de bordo) ---------------------------------
+ * Barras coloridas varrem a área de conteúdo com a cor do destino, o computador anuncia
+ * "acessando" e a tela nova se materializa. Tudo em até 350 ms; não existe no tel e some com
+ * prefers-reduced-motion. A linha do tempo casa com os tempos de main.tsx. */
+.transicao { grid-column: 2; grid-row: 2; position: relative; z-index: 30; pointer-events: none; overflow: hidden;
+  flex-direction: column; justify-content: center; gap: 1.2%; padding-left: 8px; }
+.transicao .barra { display: block; height: 7%; min-height: 26px; border-radius: 0 999px 999px 0; background: var(--cor);
+  transform: translateX(-104%); animation: bordo-barra 0.3s cubic-bezier(.7, 0, .25, 1) both; animation-delay: calc(var(--i) * 7ms);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--cor) 45%, transparent); }
+.transicao .b1 { background: var(--frota); width: 82%; } .transicao .b3 { background: var(--comms); width: 64%; }
+.transicao .b5 { background: var(--missao); width: 90%; } .transicao .b0 { width: 96%; } .transicao .b2 { width: 74%; }
+.transicao .b4 { width: 88%; } .transicao .b6 { background: var(--saude); width: 58%; }
+@keyframes bordo-barra {
+  0% { transform: translateX(-104%); }
+  22%, 76% { transform: translateX(0); }
+  100% { transform: translateX(110%); }
+}
+.transicao .anuncio { position: absolute; left: 8%; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 2px;
+  background: var(--casco); padding: 14px 26px 14px 18px; border-left: 10px solid var(--cor); border-radius: 0 30px 30px 0;
+  animation: bordo-anuncio 0.3s steps(1, end) both; }
+.transicao .anuncio .rotulo { font: 700 12px var(--rotulo); letter-spacing: 0.4em; text-transform: var(--caixa); color: var(--texto-fraco); }
+.transicao .anuncio .destino { font: 700 34px var(--rotulo); letter-spacing: 0.18em; text-transform: var(--caixa); color: var(--cor); line-height: 1.05;
+  animation: bordo-digita 0.1s steps(14, end) 0.07s both; overflow: hidden; white-space: nowrap; }
+.transicao .anuncio .codigo { font: 12px var(--dado); color: var(--texto-fraco); letter-spacing: 0.12em; }
+@keyframes bordo-anuncio { 0%, 21% { opacity: 0; } 24%, 76% { opacity: 1; } 79%, 100% { opacity: 0; } }
+@keyframes bordo-digita { from { max-width: 0; } to { max-width: 100%; } }
+.transicao .varredura { position: absolute; left: 0; right: 0; height: 2px; top: 0; background: var(--cor);
+  box-shadow: 0 0 14px 3px var(--cor); opacity: 0; animation: bordo-varre 0.2s ease-in-out 0.07s both; }
+/* Cursor do computador piscando depois que o nome do destino termina de ser escrito. */
+.transicao .anuncio .destino::after { content: "▌"; margin-left: 4px; animation: bordo-cursor 0.16s steps(1, end) infinite; }
+@keyframes bordo-cursor { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .transicao { display: none !important; } }
+
+/* A tela nova se materializa enquanto as barras saem: cada painel abre de uma linha de luz. */
+.troca-estacao.com-transicao { animation: none; }
+.troca-estacao.com-transicao > .grade > *, .troca-estacao.com-transicao > :not(.grade) {
+  animation: materializa 0.16s ease-out both; animation-delay: calc(0.12s + var(--k, 0) * 10ms); }
+.troca-estacao.com-transicao > .grade > :nth-child(2) { --k: 1; } .troca-estacao.com-transicao > .grade > :nth-child(3) { --k: 2; }
+.troca-estacao.com-transicao > .grade > :nth-child(4) { --k: 3; } .troca-estacao.com-transicao > .grade > :nth-child(5) { --k: 4; }
+.troca-estacao.com-transicao > .grade > :nth-child(6) { --k: 5; } .troca-estacao.com-transicao > .grade > :nth-child(7) { --k: 6; }
+.troca-estacao.com-transicao > .grade > :nth-child(n+8) { --k: 7; }
+
+/* Troca de aba: varredura curta e materialização, sem as barras (é dentro da mesma estação). */
+.troca-aba { position: relative; animation: materializa 0.34s ease-out both; }
+.troca-aba::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--saude);
+  box-shadow: 0 0 12px 2px var(--saude); pointer-events: none; z-index: 2; opacity: 0; animation: bordo-varre 0.4s ease-in-out both; }
+
+/* ---- seletor de pacote e sino (popovers; usePopover em flutuante.ts os prende na tela) ---- */
+.seletor-pacote, .sino { position: relative; display: inline-block; }
+.seletor-botao, .sino-botao { background: none; border: none; color: inherit; font: inherit; cursor: pointer; padding: 0 .2em; letter-spacing: inherit; text-transform: inherit; }
+.seletor-botao:hover, .sino-botao:hover { color: var(--frota); }
+.seletor-lista, .sino-lista { position: absolute; top: 1.6em; left: 0; z-index: 50; min-width: 16em; background: var(--painel); border: 1px solid color-mix(in srgb, var(--brilho) 5%, var(--linha)); border-radius: .5em; padding: .3em; display: flex; flex-direction: column; gap: .1em; box-shadow: 0 8px 24px color-mix(in srgb, var(--sombra) 53%, transparent); overflow-y: auto; }
+.sino-lista { left: auto; right: 0; min-width: min(22em, calc(100vw - 16px)); }
+.seletor-item, .sino-item { text-align: left; background: none; border: none; color: inherit; font: inherit; text-transform: none; letter-spacing: normal; padding: .45em .6em; border-radius: .35em; cursor: pointer; }
+.seletor-item:hover, .sino-item:hover { background: color-mix(in srgb, var(--brilho) 4%, var(--painel-2)); }
+.seletor-item.atual { color: var(--frota); cursor: default; }
+.sino-item.atencao { color: var(--aguardo); }
+.sino-item.fora { opacity: .6; }
+.contagem-discreta, .sino-n { display: inline-block; margin-left: .5em; min-width: 1.4em; padding: 0 .35em; border-radius: 1em; background: var(--aguardo); color: var(--sobre-cor); font-size: .8em; text-align: center; }
+.sino-botao.atencao { color: var(--aguardo); }
+
+/* ---- tripulação no topo da Ponte: avatares dos agentes com o estado -------------------- */
+.tripulacao { display: flex; gap: 6px; align-items: flex-end; margin-right: 8px; }
+.tripulante { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; background: none; border: 0; padding: 0; cursor: pointer; color: var(--texto-fraco); text-decoration: none; }
+.tripulante img { width: 38px; height: 38px; border-radius: 50%; background: var(--painel-2); object-fit: cover; transition: transform .15s; }
+.tripulante:hover img { transform: translateY(-2px); }
+.tripulante .nome { font-size: 10px; letter-spacing: .08em; text-transform: var(--caixa); max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tripulante .ponto { position: absolute; top: 28px; right: 6px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--casco); background: var(--ok); }
+.tripulante.trabalhando .ponto { background: var(--informacao); animation: pulso 1.4s infinite; }
+.tripulante.esperando .ponto { background: var(--frota); animation: pulso .9s infinite; }
+.tripulante.novo { width: 38px; height: 38px; border-radius: 50%; border: 1px dashed var(--texto-fraco); justify-content: center; font-size: 20px; margin-bottom: 14px; }
+
+/* ---- variantes do tema (atributos data-* na raiz, escritos por ui/src/tema.ts) --------------
+ * As regras de cima são as variantes "cotovelo", "varredura" e "bordo". Aqui ficam as outras, em
+ * versão simples: o acabamento do tema padrão vem por cima delas. */
+
+/* Moldura reta: sem cotovelos nem blocos; a faixa de estações vira uma lista lateral. */
+:root[data-moldura="reta"] .estacao-btn { background: transparent; color: var(--texto-fraco); opacity: 1; justify-content: flex-start; align-items: center;
+  text-align: left; border-left: 3px solid transparent; border-radius: 0 var(--raio) var(--raio) 0; min-height: 40px; padding: 6px 8px; letter-spacing: 0.02em; }
+:root[data-moldura="reta"] .estacao-btn:hover { color: var(--texto); background: color-mix(in srgb, var(--cor) 8%, transparent); transform: none; }
+:root[data-moldura="reta"] .estacao-btn.ativa { color: var(--texto); background: color-mix(in srgb, var(--cor) 14%, transparent); border-left-color: var(--cor); filter: none; animation: none; }
+:root[data-moldura="reta"] .estacao-btn.ativa::before { display: none; }
+:root[data-moldura="reta"] .estacao-btn .contador { left: auto; right: 8px; bottom: auto; }
+:root[data-moldura="reta"] .faixa .icone-faixa, :root[data-moldura="reta"] .folha-estacoes .icone-folha { position: static; color: var(--cor); opacity: 0.85; margin-right: 8px; flex: none; }
+:root[data-moldura="reta"] .faixa .estacao-btn { padding-top: 6px; }
+@media (min-width: 600px) {
+  :root[data-moldura="reta"] .cotovelo-alto, :root[data-moldura="reta"] .cotovelo-baixo,
+  :root[data-moldura="reta"] .faixa .resto, :root[data-moldura="reta"] .barra-alta > .bloco, :root[data-moldura="reta"] .barra-baixa .bloco { display: none; }
+  :root[data-moldura="reta"] .faixa { grid-row: 1 / 4; gap: 2px; padding-top: 4px; border-right: 1px solid var(--linha); }
+  /* Sem o rótulo em pé do cotovelo, o nome inteiro precisa caber deitado: a lista é mais larga. */
+  :root[data-moldura="reta"] .ponte { --faixa: 156px; }
+}
+@media (min-width: 1200px) {
+  :root[data-moldura="reta"] .ponte { --faixa: 184px; }
+}
+
+/* Transição suave: a tela nova só aparece (opacidade). Nenhuma: troca seca. */
+@keyframes troca-suave { from { opacity: 0; } to { opacity: 1; } }
+:root[data-transicao="suave"] .troca-estacao, :root[data-transicao="suave"] .troca-aba { animation: troca-suave 0.18s ease-out both; }
+:root[data-transicao="nenhuma"] .troca-estacao, :root[data-transicao="nenhuma"] .troca-aba { animation: none; }
+:root[data-transicao="suave"] .troca-aba::before, :root[data-transicao="nenhuma"] .troca-aba::before { display: none; }
+
+/* Relógio comum: data do calendário, discreto. */
+:root[data-relogio="comum"] .relogio { color: var(--texto-fraco); letter-spacing: 0.02em; }
+
+/* =====================================================================================
+ * Tema padrão: acabamento da casca na moldura reta (segunda versão).
+ * Do tab em diante a página é uma carta de navegação: o menu é um bloco sólido em gradiente
+ * profundo, com o nome do produto e o pacote no topo (sobre um pequeno campo de estrelas); à
+ * direita, o cabeçalho com os contadores em blocos, o conteúdo e a linha de estado. Fios finos
+ * separam as regiões e duas guias verticais emolduram o conteúdo, com marcadores quadrados nos
+ * cruzamentos. As estrelas vivas só aparecem nas margens do conteúdo, nunca atrás de texto.
+ * No tel: cabeçalho e barra de atalhos sólidos. Nada aqui anima além de hover e foco.
+ * ===================================================================================== */
+:root[data-moldura="reta"] {
+  /* O bloco do menu: gradiente profundo do acento para o tom do cartão. */
+  --p-menu: linear-gradient(180deg, color-mix(in srgb, var(--frota) 30%, var(--painel)) 0%, color-mix(in srgb, var(--missao) 12%, var(--painel)) 45%, var(--painel) 100%);
+  --p-guia: 14px;          /* distância das guias verticais até a borda da área de conteúdo */
+}
+:root[data-moldura="reta"] .ponte { gap: 0; }
+/* Estrelas mais contidas e escuras: só nas margens, atrás dos cartões opacos. */
+:root[data-moldura="reta"] .fundo-vivo { opacity: 0.6; }
+
+/* ---- tel: cabeçalho sólido preso no topo, com a marca de órbita antes do nome ---------------- */
+:root[data-moldura="reta"] .barra-alta { border-left: 0; border-radius: 0; padding: 12px 16px; gap: 10px; background: var(--painel); border-bottom: 1px solid var(--linha); }
+:root[data-moldura="reta"] .titulo-ponte h1 { font-size: 19px; font-weight: 800; line-height: 1.2; display: flex; align-items: center; gap: 10px; }
+:root[data-moldura="reta"] .titulo-ponte h1::before { content: ""; flex: none; width: 22px; height: 22px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, var(--frota) 0 3.5px, transparent 4px);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--frota) 70%, transparent); transform: rotate(-20deg) scaleY(0.62); }
+:root[data-moldura="reta"] .titulo-ponte .sub { font-size: 13px; }
+:root[data-moldura="reta"] .seletor-botao { color: var(--texto); font-weight: 700; }
+:root[data-moldura="reta"] .seletor-botao:hover, :root[data-moldura="reta"] .sino-botao:hover { color: var(--frota); }
+
+/* ---- contadores: blocos sólidos, a cor de função como faixa forte e preenchimento ----------- */
+:root[data-moldura="reta"] .indicador { background: var(--painel); border: 1px solid var(--linha); border-left: 4px solid color-mix(in srgb, var(--texto-fraco) 45%, var(--linha));
+  border-radius: 12px; padding: 9px 16px 9px 14px; min-width: 132px; box-shadow: var(--p-realce); }
+:root[data-moldura="reta"] .indicador[style*="--frota"] { border-left-color: var(--frota); background: color-mix(in srgb, var(--frota) 14%, var(--painel)); border-color: color-mix(in srgb, var(--frota) 35%, var(--linha)); }
+:root[data-moldura="reta"] .indicador[style*="--missao"] { border-left-color: var(--missao); background: color-mix(in srgb, var(--missao) 13%, var(--painel)); border-color: color-mix(in srgb, var(--missao) 35%, var(--linha)); }
+:root[data-moldura="reta"] .indicador.atencao { border-left-color: var(--aguardo); background: color-mix(in srgb, var(--aguardo) 15%, var(--painel)); border-color: color-mix(in srgb, var(--aguardo) 45%, var(--linha)); animation: none; }
+:root[data-moldura="reta"] .indicador.alarme { border-left-color: var(--alerta); background: color-mix(in srgb, var(--alerta) 16%, var(--painel)); border-color: color-mix(in srgb, var(--alerta) 45%, var(--linha)); }
+:root[data-moldura="reta"] .indicador .n { font: 700 24px/1.15 var(--dado); color: var(--texto); }
+:root[data-moldura="reta"] .indicador .r { font-size: 12.5px; font-weight: 650; color: var(--texto-fraco); white-space: nowrap; }
+:root[data-moldura="reta"] .indicador.atencao .n { color: var(--aguardo); }
+:root[data-moldura="reta"] .indicador.alarme .n { color: var(--alerta); }
+:root[data-moldura="reta"] .indicador.pulsando .n { color: var(--missao); animation: none; }
+:root[data-moldura="reta"] a:hover > .indicador { border-color: color-mix(in srgb, var(--texto-fraco) 60%, var(--linha)); }
+:root[data-moldura="reta"] a:focus-visible > .indicador { outline: 2px solid var(--frota); outline-offset: 2px; }
+:root[data-moldura="reta"] .relogio { font: 600 13px var(--dado); }
+:root[data-moldura="reta"] .botao-som { border-radius: 10px; padding: 0 12px; height: 34px; align-self: center; font: 650 12.5px var(--rotulo);
+  background: var(--painel-2); color: var(--texto-fraco); box-shadow: inset 0 0 0 1px var(--p-borda-forte); }
+:root[data-moldura="reta"] .botao-som.ligado { color: var(--texto); box-shadow: inset 0 0 0 1px var(--frota); }
+:root[data-moldura="reta"] .botao-som:hover { filter: none; color: var(--texto); }
+
+/* ---- itens do menu: claros sobre o bloco; o ativo é uma pílula clara de alto contraste ---------- */
+:root[data-moldura="reta"] .faixa .estacao-btn, :root[data-moldura="reta"] .folha-estacoes .estacao-btn { --cor: var(--frota) !important; }
+:root[data-moldura="reta"] .estacao-btn { gap: 12px; min-height: 40px; padding: 7px 12px; border: 0; border-radius: 10px; font: 600 15px/1.2 var(--rotulo);
+  color: color-mix(in srgb, var(--texto) 82%, transparent); }
+:root[data-moldura="reta"] .faixa .estacao-btn { padding-top: 7px; }
+:root[data-moldura="reta"] .estacao-btn:hover { color: var(--texto); background: color-mix(in srgb, var(--brilho) 8%, transparent); }
+:root[data-moldura="reta"] .estacao-btn.ativa { color: var(--sobre-cor); background: var(--texto); font-weight: 700;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--sombra) 50%, transparent), 0 6px 18px -8px color-mix(in srgb, var(--frota) 70%, transparent); }
+:root[data-moldura="reta"] .faixa .icone-faixa, :root[data-moldura="reta"] .folha-estacoes .icone-folha { width: 19px; height: 19px; margin-right: 0; color: currentColor; opacity: 0.8; }
+:root[data-moldura="reta"] .estacao-btn.ativa .icone-faixa, :root[data-moldura="reta"] .estacao-btn.ativa .icone-folha { color: color-mix(in srgb, var(--frota) 55%, var(--sobre-cor)); opacity: 1; }
+:root[data-moldura="reta"] .estacao-btn .contador, :root[data-moldura="reta"] .atalho .contador { font: 700 11px/20px var(--dado); min-width: 20px; height: 20px; padding: 0 6px;
+  text-align: center; border-radius: 999px; background: var(--aguardo); color: var(--sobre-cor); }
+:root[data-moldura="reta"] .faixa .estacao-btn .contador, :root[data-moldura="reta"] .folha-estacoes .estacao-btn .contador { top: 50%; bottom: auto; transform: translateY(-50%); }
+
+/* ---- conteúdo: entre as guias, sobre o fundo da página ---------------------------------------- */
+:root[data-moldura="reta"] .conteudo { padding: 16px 12px 24px; }
+:root[data-moldura="reta"] .conteudo::-webkit-scrollbar-thumb { border-radius: 6px; border-color: transparent; background-clip: padding-box; }
+
+/* ---- barra de atalhos do celular: bloco sólido; o atalho ativo vira um bloco do acento --------- */
+:root[data-moldura="reta"] .barra-tel { gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--linha); background: var(--painel); }
+:root[data-moldura="reta"] .atalho { --cor: var(--frota) !important; border-top: 0; border-radius: 12px; background: transparent; gap: 4px; padding: 8px 2px 6px;
+  font: 650 11.5px/1.2 var(--rotulo); color: var(--texto-fraco); }
+:root[data-moldura="reta"] .atalho .marca { color: currentColor; opacity: 0.9; }
+:root[data-moldura="reta"] .atalho.ativa { color: var(--texto); background: color-mix(in srgb, var(--frota) 22%, var(--painel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--frota) 45%, transparent); }
+:root[data-moldura="reta"] .atalho.ativa .marca { color: var(--frota); filter: none; opacity: 1; }
+:root[data-moldura="reta"] .atalho .contador { left: auto; right: calc(50% - 24px); top: 3px; }
+
+/* ---- folha "mais": cartão sólido que sobe de baixo; áreas em botões com contorno ---------------- */
+:root[data-moldura="reta"] .folha-fundo { background: color-mix(in srgb, var(--casco) 78%, transparent); }
+:root[data-moldura="reta"] .folha { background: var(--painel); border-top: 0; border-radius: 22px 22px 0 0; padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); gap: 16px;
+  box-shadow: inset 0 0 0 1px var(--p-borda-forte), 0 -20px 60px -20px var(--sombra); }
+:root[data-moldura="reta"] .folha-alca { width: 40px; height: 5px; border-radius: 3px; background: var(--p-borda-forte); }
+:root[data-moldura="reta"] .folha-cab h2 { font-size: 19px; font-weight: 800; color: var(--texto); }
+:root[data-moldura="reta"] .folha-estacoes { gap: 8px; }
+:root[data-moldura="reta"] .folha-estacoes .estacao-btn { min-height: 50px; padding: 8px 12px; font-size: 15px; color: var(--texto); background: var(--painel-2); box-shadow: inset 0 0 0 1px var(--linha); }
+:root[data-moldura="reta"] .folha-estacoes .estacao-btn.ativa { background: var(--texto); color: var(--sobre-cor); box-shadow: none; }
+:root[data-moldura="reta"] .folha-indicadores { gap: 8px; }
+
+/* ---- seletor de pacote e sino: menus sólidos com contorno ------------------------------------- */
+:root[data-moldura="reta"] .seletor-lista, :root[data-moldura="reta"] .sino-lista { background: var(--painel); border: 1px solid var(--p-borda-forte); border-radius: 12px; padding: 6px;
+  box-shadow: var(--p-realce), 0 20px 50px -12px var(--sombra); }
+:root[data-moldura="reta"] .seletor-item, :root[data-moldura="reta"] .sino-item { border-radius: 8px; padding: 9px 10px; }
+:root[data-moldura="reta"] .seletor-item:hover, :root[data-moldura="reta"] .sino-item:hover { background: var(--painel-2); }
+:root[data-moldura="reta"] .contagem-discreta, :root[data-moldura="reta"] .sino-n { font-family: var(--dado); font-weight: 700; }
+
+/* ---- equipe no topo ----------------------------------------------------------------------- */
+:root[data-moldura="reta"] .tripulante img { box-shadow: 0 0 0 2px var(--painel), 0 0 0 3px var(--p-borda-forte); }
+:root[data-moldura="reta"] .tripulante .nome { font-size: 11.5px; font-weight: 600; }
+:root[data-moldura="reta"] .tripulante .ponto { border-color: var(--painel); }
+:root[data-moldura="reta"] .tripulante.esperando .ponto { background: var(--aguardo); }
+:root[data-moldura="reta"] .tripulante.novo { border-color: var(--p-borda-forte); color: var(--texto-fraco); }
+
+@media (min-width: 600px) {
+  /* A grade da página: menu à esquerda (as duas primeiras linhas: marca e lista), à direita o
+     cabeçalho, o conteúdo e a linha de estado. O cabeçalho se desfaz (display: contents) para a
+     marca cair na célula de cima do menu e os contadores na de cima do conteúdo: assim o fio sob
+     a marca e o fio sob os contadores são a mesma linha. */
+  :root[data-moldura="reta"] .ponte { --faixa: 184px; --p-guia: 10px; gap: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background: var(--p-menu) 0 0 / var(--faixa) 100% no-repeat; }
+  :root[data-moldura="reta"] .barra-alta { display: contents; }
+  :root[data-moldura="reta"] .faixa { grid-row: 2 / 4; gap: 3px; padding: 14px 12px 16px; border-right: 1px solid var(--p-fio); background: none; }
+
+  /* Marca: o nome do produto e o pacote, sobre um pequeno campo de estrelas fixas. */
+  :root[data-moldura="reta"] .titulo-ponte { grid-column: 1; grid-row: 1; position: relative; padding: 18px 16px 16px; gap: 0; min-width: 0;
+    border-right: 1px solid var(--p-fio); border-bottom: 1px solid var(--p-fio); overflow: hidden;
+    background-image:
+      radial-gradient(1.2px 1.2px at 78% 22%, color-mix(in srgb, var(--brilho) 85%, transparent), transparent),
+      radial-gradient(1px 1px at 62% 58%, color-mix(in srgb, var(--brilho) 55%, transparent), transparent),
+      radial-gradient(1.5px 1.5px at 90% 70%, color-mix(in srgb, var(--frota) 80%, var(--brilho)), transparent),
+      radial-gradient(1px 1px at 46% 16%, color-mix(in srgb, var(--brilho) 45%, transparent), transparent),
+      radial-gradient(1px 1px at 70% 88%, color-mix(in srgb, var(--brilho) 50%, transparent), transparent),
+      radial-gradient(1.2px 1.2px at 32% 80%, color-mix(in srgb, var(--brilho) 40%, transparent), transparent),
+      radial-gradient(60% 90% at 100% 0%, color-mix(in srgb, var(--frota) 26%, transparent), transparent 70%); }
+  :root[data-moldura="reta"] .titulo-ponte h1 { font-size: 22px; white-space: nowrap; overflow: visible; line-height: 1.15; }
+  :root[data-moldura="reta"] .titulo-ponte h1::before { width: 26px; height: 26px; }
+  :root[data-moldura="reta"] .titulo-ponte .sub { font-size: 12.5px; margin-top: 8px; line-height: 1.45; color: color-mix(in srgb, var(--texto) 70%, transparent); }
+
+  /* Cabeçalho: a faixa dos contadores, sólida, com o fio embaixo. */
+  :root[data-moldura="reta"] .barra-alta .indicadores { grid-column: 2; grid-row: 1; position: relative; display: flex; flex-wrap: wrap; align-items: center; align-content: center;
+    justify-content: flex-start; gap: 10px; padding: 14px 20px; background: var(--casco); border-bottom: 1px solid var(--p-fio); min-width: 0; }
+  :root[data-moldura="reta"] .barra-alta .tripulacao { margin-right: 10px; padding-right: 16px; border-right: 1px solid var(--p-fio); align-self: stretch; align-items: center; }
+  :root[data-moldura="reta"] .barra-alta .tripulacao:empty { display: none; }
+  :root[data-moldura="reta"] .relogio-e-som { gap: 10px; margin-left: auto; padding-left: 6px; }
+
+  /* Guias verticais do conteúdo, por trás dos cartões, de cima a baixo da coluna da direita. */
+  :root[data-moldura="reta"] .ponte::before { content: ""; grid-column: 2; grid-row: 1 / 4; margin: 0 var(--p-guia); pointer-events: none;
+    border-left: 1px solid var(--p-fio); border-right: 1px solid var(--p-fio); }
+  /* Marcadores nos cruzamentos das guias com o fio do cabeçalho e o da linha de estado. */
+  :root[data-moldura="reta"] .barra-alta .indicadores::before, :root[data-moldura="reta"] .barra-alta .indicadores::after,
+  :root[data-moldura="reta"] .barra-baixa::before, :root[data-moldura="reta"] .barra-baixa::after {
+    content: ""; position: absolute; width: 7px; height: 7px; background: var(--painel-2); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--texto-fraco) 55%, var(--linha)); pointer-events: none; z-index: 1; }
+  :root[data-moldura="reta"] .barra-alta .indicadores::before { left: calc(var(--p-guia) - 3px); bottom: -4px; }
+  :root[data-moldura="reta"] .barra-alta .indicadores::after { right: calc(var(--p-guia) - 3px); bottom: -4px; }
+  :root[data-moldura="reta"] .barra-baixa::before { left: calc(var(--p-guia) - 3px); top: -4px; }
+  :root[data-moldura="reta"] .barra-baixa::after { right: calc(var(--p-guia) - 3px); top: -4px; }
+
+  :root[data-moldura="reta"] .conteudo { padding: 22px calc(var(--p-guia) * 2) 28px; }
+
+  /* Linha de estado: sólida, com o fio em cima. */
+  :root[data-moldura="reta"] .barra-baixa { position: relative; align-items: center; gap: 16px; padding: 9px calc(var(--p-guia) * 2); background: var(--casco); border-top: 1px solid var(--p-fio); }
+  :root[data-moldura="reta"] .letreiro { font: 12.5px var(--dado); padding: 0; }
+  :root[data-moldura="reta"] .barra-baixa .relogio { font-size: 12.5px; padding: 0; }
+  /* Tab: os quatro blocos dividem a primeira linha; o botão de som desce para a segunda, à direita. */
+  :root[data-moldura="reta"] .barra-alta .indicadores > .indicador, :root[data-moldura="reta"] .barra-alta .indicadores > a { flex: 1 1 100px; min-width: 0; }
+  :root[data-moldura="reta"] .barra-alta .indicadores > a > .indicador { min-width: 0; height: 100%; }
+  :root[data-moldura="reta"] .barra-alta .indicador { min-width: 0; padding: 8px 12px 8px 11px; }
+  :root[data-moldura="reta"] .barra-alta .indicador .n { font-size: 21px; }
+  :root[data-moldura="reta"] .barra-alta .indicador .r { white-space: normal; line-height: 1.25; }
+  :root[data-moldura="reta"] .barra-alta .indicadores { align-items: stretch; }
+  :root[data-moldura="reta"] .barra-alta .relogio-e-som { align-self: center; }
+}
+@media (min-width: 1200px) {
+  :root[data-moldura="reta"] .ponte { --faixa: 232px; --p-guia: 14px; }
+  :root[data-moldura="reta"] .barra-alta .indicadores > .indicador, :root[data-moldura="reta"] .barra-alta .indicadores > a { flex: none; }
+  :root[data-moldura="reta"] .barra-alta .indicador { min-width: 132px; padding: 9px 16px 9px 14px; }
+  :root[data-moldura="reta"] .barra-alta .indicador .n { font-size: 24px; }
+  :root[data-moldura="reta"] .barra-alta .indicador .r { white-space: nowrap; }
+  :root[data-moldura="reta"] .barra-alta .indicadores { align-items: center; }
+  :root[data-moldura="reta"] .faixa { padding: 16px 14px; }
+  :root[data-moldura="reta"] .titulo-ponte { padding: 20px 20px 18px; }
+  :root[data-moldura="reta"] .titulo-ponte h1 { font-size: 24px; }
+  :root[data-moldura="reta"] .barra-alta .indicadores { padding: 16px 28px; flex-wrap: nowrap; }
+}
+@media (min-width: 1920px) {
+  :root[data-moldura="reta"] .ponte { --faixa: 260px; --p-guia: 18px; }
+  :root[data-moldura="reta"] .faixa { padding: 18px 16px; gap: 4px; }
+  :root[data-moldura="reta"] .estacao-btn { min-height: 44px; font-size: 16px; }
+  :root[data-moldura="reta"] .faixa .icone-faixa { width: 20px; height: 20px; }
+  :root[data-moldura="reta"] .titulo-ponte h1 { font-size: 26px; }
+  :root[data-moldura="reta"] .titulo-ponte .sub { font-size: 13.5px; }
+  :root[data-moldura="reta"] .barra-alta .indicadores { padding: 18px 36px; gap: 12px; }
+  :root[data-moldura="reta"] .barra-alta .indicador { min-width: 150px; padding: 10px 18px 10px 16px; }
+  :root[data-moldura="reta"] .barra-alta .indicador .n { font-size: 28px; }
+  :root[data-moldura="reta"] .indicador .r { font-size: 13.5px; }
+}
+@media (min-width: 2560px) {
+  :root[data-moldura="reta"] .ponte { --faixa: 288px; --p-guia: 24px; }
+}
+
+/* ---- tema padrão, ajustes finais -----------------------------------------------------------
+ * O botão de som vira mais um bloco da fileira dos contadores: mesma altura, mesma superfície,
+ * o ícone no lugar do número e a palavra no lugar da legenda, alinhado à direita. */
+@media (min-width: 600px) {
+  :root[data-moldura="reta"] .barra-alta .relogio-e-som { align-self: stretch; align-items: stretch; flex-wrap: nowrap; padding: 0; }
+  :root[data-moldura="reta"] .barra-alta .botao-som { height: auto; min-height: 0; align-self: stretch; display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0;
+    padding: 8px 16px 8px 14px; min-width: 88px; border-radius: 12px; background: var(--painel); color: var(--texto-fraco);
+    box-shadow: var(--p-realce), inset 0 0 0 1px var(--linha); font: 650 12.5px/1.25 var(--rotulo); }
+  :root[data-moldura="reta"] .barra-alta .botao-som .icone { font: 700 15px/1.5 var(--dado); color: var(--texto); white-space: nowrap; }
+  :root[data-moldura="reta"] .barra-alta .botao-som.ligado { background: color-mix(in srgb, var(--frota) 14%, var(--painel)); box-shadow: var(--p-realce), inset 0 0 0 1px color-mix(in srgb, var(--frota) 45%, var(--linha)); }
+  :root[data-moldura="reta"] .barra-alta .botao-som.ligado .icone { color: var(--frota); }
+  :root[data-moldura="reta"] .barra-alta .botao-som:hover { box-shadow: var(--p-realce), inset 0 0 0 1px color-mix(in srgb, var(--texto-fraco) 60%, var(--linha)); }
+  :root[data-moldura="reta"] .barra-alta .indicadores { align-items: stretch; }
+
+  /* O vazio desenhado: uma malha fina de carta de navegação dentro da moldura do conteúdo, por
+     trás dos cartões (pintada antes deles), mais nítida no meio e sumindo nas bordas. */
+  :root[data-moldura="reta"] .ponte::after { content: ""; order: -1; grid-column: 2; grid-row: 2; margin: 0 var(--p-guia); pointer-events: none;
+    --p-malha: color-mix(in srgb, var(--texto-fraco) 7%, transparent);
+    --p-malha-forte: color-mix(in srgb, var(--texto-fraco) 13%, transparent);
+    background-image:
+      radial-gradient(circle, color-mix(in srgb, var(--texto-fraco) 45%, transparent) 0 1.2px, transparent 1.7px),
+      linear-gradient(90deg, var(--p-malha-forte) 1px, transparent 1px),
+      linear-gradient(0deg, var(--p-malha-forte) 1px, transparent 1px),
+      linear-gradient(90deg, var(--p-malha) 1px, transparent 1px),
+      linear-gradient(0deg, var(--p-malha) 1px, transparent 1px);
+    background-size: 192px 192px, 192px 192px, 192px 192px, 48px 48px, 48px 48px;
+    background-position: -96px -96px, 0 0, 0 0, 0 0, 0 0;
+    -webkit-mask-image: radial-gradient(120% 90% at 50% 45%, var(--sombra) 35%, transparent 95%); mask-image: radial-gradient(120% 90% at 50% 45%, var(--sombra) 35%, transparent 95%); }
+  /* Marcações de coordenada nas guias: traço curto a cada 12 px e longo a cada 48, para dentro. */
+  :root[data-moldura="reta"] .ponte::before {
+    background-image:
+      repeating-linear-gradient(180deg, var(--p-fio) 0 1px, transparent 1px 48px),
+      repeating-linear-gradient(180deg, color-mix(in srgb, var(--texto-fraco) 14%, var(--casco)) 0 1px, transparent 1px 12px),
+      repeating-linear-gradient(180deg, var(--p-fio) 0 1px, transparent 1px 48px),
+      repeating-linear-gradient(180deg, color-mix(in srgb, var(--texto-fraco) 14%, var(--casco)) 0 1px, transparent 1px 12px);
+    background-size: 9px 100%, 4px 100%, 9px 100%, 4px 100%;
+    background-position: left top, left top, right top, right top;
+    background-repeat: no-repeat; }
+}
+
+/* ---- toque: alvos de 44 px na casca ----------------------------------------------------- */
+@media (pointer: coarse) {
+  .seletor-botao, .sino-botao { min-height: var(--alvo-toque); min-width: var(--alvo-toque); }
+  .seletor-item, .sino-item { min-height: var(--alvo-toque); }
+  .estacao-btn { min-height: var(--alvo-toque); }
+  .botao-som { min-height: var(--alvo-toque); }
+}
+
+/* Teclado do celular aberto (main.tsx marca o :root): a barra de baixo sai do caminho. */
+:root.teclado-aberto .barra-tel { display: none; }
+
+/* Tema padrão: o ícone do som (conjunto "linha") com a altura dos números dos contadores. */
+@media (min-width: 600px) { :root[data-moldura="reta"] .barra-alta .botao-som svg.icone { width: 26px; height: 26px; margin: 0 0 -1px -4px; } }
+@media (min-width: 1200px) { :root[data-moldura="reta"] .barra-alta .botao-som svg.icone { width: 30px; height: 30px; margin: -1px 0 -2px -5px; } }
+@media (min-width: 1920px) { :root[data-moldura="reta"] .barra-alta .botao-som svg.icone { width: 34px; height: 34px; margin: -2px 0 -3px -5px; } }
+
+/* =====================================================================================
+ * Console de bordo (moldura em L, formas.moldura: cotovelo): painel de instrumentos de desenho
+ * próprio. Cantos chanfrados a 45° (nada de curva), blocos retos com rebites e marcações de régua,
+ * teclas de área escuras com a faixa de cor à esquerda (acesa quando ativa). Tudo atrás de
+ * :root[data-moldura="cotovelo"]: o tema padrão não muda.
+ * ===================================================================================== */
+:root[data-moldura="cotovelo"] {
+  --c-chanfro: 14px;
+  --c-rebite: radial-gradient(circle, color-mix(in srgb, var(--sombra) 55%, transparent) 0 2px, color-mix(in srgb, var(--brilho) 25%, transparent) 2.5px, transparent 3.2px);
+  --c-regua: repeating-linear-gradient(90deg, color-mix(in srgb, var(--sobre-cor) 45%, transparent) 0 2px, transparent 2px 9px);
+}
+/* Canto da moldura: bloco reto, chanfrado por fora, com dois rebites e uma régua na base. */
+:root[data-moldura="cotovelo"] .cotovelo-alto { border-radius: 0;
+  clip-path: polygon(22px 0, 100% 0, 100% 100%, 0 100%, 0 22px);
+  background: var(--c-rebite) 12px calc(100% - 12px) / 8px 8px no-repeat, var(--c-rebite) calc(100% - 22px) 12px / 8px 8px no-repeat,
+    var(--c-regua) 0 100% / 100% 6px no-repeat, var(--frota); }
+:root[data-moldura="cotovelo"] .cotovelo-alto::after { display: none; }
+:root[data-moldura="cotovelo"] .cotovelo-baixo { border-radius: 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+  background: var(--c-regua) 0 0 / 100% 6px no-repeat, var(--frota); }
+/* Blocos das barras: retos, com a ponta cortada em diagonal e marcações de régua. */
+:root[data-moldura="cotovelo"] .barra-alta .bloco, :root[data-moldura="cotovelo"] .barra-baixa .bloco { border-radius: 0;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); background: var(--c-regua) 0 100% / 100% 5px no-repeat, var(--frota); }
+:root[data-moldura="cotovelo"] .faixa .resto { border-radius: 0; background: var(--c-regua) 0 0 / 6px 100% repeat-y, var(--frota);
+  background-image: repeating-linear-gradient(180deg, color-mix(in srgb, var(--sobre-cor) 45%, transparent) 0 2px, transparent 2px 10px);
+  background-size: 10px 100%; background-repeat: no-repeat; background-position: right 6px top 0; background-color: var(--frota); }
+/* Teclas de área: corpo de grafite, faixa de cor à esquerda, rótulo na cor da área; a ativa acende
+   (fundo na cor, texto escuro). O canto de baixo à direita é chanfrado. */
+:root[data-moldura="cotovelo"] .estacao-btn { background: var(--painel-2); color: var(--cor, var(--frota)); opacity: 1;
+  border-left: 6px solid var(--cor, var(--frota)); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--cor, var(--frota)) 35%, transparent); }
+:root[data-moldura="cotovelo"] .estacao-btn:hover { opacity: 1; background: color-mix(in srgb, var(--cor, var(--frota)) 16%, var(--painel-2)); }
+:root[data-moldura="cotovelo"] .estacao-btn.ativa { background: var(--cor, var(--frota)); color: var(--sobre-cor); filter: none; }
+:root[data-moldura="cotovelo"] .estacao-btn:focus-visible { outline-offset: -4px; outline-color: var(--texto); }
+:root[data-moldura="cotovelo"] .faixa .icone-faixa { color: currentColor; opacity: 0.75; }
+:root[data-moldura="cotovelo"] .faixa .estacao-btn.ativa .icone-faixa { color: var(--sobre-cor); opacity: 0.95; }
+/* Contadores do topo: placas retas com o canto chanfrado e a faixa de cor à esquerda. */
+:root[data-moldura="cotovelo"] .indicador { border-radius: 0; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%); }
+:root[data-moldura="cotovelo"] .botao-som { border-radius: 0; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%); }
+:root[data-moldura="cotovelo"] .botao-som:focus-visible { outline-offset: -3px; }
+/* Celular: atalhos retos, chanfrados embaixo; a folha "mais" com os cantos de cima cortados. */
+:root[data-moldura="cotovelo"] .atalho { border-radius: 0; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%); }
+:root[data-moldura="cotovelo"] .atalho:focus-visible { outline-offset: -3px; }
+:root[data-moldura="cotovelo"] .barra-alta { border-radius: 0; }
+:root[data-moldura="cotovelo"] .folha { border-radius: 0; clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%, 0 18px); }
+:root[data-moldura="cotovelo"] .seletor-lista, :root[data-moldura="cotovelo"] .sino-lista { border-radius: 2px; }
+/* Transição: as barras entram retas, com a ponta em diagonal; o anúncio é uma placa chanfrada. */
+:root[data-moldura="cotovelo"] .transicao .barra { border-radius: 0; clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); }
+:root[data-moldura="cotovelo"] .transicao .anuncio { border-radius: 0; clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%); }
+/* Segunda camada do console: o L é de grafite com régua âmbar (nada de blocos cheios de cor), e o
+   rótulo da tecla fica à esquerda, ao lado do ícone, como numa botoeira de instrumentos. */
+:root[data-moldura="cotovelo"] {
+  --c-regua-ambar: repeating-linear-gradient(90deg, var(--frota) 0 2px, transparent 2px 9px);
+  --c-regua-ambar-v: repeating-linear-gradient(180deg, var(--frota) 0 2px, transparent 2px 10px);
+}
+:root[data-moldura="cotovelo"] .cotovelo-alto { background: var(--c-rebite) 12px calc(100% - 16px) / 8px 8px no-repeat, var(--c-rebite) calc(100% - 22px) 12px / 8px 8px no-repeat,
+    var(--c-regua-ambar) 0 100% / 100% 7px no-repeat, linear-gradient(var(--frota), var(--frota)) 0 0 / 100% 3px no-repeat, var(--painel-2); }
+:root[data-moldura="cotovelo"] .cotovelo-baixo { opacity: 1; background: var(--c-regua-ambar) 0 0 / 100% 7px no-repeat, var(--painel-2); }
+:root[data-moldura="cotovelo"] .barra-alta .bloco, :root[data-moldura="cotovelo"] .barra-baixa .bloco { opacity: 1;
+  background: var(--c-regua-ambar) 0 100% / 100% 6px no-repeat, linear-gradient(var(--frota), var(--frota)) 0 0 / 100% 3px no-repeat, var(--painel-2); }
+:root[data-moldura="cotovelo"] .faixa .resto { opacity: 1; background: var(--c-regua-ambar-v) right 8px top 0 / 10px 100% no-repeat, var(--painel-2); }
+:root[data-moldura="cotovelo"] .estacao-btn { justify-content: flex-start; align-items: center; text-align: left; gap: 8px; }
+:root[data-moldura="cotovelo"] .faixa .estacao-btn { padding: 6px 8px 6px 8px; }
+:root[data-moldura="cotovelo"] .faixa .icone-faixa { position: static; flex: none; }
+:root[data-moldura="cotovelo"] .faixa .estacao-btn .contador, :root[data-moldura="cotovelo"] .folha-estacoes .estacao-btn .contador { left: auto; right: 12px; top: 50%; bottom: auto; transform: translateY(-50%); }
+/* Rótulos em fonte de dados (monoespaçada, como num painel de instrumentos): menos abertura de
+   letras que a fonte condensada de antes, e a faixa um pouco mais larga para os nomes caberem. */
+:root[data-moldura="cotovelo"] .estacao-btn { letter-spacing: 0.02em; font-size: 12px; }
+:root[data-moldura="cotovelo"] .titulo-ponte h1 { letter-spacing: 0.05em; }
+:root[data-moldura="cotovelo"] .titulo-ponte .sub { letter-spacing: 0.03em; }
+:root[data-moldura="cotovelo"] .indicador .r { letter-spacing: 0.03em; }
+:root[data-moldura="cotovelo"] .botao-som { letter-spacing: 0.08em; }
+@media (min-width: 600px) {
+  :root[data-moldura="cotovelo"] .ponte { --faixa: 150px; }
+}
+@media (min-width: 1200px) {
+  :root[data-moldura="cotovelo"] .ponte { --faixa: 176px; }
+  :root[data-moldura="cotovelo"] .estacao-btn { font-size: 12.5px; letter-spacing: 0.03em; }
+  :root[data-moldura="cotovelo"] .indicador { min-width: 0; }
+}
+@media (min-width: 1200px) {
+  :root[data-moldura="cotovelo"] .indicador { padding: 4px 9px; }
+  :root[data-moldura="cotovelo"] .indicador .r { font-size: 10.5px; }
+  :root[data-moldura="cotovelo"] .titulo-ponte h1 { font-size: 24px; }
+}
+@media (min-width: 1200px) {
+  :root[data-moldura="cotovelo"] .titulo-ponte .sub { font-size: 11.5px; letter-spacing: 0; }
+  :root[data-moldura="cotovelo"] .tripulacao { gap: 3px; margin-right: 4px; }
+  :root[data-moldura="cotovelo"] .tripulante img { width: 32px; height: 32px; }
+  :root[data-moldura="cotovelo"] .tripulante .ponto { top: 22px; right: 2px; }
+  :root[data-moldura="cotovelo"] .barra-alta .indicadores { gap: 4px; }
+}

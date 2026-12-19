@@ -1,0 +1,9 @@
+[Unit]
+Description=Atlas SRE - observa o pedido de atualizacao manual vindo do painel
+
+[Path]
+PathExists=@RAIZ@/state/trigger-daily
+Unit=atlas-briefing.service
+
+[Install]
+WantedBy=paths.target

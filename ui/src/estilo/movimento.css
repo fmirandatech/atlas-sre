@@ -1,0 +1,117 @@
+/*
+ * Movimento da Ponte: o fundo (vivo e parado), a transição com continuidade entre áreas, a
+ * entrada dos painéis, os números que contam e as microinterações. Dono: frente de movimento.
+ *
+ * Quem decide é ui/src/movimento.ts, que marca a raiz:
+ *   data-movimento-ativo="sim|nao": "nao" quando o sistema pede menos movimento ou a pessoa desligou;
+ *   data-movimento-rico="sim|nao": os extras dos temas de transição "suave" (o tema padrão).
+ * O Console de bordo (varredura) não entra em nada daqui além do desligamento pelo interruptor.
+ *
+ * A curva de mola (--mola) é gerada por molaCss() em movimento-logica.ts; um teste confere que
+ * as duas são iguais. Durações curtas: o movimento explica a mudança e termina logo.
+ */
+:root {
+  --mola: linear(0, 0.072, 0.22, 0.38, 0.526, 0.647, 0.743, 0.816, 0.87, 0.91, 0.939, 0.96, 0.974, 0.985, 0.992, 0.997, 1);
+  --saida-rapida: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* ---- fundo: atrás de tudo, sem tocar em nada ------------------------------------------- */
+.fundo-vivo { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; view-transition-name: fundo; }
+.fundo-3d, .fundo-3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fundo-3d canvas { animation: fundo-acende 1.2s ease-out both; }
+@keyframes fundo-acende { from { opacity: 0; } to { opacity: 1; } }
+
+/* Fundo parado (sem movimento, sem WebGL, ou enquanto o vivo carrega): estrelas fixas em CSS,
+   várias camadas com ladrilhos de tamanhos diferentes para não formar grade. */
+.fundo-parado { position: absolute; inset: 0; opacity: calc(0.25 + var(--movimento-intensidade, 0.5) * 0.5); transition: opacity 0.8s ease-out;
+  --estrela: color-mix(in srgb, var(--brilho) 75%, transparent);
+  --estrela-fraca: color-mix(in srgb, var(--brilho) 40%, transparent);
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 18%, var(--estrela), transparent),
+    radial-gradient(1px 1px at 63% 41%, var(--estrela-fraca), transparent),
+    radial-gradient(1.4px 1.4px at 37% 77%, var(--estrela), transparent),
+    radial-gradient(1px 1px at 81% 9%, var(--estrela-fraca), transparent),
+    radial-gradient(1px 1px at 52% 58%, var(--estrela-fraca), transparent),
+    radial-gradient(1.6px 1.6px at 91% 66%, color-mix(in srgb, var(--frota) 50%, var(--estrela)), transparent);
+  background-size: 317px 293px, 229px 251px, 433px 389px, 271px 337px, 181px 197px, 523px 467px; }
+.fundo-nebulosa .fundo-parado { background-image:
+    radial-gradient(1.2px 1.2px at 12% 18%, var(--estrela), transparent),
+    radial-gradient(1px 1px at 63% 41%, var(--estrela-fraca), transparent),
+    radial-gradient(1.4px 1.4px at 37% 77%, var(--estrela), transparent),
+    radial-gradient(1px 1px at 81% 9%, var(--estrela-fraca), transparent),
+    radial-gradient(1px 1px at 52% 58%, var(--estrela-fraca), transparent),
+    radial-gradient(1.6px 1.6px at 91% 66%, color-mix(in srgb, var(--frota) 50%, var(--estrela)), transparent),
+    radial-gradient(45% 35% at 18% 22%, color-mix(in srgb, var(--frota) 9%, transparent), transparent 70%),
+    radial-gradient(40% 40% at 82% 74%, color-mix(in srgb, var(--missao) 8%, transparent), transparent 70%);
+  background-size: 317px 293px, 229px 251px, 433px 389px, 271px 337px, 181px 197px, 523px 467px, 100% 100%, 100% 100%; }
+/* Com o fundo vivo desenhando, o parado sai de baixo dele. */
+.fundo-vivo:has(.fundo-3d canvas) .fundo-parado { opacity: 0; }
+
+/* ---- troca de área com continuidade (View Transitions) ----------------------------------
+ * Só o conteúdo e o marcador da área ativa se mexem; a casca fica parada. O fundo vivo segue
+ * desenhando por cima da imagem parada da casca (é transparente), para o salto não congelar. */
+:root[data-movimento-rico="sim"] .conteudo { view-transition-name: conteudo; }
+:root[data-movimento-rico="sim"] .faixa .estacao-btn.ativa { view-transition-name: estacao-ativa; }
+:root[data-movimento-rico="sim"] .barra-tel .atalho.ativa { view-transition-name: atalho-ativo; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+::view-transition-old(fundo) { display: none; }
+::view-transition-new(fundo) { animation: none; }
+::view-transition-group(fundo) { animation: none; }
+::view-transition-old(conteudo) { animation: suave-sai 0.14s var(--saida-rapida) both; }
+::view-transition-new(conteudo) { animation: suave-entra 0.36s var(--mola) both; }
+::view-transition-group(estacao-ativa), ::view-transition-group(atalho-ativo) { animation-duration: 0.38s; animation-timing-function: var(--mola); }
+@keyframes suave-sai { to { opacity: 0; transform: scale(0.99); } }
+@keyframes suave-entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* Sem View Transitions no navegador: a área nova entra sozinha, na mesma mola. Com elas, quem
+   anima é o par de cima, e a entrada fica para os painéis. */
+:root[data-movimento-rico="sim"] .troca-estacao { animation: suave-entra 0.32s var(--mola) both; }
+@supports (view-transition-name: none) {
+  :root[data-movimento-rico="sim"] .troca-estacao { animation: none; }
+}
+:root[data-movimento-rico="sim"] .troca-aba { animation: suave-entra 0.28s var(--mola) both; }
+
+/* ---- entrada dos painéis em sequência (movimento.entrada-paineis) ---------------------- */
+@keyframes painel-entra { from { opacity: 0; transform: translateY(12px) scale(0.985); } to { opacity: 1; transform: none; } }
+:root[data-movimento-rico="sim"][data-entrada-paineis="sim"] .grade > .painel,
+:root[data-movimento-rico="sim"][data-entrada-paineis="sim"] .grade > div,
+:root[data-movimento-rico="sim"][data-entrada-paineis="sim"] .lista-cartoes > * {
+  animation: painel-entra 0.5s var(--mola) both; animation-delay: calc(var(--seq, 0) * 40ms); }
+:root[data-movimento-rico="sim"] :is(.grade, .lista-cartoes) > :nth-child(2) { --seq: 1; }
+:root[data-movimento-rico="sim"] :is(.grade, .lista-cartoes) > :nth-child(3) { --seq: 2; }
+:root[data-movimento-rico="sim"] :is(.grade, .lista-cartoes) > :nth-child(4) { --seq: 3; }
+:root[data-movimento-rico="sim"] :is(.grade, .lista-cartoes) > :nth-child(5) { --seq: 4; }
+:root[data-movimento-rico="sim"] :is(.grade, .lista-cartoes) > :nth-child(6) { --seq: 5; }
+:root[data-movimento-rico="sim"] :is(.grade, .lista-cartoes) > :nth-child(n+7) { --seq: 6; }
+/* O brilho que varre o topo de cada painel é do console: no tema suave, a entrada já basta. */
+:root[data-movimento-rico="sim"] .painel::before { display: none; }
+
+/* ---- números que contam (NumeroQueConta.tsx) ---------------------------------------------- */
+.numero-conta { display: inline-block; font-variant-numeric: tabular-nums; }
+:root[data-movimento-rico="sim"] .numero-conta.mudou-a { animation: aceno-a 0.5s var(--mola); }
+:root[data-movimento-rico="sim"] .numero-conta.mudou-b { animation: aceno-b 0.5s var(--mola); }
+@keyframes aceno-a { from { transform: translateY(-3px); opacity: 0.55; } to { transform: none; opacity: 1; } }
+@keyframes aceno-b { from { transform: translateY(-3px); opacity: 0.55; } to { transform: none; opacity: 1; } }
+
+/* ---- microinterações: pressionar, abrir modal, folha "mais" e listas suspensas ------------- */
+:root[data-movimento-rico="sim"] :is(button, .pilula, .estacao-btn, .atalho) { transition: transform 0.2s var(--mola), background-color 0.15s, color 0.15s, opacity 0.15s, filter 0.15s; }
+:root[data-movimento-rico="sim"] :is(button, .pilula, .estacao-btn, .atalho):active:not(:disabled) { transform: scale(0.97); transition-duration: 0.06s; }
+:root[data-movimento-rico="sim"] .modal-fundo { animation: veu-aparece 0.22s ease-out both; }
+:root[data-movimento-rico="sim"] .modal { animation: modal-entra 0.42s var(--mola) both; }
+:root[data-movimento-rico="sim"] .folha-fundo { animation: veu-aparece 0.22s ease-out both; }
+:root[data-movimento-rico="sim"] .folha { animation: folha-entra 0.44s var(--mola) both; }
+:root[data-movimento-rico="sim"] :is(.seletor-lista, .sino-lista) { animation: lista-abre 0.26s var(--mola) both; transform-origin: top; }
+/* Só o véu escurece aos poucos: o que está em cima dele (folha, modal) já entra opaco. */
+@keyframes veu-aparece { from { background-color: transparent; } }
+@keyframes modal-entra { from { opacity: 0; transform: translateY(10px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes folha-entra { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes lista-abre { from { opacity: 0; transform: translateY(-4px) scale(0.97); } to { opacity: 1; transform: none; } }
+
+/* ---- sem movimento: a pessoa desligou ou o sistema pediu ----------------------------------- */
+:root[data-movimento-ativo="nao"] *, :root[data-movimento-ativo="nao"] *::before, :root[data-movimento-ativo="nao"] *::after {
+  animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+/* A varredura do console é desenhada por cima do conteúdo: sem animação, ela nem aparece. */
+:root[data-movimento-ativo="nao"] .transicao { display: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

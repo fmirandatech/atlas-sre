@@ -1,0 +1,80 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// Os cortes de largura da Ponte (iguais a CORTES em ui/src/layout-logica.ts), sempre com min-width.
+const UI = join(dirname(fileURLToPath(import.meta.url)), "..", "ui", "src");
+const CORTES = [600, 1200, 1920, 2560];
+
+function arquivosCss(): string[] {
+  const out = [join(UI, "estilo.css")];
+  const pasta = join(UI, "estilo");
+  if (existsSync(pasta)) for (const f of readdirSync(pasta).sort()) if (f.endsWith(".css")) out.push(join(pasta, f));
+  return out;
+}
+
+/** Cada @media do CSS, com o arquivo e a linha. */
+function medias(): Array<{ arquivo: string; linha: number; consulta: string }> {
+  const out: Array<{ arquivo: string; linha: number; consulta: string }> = [];
+  for (const arquivo of arquivosCss()) {
+    const texto = readFileSync(arquivo, "utf8").replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
+    for (const m of texto.matchAll(/@media\s+([^{]+)\{/g)) {
+      out.push({ arquivo: arquivo.slice(UI.length + 1), linha: texto.slice(0, m.index).split("\n").length, consulta: m[1].trim() });
+    }
+  }
+  return out;
+}
+
+/** Problemas de uma consulta: largura só por min-width e só nos cortes; altura e o resto valem. */
+function problemasDaConsulta(q: string): string[] {
+  const p: string[] = [];
+  if (/max-width/.test(q)) p.push("max-width (escreva do menor para o maior, com min-width)");
+  if (/\(\s*width\s*[<>=]|[<>=]\s*width\s*\)/.test(q)) p.push("sintaxe de intervalo em width (use min-width)");
+  for (const m of q.matchAll(/min-width\s*:\s*([\d.]+)(px|em|rem)?/g)) {
+    const px = m[2] === "em" || m[2] === "rem" ? Number(m[1]) * 16 : Number(m[1]);
+    if (!CORTES.includes(px)) p.push(`min-width: ${m[1]}${m[2] ?? ""} fora dos cortes ${CORTES.join("/")}`);
+  }
+  return p;
+}
+
+test("problemasDaConsulta: aceita os cortes e as consultas que não são de largura", () => {
+  assert.deepEqual(problemasDaConsulta("(min-width: 600px)"), []);
+  assert.deepEqual(problemasDaConsulta("(min-width: 2560px)"), []);
+  assert.deepEqual(problemasDaConsulta("(pointer: coarse)"), []);
+  assert.deepEqual(problemasDaConsulta("(hover: hover)"), []);
+  assert.deepEqual(problemasDaConsulta("(prefers-reduced-motion: reduce)"), []);
+  assert.deepEqual(problemasDaConsulta("(min-width: 1200px) and (pointer: fine)"), []);
+});
+
+test("problemasDaConsulta: recusa max-width, intervalo e cortes soltos", () => {
+  assert.equal(problemasDaConsulta("(max-width: 760px)").length, 1);
+  assert.equal(problemasDaConsulta("(min-width: 700px)").length, 1);
+  assert.equal(problemasDaConsulta("(width < 600px)").length, 1);
+  assert.equal(problemasDaConsulta("(min-width: 50em)").length, 1);
+  assert.deepEqual(problemasDaConsulta("(min-width: 37.5em)"), []);
+});
+
+test("CSS da Ponte: toda @media de largura usa min-width nos cortes 600/1200/1920/2560", () => {
+  const erros = medias().flatMap((m) => problemasDaConsulta(m.consulta).map((p) => `${m.arquivo}:${m.linha} ${m.consulta}: ${p}`));
+  assert.deepEqual(erros, []);
+});
+
+test("estilo.css só junta os arquivos de estilo/, na ordem da cascata", () => {
+  const texto = readFileSync(join(UI, "estilo.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const linhas = texto.split("\n").map((l) => l.trim()).filter(Boolean);
+  assert.ok(linhas.length > 0);
+  for (const l of linhas) assert.match(l, /^@import\s+"[^"]+";$/, `linha que não é @import: ${l}`);
+  const locais = linhas.map((l) => l.match(/"(.+)"/)![1]).filter((c) => c.startsWith("./estilo/"));
+  assert.deepEqual(locais, ["base", "casca", "paineis", "alertas", "missoes", "conversa", "estacoes", "config", "frota", "temas", "movimento"].map((n) => `./estilo/${n}.css`));
+});
+
+test("sem zoom geral: nada de --escala nem zoom no CSS e no código da Ponte", () => {
+  for (const arquivo of arquivosCss()) {
+    const t = readFileSync(arquivo, "utf8");
+    assert.doesNotMatch(t, /--escala/, arquivo);
+    assert.doesNotMatch(t, /(^|[;{\s])zoom\s*:/, arquivo);
+  }
+  assert.doesNotMatch(readFileSync(join(UI, "main.tsx"), "utf8"), /--escala|useEscala/);
+});
