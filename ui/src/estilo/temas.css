@@ -1,0 +1,55 @@
+/*
+ * Configuração › Atlas › Aparência: o seletor de tema. Cada cartão é pintado com as cores do
+ * próprio tema (variáveis --t-* escritas pelo SeletorTema.tsx a partir do tema já validado);
+ * o resto usa as variáveis do tema aplicado. Dono: frente do seletor (plano 12, tarefa 5).
+ */
+.tema-intro { margin-top: 0; }
+.tema-cartoes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 8px 0 10px; }
+@media (min-width: 600px) { .tema-cartoes { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); } }
+
+.tema-cartao { display: flex; flex-direction: column; gap: 6px; text-align: left; cursor: pointer; min-width: 0;
+  background: var(--t-painel); color: var(--t-texto); border: 1px solid var(--t-linha); border-radius: var(--t-raio);
+  padding: 12px; font: 13px/1.4 var(--rotulo); box-shadow: inset 0 0 0 1px transparent; transition: border-color 0.15s, box-shadow 0.15s; }
+.tema-cartao:hover { border-color: var(--t-acento); }
+.tema-cartao:focus-visible { outline: 2px solid var(--frota); outline-offset: 2px; }
+.tema-cartao.marcado { border-color: var(--t-acento); box-shadow: inset 0 0 0 1px var(--t-acento), 0 0 0 2px color-mix(in srgb, var(--frota) 45%, transparent); }
+.tema-cartao-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.tema-cartao-nome { font-weight: 600; font-size: 15px; color: var(--t-acento); }
+.tema-cartao-selos { display: flex; gap: 4px; flex-wrap: wrap; }
+.tema-selo { font-size: 11px; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--t-linha); color: var(--t-fraco); background: var(--t-fundo); }
+.tema-cartao-descricao { color: var(--t-texto); }
+.tema-cartao-autor { color: var(--t-fraco); font-size: 12px; }
+.tema-amostra { display: flex; height: 14px; border-radius: 4px; overflow: hidden; border: 1px solid var(--t-linha); margin-top: 2px; }
+.tema-amostra > span { flex: 1; }
+
+.tema-rodape:empty { display: none; }
+.tema-extra { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--linha); }
+.tema-recusados { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--linha); }
+.tema-recusados ul { margin: 4px 0; padding-left: 18px; }
+.tema-recusados > ul > li { margin-bottom: 6px; }
+.tema-recusados strong { font-family: var(--dado); color: var(--alerta); }
+.tema-recusados li li { color: var(--texto-fraco); font-size: 12px; }
+
+@media (prefers-reduced-motion: reduce) { .tema-cartao { transition: none; } }
+
+/* ---- tema padrão (moldura reta): todos os cartões na mesma superfície da Ponte; a prévia de cada
+   tema fica numa miniatura (fundo, menu, cartões e o botão nas cores dele) e na faixa de amostras.
+   O escolhido se distingue pelo contorno no acento do tema aplicado. ---------------------------- */
+:root[data-moldura="reta"] .tema-cartao { background: var(--painel-2); color: var(--texto); border: 1px solid var(--linha); border-radius: var(--p-raio-peq);
+  padding: 12px 12px 14px; gap: 8px; font: 14px/1.45 var(--rotulo); }
+:root[data-moldura="reta"] .tema-cartao:hover { border-color: color-mix(in srgb, var(--texto-fraco) 60%, var(--linha)); }
+:root[data-moldura="reta"] .tema-cartao.marcado { border-color: var(--frota); box-shadow: inset 0 0 0 1px var(--frota), 0 0 0 3px color-mix(in srgb, var(--frota) 28%, transparent); }
+:root[data-moldura="reta"] .tema-cartao::before { content: ""; order: -1; display: block; height: 84px; border-radius: 8px; border: 1px solid var(--t-linha);
+  background:
+    linear-gradient(var(--t-acento), var(--t-acento)) 92% 16% / 14% 9% no-repeat,
+    linear-gradient(var(--t-linha), var(--t-linha)) 34% 17% / 30% 5% no-repeat,
+    linear-gradient(var(--t-painel), var(--t-painel)) 88% 46% / 64% 26% no-repeat,
+    linear-gradient(var(--t-painel), var(--t-painel)) 88% 86% / 64% 26% no-repeat,
+    linear-gradient(var(--t-acento), var(--t-acento)) 2px 14px / calc(22% - 6px) 7% no-repeat,
+    linear-gradient(var(--t-painel), var(--t-painel)) 0 0 / 22% 100% no-repeat,
+    var(--t-fundo); }
+:root[data-moldura="reta"] .tema-cartao-nome { font-size: 16px; font-weight: 700; color: var(--texto); }
+:root[data-moldura="reta"] .tema-cartao-descricao { color: var(--texto); }
+:root[data-moldura="reta"] .tema-cartao-autor { color: var(--texto-fraco); font-size: 12.5px; }
+:root[data-moldura="reta"] .tema-selo { border-color: var(--p-borda-forte); color: var(--texto-fraco); background: var(--painel); font-size: 11.5px; }
+:root[data-moldura="reta"] .tema-amostra { height: 18px; border-radius: 5px; border-color: var(--linha); margin-top: auto; flex: none; }

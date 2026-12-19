@@ -1,0 +1,434 @@
+/*
+ * Base da Ponte: tokens, reset e as peças que todas as telas usam (painel, grade, lâmpada,
+ * pílula, etiqueta, chip, tabela, modal, markdown, formulários). Dono: fundação.
+ *
+ * Cortes de largura, sempre do menor para o maior (min-width), iguais aos de layout-logica.ts:
+ *   tel até 599 px · tab a partir de 600 · mesa a partir de 1200 · larga a partir de 1920 · ultra a partir de 2560
+ * Nenhum outro valor de largura entra em @media (test/ui-css.test.ts confere).
+ */
+@import "@fontsource/saira-condensed/400.css";
+@import "@fontsource/saira-condensed/600.css";
+@import "@fontsource/saira-condensed/700.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/600.css";
+/* Manrope (licença OFL), a sem serifa do tema padrão; variável, de 200 a 800. O navegador só baixa
+   o arquivo quando um tema a usa. */
+@import "@fontsource-variable/manrope/index.css";
+
+/*
+ * Cores, fontes e o raio vêm do tema aplicado (ui/src/tema.ts escreve as variáveis na raiz; o
+ * index.html já sai com as do tema inicial). Nenhuma cor fica escrita fora de ui/src/temas/
+ * (test/ui-cores.test.ts confere). Chave do tema.yaml -> variável:
+ *   fundo --casco · painel --painel · painel-2 --painel-2 · linha --linha · texto --texto
+ *   texto-fraco --texto-fraco · acento --frota · missao --missao · saude --saude · alerta --alerta
+ *   comunicacao --comms · ok --ok · aguardo --aguardo · producao --producao · nao-producao --nao-producao
+ *   sobre-cor --sobre-cor · campo --campo · sombra --sombra · brilho --brilho · informacao --informacao
+ *   agente-1..8 --agente-1..8 · fontes.rotulo --rotulo · fontes.dado --dado · formas.raio --raio
+ * Abaixo, só as cores derivadas delas.
+ */
+:root {
+  --apagado: color-mix(in srgb, var(--texto-fraco) 28%, var(--linha));   /* lâmpada parada */
+  --alerta-claro: color-mix(in srgb, var(--alerta) 60%, var(--brilho));  /* texto de aviso grave */
+  --alerta-vivo: color-mix(in srgb, var(--alerta) 88%, var(--brilho));   /* borda e marca de erro */
+  /* Caixa dos rótulos (formas.caixa-rotulos): alta = maiúsculas, normal = como escrito. */
+  --caixa: uppercase;
+  --raio-cotovelo: 34px;
+  --faixa: 132px;            /* largura da faixa de estações */
+  --alvo-toque: 44px;        /* menor alvo de toque */
+  --barra-tel: 60px;         /* altura da barra inferior do celular, sem a área segura */
+  color-scheme: dark;
+}
+:root[data-caixa-rotulos="normal"] { --caixa: none; }
+
+* { box-sizing: border-box; }
+/* No celular a página inteira rola (o puxar para atualizar e a barra de endereço que encolhe são do
+   navegador); do tablet em diante, a moldura fica parada e só o conteúdo rola. */
+html, body { min-height: 100%; }
+:root { --folga-baixo: calc(var(--barra-tel) + 8px + env(safe-area-inset-bottom)); --folga-topo: var(--altura-topo, 52px); }
+:root.teclado-aberto { --folga-baixo: 0px; }
+body { margin: 0; background: var(--casco); color: var(--texto); font: 15px/1.5 var(--rotulo); letter-spacing: 0.01em; }
+button { font: inherit; color: inherit; }
+a { color: var(--saude); }
+code, pre, .dado { font-family: var(--dado); }
+:focus-visible { outline: 2px solid var(--aguardo); outline-offset: 2px; }
+
+/* ---- animações compartilhadas ------------------------------------------------ */
+@keyframes pulso { 50% { opacity: .35; } }
+@keyframes entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes acende { from { opacity: 0; filter: brightness(2); } to { opacity: 1; filter: none; } }
+@keyframes varre { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+@keyframes varre-faixa { from { background-position: -30% 0; } to { background-position: 130% 0; } }
+@keyframes respira { 50% { box-shadow: 0 0 2px var(--ok); } }
+/* A tela nova se materializa: cada painel abre de uma linha de luz. */
+@keyframes materializa {
+  0% { opacity: 0; clip-path: inset(49.5% 0 49.5% 0); filter: brightness(2.6) saturate(0.4); }
+  45% { opacity: 1; clip-path: inset(0 0 0 0); filter: brightness(1.7) saturate(0.7); }
+  100% { opacity: 1; clip-path: inset(0 0 0 0); filter: none; }
+}
+@keyframes bordo-varre { 0% { top: 0; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+@keyframes bordo-aciona { 0% { filter: brightness(2.2); } 100% { filter: brightness(1.12); } }
+@keyframes borda-viva { 50% { border-color: color-mix(in srgb, var(--missao) 15%, transparent); box-shadow: 0 0 18px -6px var(--missao); } }
+@keyframes gira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+/* ---- painéis e grade ------------------------------------------------------------
+ * A grade tem 12 colunas (24 no ultra, com as larguras c3..c12 proporcionais). No tel todo
+ * painel ocupa a linha inteira; no tab, c3..c6 ficam em pares. */
+.grade { display: grid; gap: 10px; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.grade > * { grid-column: 1 / -1; }
+.painel { background: var(--painel); border-top: 4px solid var(--cor, var(--linha)); border-radius: 0 0 var(--raio, 10px) var(--raio, 10px); min-width: 0; display: flex; flex-direction: column; position: relative; }
+.painel > header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px 6px; }
+.painel > header h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: 15px; font-weight: 700; letter-spacing: 0.16em; text-transform: var(--caixa); color: var(--cor, var(--texto)); }
+.painel > header .acoes { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.painel .corpo { padding: 4px 12px 12px; min-width: 0; overflow-wrap: anywhere; }
+@media (min-width: 600px) {
+  html, body { height: 100%; overflow: hidden; }
+  :root { --folga-baixo: 0px; --folga-topo: 0px; }
+  .grade > * { grid-column: auto; }
+  .c3, .c4, .c5, .c6 { grid-column: span 6; }
+  .c7, .c8, .c12 { grid-column: span 12; }
+}
+@media (min-width: 1200px) {
+  .c3 { grid-column: span 3; } .c4 { grid-column: span 4; } .c5 { grid-column: span 5; } .c6 { grid-column: span 6; }
+  .c7 { grid-column: span 7; } .c8 { grid-column: span 8; } .c12 { grid-column: span 12; }
+}
+@media (min-width: 2560px) {
+  .grade { grid-template-columns: repeat(24, minmax(0, 1fr)); }
+  .grade > * { grid-column: span 2; }
+  .c3 { grid-column: span 6; } .c4 { grid-column: span 8; } .c5 { grid-column: span 10; } .c6 { grid-column: span 12; }
+  .c7 { grid-column: span 14; } .c8 { grid-column: span 16; } .c12 { grid-column: span 24; }
+}
+.grade > .painel, .grade > div { animation: entra 0.45s ease-out both; }
+.grade > :nth-child(2) { animation-delay: 0.05s; } .grade > :nth-child(3) { animation-delay: 0.1s; }
+.grade > :nth-child(4) { animation-delay: 0.15s; } .grade > :nth-child(5) { animation-delay: 0.2s; }
+.grade > :nth-child(6) { animation-delay: 0.25s; } .grade > :nth-child(7) { animation-delay: 0.3s; }
+/* Entrada dos painéis em sequência: o tema pode desligar (movimento.entrada-paineis: false). */
+:root[data-entrada-paineis="nao"] .grade > .painel, :root[data-entrada-paineis="nao"] .grade > div { animation: none; }
+.painel::before { content: ""; position: absolute; left: 0; right: 0; top: -4px; height: 4px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--brilho) 67%, transparent), transparent);
+  background-size: 30% 100%; background-repeat: no-repeat; animation: varre-faixa 1.1s ease-out 0.2s 1 both; pointer-events: none; }
+
+/* ---- leitura e listas de cartões ------------------------------------------------
+ * .leitura: telas de texto (missão, conversa, diário) com largura confortável, centralizadas.
+ * .lista-cartoes: quantos cartões couberem, cada um com ao menos --cartao-min (padrão 22rem);
+ * no celular, um por linha. */
+.leitura { width: 100%; max-width: min(100%, 72rem); margin-inline: auto; }
+.lista-cartoes { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--cartao-min, 22rem)), 1fr)); }
+.lista-cartoes > .linha-inteira { grid-column: 1 / -1; }
+
+/* ---- peças ------------------------------------------------------------------- */
+.lampada { width: 10px; height: 10px; border-radius: 50%; display: inline-block; background: var(--texto-fraco); flex: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--sombra) 40%, transparent); }
+.lampada.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.lampada.rodando { background: var(--saude); box-shadow: 0 0 10px var(--saude); animation: pulso 1.2s ease-in-out infinite; }
+.lampada.atencao, .lampada.aguardando { background: var(--aguardo); box-shadow: 0 0 10px var(--aguardo); animation: pulso 1.6s ease-in-out infinite; }
+.lampada.alarme, .lampada.falhou, .lampada.crit { background: var(--alerta); box-shadow: 0 0 10px var(--alerta); }
+.lampada.parada, .lampada.pausada, .lampada.cancelada { background: var(--apagado); }
+/* Rótulo da lâmpada (<Lampada rotulo />): no mouse o estado vem no title; no toque, escrito ao lado. */
+.lampada-rotulo { display: none; font-size: 12px; color: var(--texto-fraco); margin-left: 4px; white-space: nowrap; }
+
+.pilula { border: none; cursor: pointer; background: var(--cor, var(--painel-2)); color: var(--sobre-cor); font-weight: 600; text-transform: var(--caixa);
+  letter-spacing: 0.1em; font-size: 12.5px; padding: 5px 14px; border-radius: 14px; }
+.pilula.contorno { background: transparent; color: var(--cor, var(--texto)); box-shadow: inset 0 0 0 1.5px var(--cor, var(--linha)); }
+.pilula:disabled { opacity: 0.4; cursor: default; }
+.pilula:hover:not(:disabled) { filter: brightness(1.15); }
+.pilula.pequena { padding: 2px 9px; font-size: 11px; }
+
+.etiqueta { display: inline-block; font: 600 11px var(--dado); text-transform: var(--caixa); letter-spacing: 0.06em; padding: 1px 7px;
+  border-radius: 8px; border: 1px solid var(--cor, var(--linha)); color: var(--cor, var(--texto-fraco)); white-space: nowrap; }
+/* Ambiente: produção quente, não produção em ciano. */
+.etiqueta.amb-prod { --cor: var(--producao); background: color-mix(in srgb, var(--producao) 14%, transparent); }
+.etiqueta.amb-nao-prod { --cor: var(--nao-producao); background: color-mix(in srgb, var(--nao-producao) 12%, transparent); }
+.fraco { color: var(--texto-fraco); }
+.pequeno { font-size: 13px; }
+.dado { font-size: 13px; }
+
+.selo { display: inline-block; font: 700 9.5px var(--rotulo); letter-spacing: 0.12em; padding: 1px 5px; border-radius: 4px; margin-left: 6px; vertical-align: 1px; }
+.selo.prd { background: color-mix(in srgb, var(--alerta) 15%, transparent); color: var(--alerta); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--alerta) 40%, transparent); }
+.selo.hml { background: color-mix(in srgb, var(--saude) 12%, transparent); color: var(--saude); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--saude) 40%, transparent); }
+.selo.proj { background: color-mix(in srgb, var(--missao) 12%, transparent); color: color-mix(in srgb, var(--missao) 60%, var(--brilho)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--missao) 40%, transparent); }
+
+.chip { font: 600 12px var(--dado); padding: 2px 9px; border-radius: 10px; border: 1px solid var(--linha); background: transparent; color: var(--texto-fraco); cursor: pointer; }
+.chip .n { margin-left: 5px; opacity: .8; }
+.chip.on { border-color: var(--cor, var(--alerta)); color: var(--texto); background: color-mix(in srgb, var(--cor, var(--alerta)) 18%, transparent); }
+.chip:disabled { opacity: .35; cursor: default; }
+
+.linha-lista { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--linha); }
+.linha-lista:last-child { border-bottom: none; }
+.linha-lista .meio { flex: 1; min-width: 0; }
+.linha-lista .titulo { font-weight: 600; font-size: 15px; }
+.linha-lista .lampada.ok { animation: respira 4s ease-in-out infinite; }
+
+.cartao { background: var(--painel); border-left: 4px solid var(--cor, var(--missao)); border-radius: 0 8px 8px 0; padding: 8px 10px; margin-bottom: 6px; cursor: pointer; }
+.cartao:hover { filter: brightness(1.12); }
+.cartao, .linha-lista { transition: background-color 0.2s, filter 0.2s; }
+
+.segmentos { display: flex; gap: 2px; height: 10px; }
+.segmentos i { flex: 1; background: var(--linha); }
+.segmentos i.on { background: var(--cor, var(--saude)); }
+
+.vazio { color: var(--texto-fraco); font-style: italic; padding: 8px 0; }
+.aviso { border-left: 4px solid var(--aguardo); background: color-mix(in srgb, var(--aguardo) 9%, var(--casco)); padding: 8px 12px; border-radius: 0 8px 8px 0; margin-bottom: 10px; }
+.erro { border-left-color: var(--alerta); background: color-mix(in srgb, var(--alerta) 11%, var(--casco)); }
+.aviso.erro { border-left-color: var(--alerta); background: color-mix(in srgb, var(--alerta) 13%, var(--casco)); }
+.varredura { height: 2px; background: linear-gradient(90deg, transparent, var(--saude), transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: varre 2.2s linear infinite; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+kbd { font: 600 11px var(--dado); padding: 0 5px; border: 1px solid var(--linha); border-bottom-width: 2px; border-radius: 4px; color: var(--texto); background: var(--painel-2); }
+.ajuda { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--linha); color: var(--texto-fraco); font-size: 11px; cursor: help; }
+details summary { cursor: pointer; color: var(--texto-fraco); font-size: 13px; letter-spacing: 0.08em; }
+
+/* ---- código, markdown e diferenças -------------------------------------------- */
+pre.cmd { background: var(--campo); border: 1px solid var(--linha); border-radius: 6px; padding: 8px 10px; font-size: 12.5px; white-space: pre-wrap; word-break: break-word; margin: 6px 0; max-width: 100%; overflow-x: auto; }
+.md p { margin: 4px 0; } .md ul { margin: 4px 0; padding-left: 18px; } .md h2, .md h3 { font-size: 15px; letter-spacing: 0.08em; text-transform: var(--caixa); margin: 10px 0 4px; }
+.md code { background: var(--campo); padding: 0 4px; border-radius: 4px; font-size: 12.5px; }
+.md a.wiki, a.wiki { color: var(--comms); text-decoration: none; border-bottom: 1px dashed color-mix(in srgb, var(--comms) 60%, transparent); }
+.md a.wiki:hover { border-bottom-style: solid; }
+.md blockquote { margin: 6px 0; padding: 4px 10px; border-left: 3px solid var(--comms); color: var(--texto); background: color-mix(in srgb, var(--comms) 7%, transparent); }
+.md .tabela-rolavel { margin: 6px 0; }
+.md .md-tabela { margin: 6px 0; font-size: 13px; }
+.md .tabela-rolavel .md-tabela { margin: 0; }
+.md .md-tabela th { text-align: left; color: var(--texto-fraco); font-weight: 600; }
+.diff { font: 12px var(--dado); background: var(--campo); border: 1px solid var(--linha); border-radius: 6px; padding: 8px; max-height: 50vh; overflow: auto; white-space: pre; }
+.diff .mais { color: var(--ok); background: color-mix(in srgb, var(--ok) 8%, transparent); }
+.diff .menos { color: var(--alerta); background: color-mix(in srgb, var(--alerta) 8%, transparent); }
+.diff .n { display: inline-block; width: 44px; color: var(--texto-fraco); opacity: 0.6; }
+/* Proposta de mudança em arquivo: a diferença com linhas acrescentadas e retiradas marcadas. */
+pre.diferenca { max-height: 420px; overflow: auto; }
+pre.diferenca .mais { color: var(--ok); }
+pre.diferenca .menos { color: var(--alerta-claro); }
+pre.diferenca .trecho { color: var(--texto-fraco); }
+
+/* ---- transmissão (eventos de missão) -------------------------------------------- */
+.transmissao { display: flex; flex-direction: column; gap: 6px; }
+.ev { display: grid; grid-template-columns: 74px 1fr; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--linha); animation: entra 0.3s ease-out both; }
+.ev .quando { font: 11.5px var(--dado); color: var(--texto-fraco); padding-top: 2px; }
+.ev.ferramenta .o-que { font: 12.5px var(--dado); color: var(--saude); }
+.ev.resultado .o-que { font: 12px var(--dado); color: var(--texto-fraco); }
+.ev.subagente .o-que { color: var(--missao); }
+.ev.intervencao .o-que { color: var(--aguardo); }
+.ev.estado .o-que { color: var(--texto-fraco); font-size: 13px; letter-spacing: 0.1em; text-transform: var(--caixa); }
+.ev.erro .o-que { color: var(--alerta); }
+
+/* ---- tabelas --------------------------------------------------------------------
+ * <Tabela> (pecas.tsx) põe a tabela dentro de .tabela-rolavel: rola de lado quando não cabe,
+ * com a primeira coluna parada. --tabela-fundo é o fundo da coluna parada (padrão: o do painel). */
+.tabela { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.tabela th, .tabela td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--linha); }
+.tabela th { font-size: 11.5px; letter-spacing: 0.14em; text-transform: var(--caixa); color: var(--texto-fraco); }
+.tabela input[type=checkbox] { width: auto; }
+tr.apagada td { opacity: 0.5; }
+.rolavel { overflow-x: auto; max-width: 100%; }
+.tabela-rolavel { overflow-x: auto; max-width: 100%; overscroll-behavior-x: contain; }
+/* Dentro da rolagem, a tabela não espreme: largura mínima ajustável e cabeçalho sem quebrar no meio da palavra. */
+.tabela-rolavel > table { min-width: var(--tabela-min, auto); }
+.tabela-rolavel th { overflow-wrap: normal; }
+.tabela-rolavel td { overflow-wrap: break-word; }
+.tabela-rolavel > table > * > tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--tabela-fundo, var(--painel)); }
+/* Tabelas do markdown (balões da conversa, cartões de aprovação) têm fundos variados: lá a primeira coluna não fica parada. */
+.tabela-rolavel > table.md-tabela > * > tr > :first-child { position: static; background: none; }
+
+/* ---- formulários ---------------------------------------------------------------- */
+textarea, input, select { background: var(--campo); color: var(--texto); border: 1px solid var(--linha); border-radius: 6px; padding: 8px; font: 14px var(--rotulo); width: 100%; }
+label.campo { display: flex; flex-direction: column; gap: 4px; font-size: 12px; letter-spacing: 0.12em; text-transform: var(--caixa); color: var(--texto-fraco); }
+div.campo { display: flex; flex-direction: column; gap: 4px; font-size: 12px; letter-spacing: 0.12em; text-transform: var(--caixa); color: var(--texto-fraco); }
+.formulario { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.formulario .largo { grid-column: 1 / -1; }
+.botoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.botoes select { width: auto; flex: 1; min-width: min(100%, 200px); }
+.botoes-inline { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.linha-botoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.empurra { margin-left: auto; }
+
+/* ---- janelas (prévia, confirmações): desdobram de uma linha, como os painéis ------ */
+.modal-fundo { position: fixed; inset: 0; background: color-mix(in srgb, var(--sombra) 73%, transparent); display: grid; place-items: center; z-index: 50; padding: 16px; animation: acende 0.25s ease-out both; }
+.modal { background: var(--painel); border: 1px solid var(--linha); border-top: 4px solid var(--frota); border-radius: 10px; padding: 16px 18px;
+  width: min(820px, 100%); max-height: 90vh; max-height: 90dvh; overflow-y: auto; animation: materializa 0.36s ease-out both !important; }
+.modal h3 { font: 700 16px var(--rotulo); letter-spacing: 0.2em; text-transform: var(--caixa); margin: 0 0 10px; color: var(--frota); }
+
+/* ---- toque ---------------------------------------------------------------------
+ * Em tela de toque, os alvos têm ao menos 44 px e os campos 16 px (o iOS não amplia no foco).
+ * .alvo-toque vale para qualquer outro botão pequeno que precise do mesmo. */
+@media (pointer: coarse) {
+  .pilula, .chip, .alvo-toque { min-height: var(--alvo-toque); display: inline-flex; align-items: center; justify-content: center; }
+  .pilula.pequena { min-height: var(--alvo-toque); }
+  input[type=checkbox], input[type=radio] { width: 22px; height: 22px; }
+  textarea, input, select { font-size: 16px; }
+  select, input:not([type=checkbox]):not([type=radio]) { min-height: var(--alvo-toque); }
+  .lampada-rotulo { display: inline; }
+}
+
+/* =====================================================================================
+ * Tema padrão: acabamento da moldura reta (formas.moldura: reta). Segunda versão.
+ * Tudo aqui fica atrás de :root[data-moldura="reta"] (ou de data-caixa-rotulos="normal"), para o
+ * Console de bordo não mudar. Linguagem: estrutura à mostra. Três níveis de superfície opacos e
+ * bem separados (página --casco, cartão --painel, elemento dentro do cartão --painel-2), borda de
+ * 1 px visível em todo cartão, cantos grandes, elevação discreta; tipografia com escala; botões e
+ * blocos sólidos. Nenhum texto fica sobre as estrelas: elas só aparecem nas margens da página.
+ * Um acento principal (--frota, o "acento" do tema.yaml); as cores de função preenchem blocos.
+ * ===================================================================================== */
+:root[data-moldura="reta"] {
+  --p-borda: var(--linha);                                                    /* contorno de cartão */
+  --p-borda-forte: color-mix(in srgb, var(--texto-fraco) 38%, var(--linha));  /* campo, botão de contorno */
+  --p-fio: color-mix(in srgb, var(--texto-fraco) 22%, var(--casco));          /* fios da moldura da página */
+  --p-realce: inset 0 1px 0 color-mix(in srgb, var(--brilho) 5%, transparent);
+  --p-sombra: 0 1px 2px color-mix(in srgb, var(--sombra) 35%, transparent), 0 10px 28px -14px color-mix(in srgb, var(--sombra) 85%, transparent);
+  --p-acento-suave: color-mix(in srgb, var(--frota) 16%, var(--painel));
+  --p-raio-peq: calc(var(--raio, 14px) * 0.65);
+  --p-titulo: 17px;
+}
+/* Rótulos como escritos: sem a abertura de letras que só faz sentido em maiúsculas. */
+:root[data-caixa-rotulos="normal"] body * { letter-spacing: normal !important; }
+
+:root[data-moldura="reta"] body { font: 400 15px/1.55 var(--rotulo); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+:root[data-moldura="reta"] a { color: var(--frota); text-underline-offset: 2px; text-decoration-thickness: 1px; }
+:root[data-moldura="reta"] :focus-visible { outline: 2px solid var(--frota); outline-offset: 2px; }
+:root[data-moldura="reta"] ::selection { background: color-mix(in srgb, var(--frota) 40%, transparent); color: var(--texto); }
+:root[data-moldura="reta"] .fraco { color: var(--texto-fraco); }
+:root[data-moldura="reta"] .pequeno { font-size: 13.5px; }
+:root[data-moldura="reta"] .dado { font-size: 13.5px; }
+
+/* Cartão (painel): superfície opaca, contorno visível, cabeçalho separado por um fio. O bloco de
+   ícone na cor da função abre o título. */
+:root[data-moldura="reta"] .grade { gap: 16px; }
+:root[data-moldura="reta"] .painel { background: var(--painel); border: 1px solid var(--p-borda); border-radius: var(--raio); box-shadow: var(--p-realce), var(--p-sombra); }
+:root[data-moldura="reta"] .painel::before { display: none; }
+:root[data-moldura="reta"] .painel > header { padding: 14px 18px; gap: 8px 12px; border-bottom: 1px solid var(--p-borda); min-height: 60px; }
+:root[data-moldura="reta"] .painel > header h2 { font-size: var(--p-titulo); font-weight: 700; color: var(--texto); line-height: 1.3; display: inline-flex; align-items: center; gap: 12px; }
+:root[data-moldura="reta"] .painel > header h2::before { content: ""; flex: none; width: 28px; height: 28px; border-radius: 8px;
+  background: radial-gradient(circle at 50% 50%, var(--cor, var(--frota)) 0 4px, transparent 4.5px), color-mix(in srgb, var(--cor, var(--frota)) 20%, var(--painel));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cor, var(--frota)) 45%, transparent); }
+:root[data-moldura="reta"] .painel .corpo { padding: 14px 18px 18px; }
+
+/* Lâmpadas: pontos com um anel da mesma cor. */
+:root[data-moldura="reta"] .lampada { width: 9px; height: 9px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--texto-fraco) 18%, transparent); }
+:root[data-moldura="reta"] .lampada.ok { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 24%, transparent); }
+:root[data-moldura="reta"] .lampada.rodando { box-shadow: 0 0 0 3px color-mix(in srgb, var(--saude) 26%, transparent); }
+:root[data-moldura="reta"] .lampada.atencao, :root[data-moldura="reta"] .lampada.aguardando { box-shadow: 0 0 0 3px color-mix(in srgb, var(--aguardo) 26%, transparent); }
+:root[data-moldura="reta"] .lampada.alarme, :root[data-moldura="reta"] .lampada.falhou, :root[data-moldura="reta"] .lampada.crit { box-shadow: 0 0 0 3px color-mix(in srgb, var(--alerta) 28%, transparent); }
+:root[data-moldura="reta"] .lampada.parada, :root[data-moldura="reta"] .lampada.pausada, :root[data-moldura="reta"] .lampada.cancelada { box-shadow: 0 0 0 3px color-mix(in srgb, var(--apagado) 35%, transparent); }
+:root[data-moldura="reta"] .linha-lista .lampada.ok { animation: none; }
+
+/* Botões: o principal é cheio, no acento, com texto escuro (alto contraste); o vermelho só para o
+   que apaga ou nega, o verde para aprovar; o de contorno tem borda nítida. A cor da seção não
+   pinta o botão: um acento principal. */
+:root[data-moldura="reta"] .pilula { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 6px 18px;
+  font: 700 14px/1.2 var(--rotulo); border-radius: 10px; background: var(--frota); color: var(--sobre-cor);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--brilho) 30%, transparent), 0 1px 2px color-mix(in srgb, var(--sombra) 40%, transparent); }
+:root[data-moldura="reta"] .pilula[style*="--alerta"] { background: var(--alerta); }
+:root[data-moldura="reta"] .pilula[style*="--ok"] { background: var(--ok); }
+:root[data-moldura="reta"] .pilula.contorno { background: var(--painel-2); color: var(--texto); box-shadow: inset 0 0 0 1px var(--p-borda-forte); }
+:root[data-moldura="reta"] .pilula.contorno[style*="--alerta"] { color: var(--alerta); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--alerta) 55%, transparent); }
+:root[data-moldura="reta"] .pilula:hover:not(:disabled) { filter: brightness(1.1); }
+:root[data-moldura="reta"] .pilula.contorno:hover:not(:disabled) { filter: none; background: color-mix(in srgb, var(--brilho) 8%, var(--painel-2)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--texto-fraco) 70%, var(--linha)); }
+:root[data-moldura="reta"] .pilula:disabled { opacity: 1; background: var(--painel-2); color: color-mix(in srgb, var(--texto-fraco) 85%, transparent); box-shadow: inset 0 0 0 1px var(--p-borda); }
+:root[data-moldura="reta"] .pilula.pequena { min-height: 30px; padding: 3px 12px; font-size: 13px; border-radius: 8px; }
+
+/* Etiqueta, chip e selo: cheios na cor do estado, com borda da mesma cor. */
+:root[data-moldura="reta"] .etiqueta { font: 700 12px/1.5 var(--rotulo); padding: 1px 9px; border-radius: 6px; color: var(--cor, var(--texto));
+  border: 1px solid color-mix(in srgb, var(--cor, var(--texto-fraco)) 50%, transparent);
+  background: color-mix(in srgb, var(--cor, var(--texto-fraco)) 18%, var(--painel)); }
+:root[data-moldura="reta"] .selo { font: 700 11px/1.5 var(--rotulo); padding: 0 6px; border-radius: 5px; }
+:root[data-moldura="reta"] .chip { font: 600 13px/1.2 var(--rotulo); min-height: 32px; padding: 5px 14px; border-radius: 999px; border-color: var(--p-borda-forte);
+  background: var(--painel-2); color: var(--texto-fraco); display: inline-flex; align-items: center; }
+:root[data-moldura="reta"] .chip:hover:not(:disabled) { color: var(--texto); }
+:root[data-moldura="reta"] .chip.on { border-color: var(--cor, var(--frota)); color: var(--texto); background: color-mix(in srgb, var(--cor, var(--frota)) 26%, var(--painel)); }
+:root[data-moldura="reta"] .chip .n { font-family: var(--dado); font-size: 12px; }
+
+/* Listas e cartões internos: o cartão de dentro é o terceiro nível, com borda própria. */
+:root[data-moldura="reta"] .linha-lista { gap: 12px; padding: 12px 0; border-bottom-color: var(--p-borda); }
+:root[data-moldura="reta"] .linha-lista .titulo { font-weight: 650; font-size: 15.5px; }
+:root[data-moldura="reta"] .linha-lista .lampada { margin-top: 7px; }
+:root[data-moldura="reta"] .cartao { background: var(--painel-2); border: 1px solid var(--p-borda); border-left: 3px solid var(--cor, var(--missao)); border-radius: var(--p-raio-peq);
+  padding: 12px 14px; margin-bottom: 10px; }
+:root[data-moldura="reta"] .cartao:hover { filter: none; border-color: color-mix(in srgb, var(--texto-fraco) 45%, var(--linha)); border-left-color: var(--cor, var(--missao)); }
+:root[data-moldura="reta"] .segmentos { gap: 3px; height: 8px; }
+:root[data-moldura="reta"] .segmentos i { border-radius: 2px; }
+:root[data-moldura="reta"] .vazio { font-style: normal; }
+:root[data-moldura="reta"] .aviso { border: 1px solid color-mix(in srgb, var(--aguardo) 45%, transparent); border-left: 4px solid var(--aguardo); border-radius: var(--p-raio-peq);
+  padding: 10px 14px; background: color-mix(in srgb, var(--aguardo) 10%, var(--painel)); }
+:root[data-moldura="reta"] .erro, :root[data-moldura="reta"] .aviso.erro { border-color: color-mix(in srgb, var(--alerta) 45%, transparent); border-left-color: var(--alerta); background: color-mix(in srgb, var(--alerta) 11%, var(--painel)); }
+:root[data-moldura="reta"] .ajuda { border-color: var(--p-borda-forte); }
+:root[data-moldura="reta"] details summary { font-size: 13.5px; }
+:root[data-moldura="reta"] kbd { border-color: var(--p-borda-forte); background: var(--painel-2); }
+
+/* Código e markdown. */
+:root[data-moldura="reta"] pre.cmd, :root[data-moldura="reta"] .diff { background: var(--campo); border-color: var(--p-borda); border-radius: var(--p-raio-peq); padding: 10px 12px; }
+:root[data-moldura="reta"] .md h2, :root[data-moldura="reta"] .md h3 { font-size: 16px; font-weight: 700; }
+:root[data-moldura="reta"] .md blockquote { border-left-width: 3px; border-radius: 0 6px 6px 0; }
+
+/* Transmissão: linhas contínuas, hora em dado. */
+:root[data-moldura="reta"] .ev { border-bottom: 1px solid var(--p-borda); padding: 8px 0; }
+
+/* Tabela: cabeçalho numa faixa do terceiro nível, linhas com fio, a linha sob o ponteiro acesa. */
+:root[data-moldura="reta"] .tabela { font-size: 14px; }
+:root[data-moldura="reta"] .tabela th { font-size: 12.5px; font-weight: 700; color: var(--texto-fraco); padding: 9px 12px; background: var(--painel-2); border-bottom-color: var(--p-borda); }
+:root[data-moldura="reta"] .tabela th:first-child { border-radius: 8px 0 0 0; }
+:root[data-moldura="reta"] .tabela th:last-child { border-radius: 0 8px 0 0; }
+:root[data-moldura="reta"] .tabela td { padding: 10px 12px; border-bottom-color: var(--p-borda); }
+:root[data-moldura="reta"] .tabela tbody tr:hover > td { background-color: color-mix(in srgb, var(--brilho) 3%, var(--painel)); }
+:root[data-moldura="reta"] .tabela-rolavel > table > * > tr > :first-child { background: var(--tabela-fundo, var(--painel)); }
+:root[data-moldura="reta"] .tabela-rolavel > table > thead > tr > :first-child { background: var(--painel-2); }
+
+/* Formulário: campo no fundo mais escuro, com borda nítida; anel do acento no foco; rótulo em cima. */
+:root[data-moldura="reta"] textarea, :root[data-moldura="reta"] input, :root[data-moldura="reta"] select {
+  background: var(--campo); border: 1px solid var(--p-borda-forte); border-radius: var(--p-raio-peq); color: var(--texto);
+  padding: 9px 12px; font: 15px/1.45 var(--rotulo); min-height: 40px; transition: border-color .15s, box-shadow .15s; }
+:root[data-moldura="reta"] textarea:hover, :root[data-moldura="reta"] input:hover, :root[data-moldura="reta"] select:hover { border-color: color-mix(in srgb, var(--texto-fraco) 65%, var(--linha)); }
+:root[data-moldura="reta"] textarea:focus, :root[data-moldura="reta"] input:focus, :root[data-moldura="reta"] select:focus {
+  outline: none; border-color: var(--frota); box-shadow: 0 0 0 3px color-mix(in srgb, var(--frota) 30%, transparent); }
+:root[data-moldura="reta"] input[type=checkbox], :root[data-moldura="reta"] input[type=radio] { accent-color: var(--frota); box-shadow: none; min-height: 0; }
+:root[data-moldura="reta"] ::placeholder { color: color-mix(in srgb, var(--texto-fraco) 75%, transparent); }
+:root[data-moldura="reta"] label.campo, :root[data-moldura="reta"] div.campo { gap: 6px; font-size: 13px; font-weight: 650; color: var(--texto-fraco); }
+:root[data-moldura="reta"] .formulario { gap: 14px 16px; }
+:root[data-moldura="reta"] .botoes { margin-top: 14px; }
+
+/* Janela: cartão do segundo nível com contorno forte, sombra funda, véu escuro por trás. */
+:root[data-moldura="reta"] .modal-fundo { background: color-mix(in srgb, var(--casco) 78%, transparent); }
+:root[data-moldura="reta"] .modal { background: var(--painel); border: 1px solid var(--p-borda-forte); border-radius: calc(var(--raio, 14px) + 4px); padding: 20px 22px;
+  box-shadow: var(--p-realce), 0 30px 80px -20px var(--sombra); }
+:root[data-moldura="reta"] .modal h3 { font: 700 19px/1.3 var(--rotulo); color: var(--texto); margin: 0 0 16px; padding: 0 0 14px; border-bottom: 1px solid var(--p-borda); }
+
+/* Telas largas: o texto e os títulos crescem um pouco, para a leitura acompanhar a distância. */
+@media (min-width: 1920px) {
+  :root[data-moldura="reta"] { --p-titulo: 18px; }
+  :root[data-moldura="reta"] body { font-size: 16px; }
+  :root[data-moldura="reta"] .grade { gap: 20px; }
+}
+@media (min-width: 2560px) {
+  :root[data-moldura="reta"] { --p-titulo: 19px; }
+  :root[data-moldura="reta"] body { font-size: 17px; }
+  :root[data-moldura="reta"] .grade { gap: 24px; }
+  :root[data-moldura="reta"] .painel > header { padding: 16px 22px; }
+  :root[data-moldura="reta"] .painel .corpo { padding: 16px 22px 22px; }
+}
+
+/* Toque: os alvos voltam a ter 44 px (as regras de cima são mais específicas que as da base). */
+@media (pointer: coarse) {
+  :root[data-moldura="reta"] .pilula, :root[data-moldura="reta"] .pilula.pequena, :root[data-moldura="reta"] .chip { min-height: var(--alvo-toque); }
+  :root[data-moldura="reta"] textarea, :root[data-moldura="reta"] input, :root[data-moldura="reta"] select { font-size: 16px; }
+  :root[data-moldura="reta"] select, :root[data-moldura="reta"] input:not([type=checkbox]):not([type=radio]) { min-height: var(--alvo-toque); }
+}
+
+/* Tema padrão: link com cara de botão não fica sublinhado. */
+:root[data-moldura="reta"] a.pilula { text-decoration: none; }
+
+/* Tema padrão: nota de rodapé solta numa grade (fora de painel) ganha superfície própria, para
+   nenhum texto ficar direto sobre a malha e as estrelas. */
+:root[data-moldura="reta"] .grade > p, :root[data-moldura="reta"] .alertas-lado > .fraco.pequeno {
+  margin: 0; background: var(--painel); border: 1px solid var(--p-borda); border-radius: var(--p-raio-peq); padding: 10px 14px !important; }
+
+/* ---- Console de bordo (moldura em L): peças de painel de instrumentos, cantos chanfrados ---- */
+:root[data-moldura="cotovelo"] .painel { border-radius: 0; }
+:root[data-moldura="cotovelo"] .painel::after { content: ""; position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; pointer-events: none;
+  background: linear-gradient(135deg, transparent 50%, var(--casco) 50%); }
+:root[data-moldura="cotovelo"] .painel > header h2::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; vertical-align: 1px;
+  background: var(--cor, var(--texto)); clip-path: polygon(0 0, 100% 0, 100% 50%, 50% 100%, 0 100%); }
+:root[data-moldura="cotovelo"] .pilula { border-radius: 0; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%); }
+:root[data-moldura="cotovelo"] .pilula.contorno { clip-path: none; border-radius: 2px; }
+:root[data-moldura="cotovelo"] .pilula:focus-visible { outline: 2px solid var(--sobre-cor); outline-offset: -4px; }
+:root[data-moldura="cotovelo"] .pilula.contorno:focus-visible { outline-color: var(--aguardo); outline-offset: 2px; }
+:root[data-moldura="cotovelo"] .etiqueta, :root[data-moldura="cotovelo"] .chip, :root[data-moldura="cotovelo"] kbd { border-radius: 2px; }
+:root[data-moldura="cotovelo"] .cartao { border-radius: 0; }
+:root[data-moldura="cotovelo"] .aviso, :root[data-moldura="cotovelo"] .erro { border-radius: 0; }
+:root[data-moldura="cotovelo"] textarea, :root[data-moldura="cotovelo"] input, :root[data-moldura="cotovelo"] select { border-radius: 2px; }
+:root[data-moldura="cotovelo"] .modal { border-radius: 0; clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 20px 100%, 0 calc(100% - 20px)); }
+:root[data-moldura="cotovelo"] .painel > header h2 { letter-spacing: 0.08em; }
+:root[data-moldura="cotovelo"] .tabela th, :root[data-moldura="cotovelo"] label.campo, :root[data-moldura="cotovelo"] div.campo { letter-spacing: 0.05em; }

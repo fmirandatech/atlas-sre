@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlas SRE: primeiro acesso</title>
+<link rel="stylesheet" href="/entrada/login.css">
+{{vocabulario}}
+<script type="module" src="/entrada/boas-vindas.js"></script>
+</head>
+<body>
+<main class="largo">
+  <div class="topo"><h1>Atlas</h1><a href="#" class="sair" data-sair>{{entrada.boas-vindas.voltar}}</a></div>
+  <section class="cartao">
+    <h2>Qual é o seu papel?</h2>
+    <p>{{entrada.boas-vindas.papel.explica}}</p>
+    <div class="papeis" id="papeis"></div>
+    <p id="msg-papel" role="status"></p>
+  </section>
+
+  <section class="cartao">
+    <h2>Conecte o seu agente</h2>
+    <p>{{entrada.boas-vindas.agente.explica}} <b>{{agente.casa.nome}}</b>, o especialista do Atlas.</p>
+    <div class="opcoes">
+      <div class="opcao" id="op-claude">
+        <h3>Claude Code</h3>
+        <p id="claude-estado">procurando nesta máquina…</p>
+        <button id="testar">Testar a conexão</button>
+        <details id="sem-login">
+          <summary>Não tenho o Claude Code com login nesta máquina</summary>
+          <p><b>Com a assinatura do Claude</b> (Pro, Max, Team ou Enterprise) ou uma conta do Claude Console: instale o Claude Code num terminal, como manda a <a href="https://code.claude.com/docs/en/quickstart" target="_blank" rel="noreferrer">documentação dele</a>:</p>
+          <pre>curl -fsSL https://claude.ai/install.sh | bash</pre>
+          <p>Abra um terminal novo e rode <code>claude</code>. Na primeira vez, ele pede o login e abre o navegador para você entrar na sua conta. Depois volte aqui e clique em <b>Testar a conexão</b>.</p>
+          <p><b>Com uma chave da API da Anthropic:</b> cole aqui. Ela fica só nesta máquina, num arquivo que só o seu usuário lê.</p>
+          <form id="form-chave"><input name="chave" type="password" autocomplete="off" placeholder="sk-ant-…" required><button>Salvar e testar</button></form>
+        </details>
+      </div>
+      <div class="opcao em-breve"><h3>Codex e outros</h3><p>Em breve.</p></div>
+    </div>
+    <p id="msg" role="status"></p>
+    <p class="fraco"><a href="#" id="pular">Pular por enquanto</a>: {{entrada.boas-vindas.pular}}</p>
+  </section>
+
+  <section class="cartao">
+    <h2>Prefere criar um pacote você mesmo?</h2>
+    <p>Um pacote é o espaço de trabalho de um projeto: os agentes trabalham dentro da pasta dele. Digite o caminho de uma pasta de projeto que já existe nesta máquina.</p>
+    <form id="form-pasta" class="linha-form"><input name="pasta" placeholder="por exemplo: ~/Projects/minha-api" required autocomplete="off" spellcheck="false"><button>Criar pacote</button></form>
+    <p class="fraco pequeno">{{entrada.boas-vindas.repositorio}}</p>
+    <p id="msg-pacote" role="status"></p>
+  </section>
+  <div class="fim"><button type="button" data-sair>{{entrada.boas-vindas.concluir}}</button></div>
+</main>
+</body>
+</html>

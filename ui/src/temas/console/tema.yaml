@@ -1,0 +1,194 @@
+# Console de bordo: painel de instrumentos de nave, desenho próprio. Moldura em L com cantos
+# chanfrados (corte a 45°), blocos retos com rebites e marcações de régua, rótulos em maiúsculas,
+# transição de varredura, relógio de bordo (ano e dia do ano) e bipes ligados. Paleta de console:
+# âmbar de fósforo, verde-água, azul de instrumento e vermelho de alarme sobre grafite. Contraste
+# conferido (WCAG AA): texto e texto-fraco passam de 5,8:1 nas superfícies; as cores de área e de
+# estado passam de 5,3:1 sobre os painéis; sobre-cor passa de 6,3:1 sobre cada cor de área.
+id: console
+nome: Console de bordo
+descricao: Visual de console de nave, com painel de instrumentos e o vocabulário de bordo.
+autor: Atlas SRE
+formato: 1
+
+cores:
+  fundo: "#0b0d0e"
+  painel: "#121618"
+  painel-2: "#192023"
+  linha: "#263034"
+  texto: "#e3e8e4"
+  texto-fraco: "#8f9c98"
+  acento: "#f5a524"
+  missao: "#33d1c1"
+  saude: "#5aa9ff"
+  alerta: "#ff5a4a"
+  comunicacao: "#d4dc6a"
+  ok: "#8ad66a"
+  aguardo: "#ffd04d"
+  producao: "#ff8a3d"
+  nao-producao: "#5aa9ff"
+  sobre-cor: "#0b0d0e"
+  campo: "#0a0c0d"
+  sombra: "#000000"
+  brilho: "#ffffff"
+  informacao: "#5aa9ff"
+  agente-1: "#e8a33d"
+  agente-2: "#7aa2f7"
+  agente-3: "#9ece6a"
+  agente-4: "#bb9af7"
+  agente-5: "#f7768e"
+  agente-6: "#2ac3de"
+  agente-7: "#e0af68"
+  agente-8: "#73daca"
+
+fontes:
+  rotulo: jetbrains-mono
+  dado: jetbrains-mono
+
+formas:
+  moldura: cotovelo
+  raio: 10
+  transicao: varredura
+  relogio: bordo
+  caixa-rotulos: alta
+
+movimento:
+  fundo: nenhum
+  intensidade: 0.5
+  entrada-paineis: true
+
+som:
+  de-inicio: ligado
+
+icones: console
+
+vocabulario:
+  casca.titulo: "Atlas · Ponte de comando"
+  casca.subtitulo: "copiloto DevOps"
+  estacao.ponte: Ponte
+  estacao.frota: Frota
+  estacao.tripulacao: Tripulação
+  estacao.diario: Diário de bordo
+  casca.folha.aria: "Todas as estações"
+  casca.folha.titulo: "Estações"
+  casca.conexao.no-ar: "transmissão no ar"
+  casca.conexao.caiu: "transmissão desconectada"
+  casca.faixa.aria: "Estações da ponte"
+  casca.letreiro.vazio: "sem atividade de agentes desde que a ponte abriu"
+  casca.atalhos.aria: "Atalhos das estações"
+  casca.aba-do-navegador: "Atlas SRE · Ponte"
+  tripulacao.barra.aria: "tripulação"
+  tripulacao.barra.clique: "clique para despachar uma missão"
+  tripulacao.barra.novo: "tripulação: criar ou importar agentes"
+  editar-ponte.titulo: "Editar a sua Ponte"
+  editar-ponte.sua.no-pacote: "A Ponte é sua e vale só neste pacote ({pacote})."
+  editar-ponte.sua.geral: "A Ponte é sua. Em cada pacote, só aparecem os painéis que têm fonte de dados ali."
+  paineis.entregas.nome: "Entregas da tripulação"
+  paineis.carga.nome: "Carga da tripulação"
+  paineis.iniciativas.nome: "Iniciativas da tripulação"
+  iniciativas.despachar: "despachar"
+  paineis-repo.revisar.dica: "despacha uma missão só de leitura para {nome}"
+  paineis-repo.revisar.botao: "pedir à tripulação"
+  primeiros-passos.pedir.dica: "abre a conversa com o Imediato com este pedido"
+  primeiros-passos.pedir.botao: "pedir ao Imediato"
+  primeiros-passos.equipe.titulo: "Monte a sua tripulação"
+  primeiros-passos.equipe.pedido: "Monte uma tripulação para o pacote {pacote}."
+  primeiros-passos.missao.titulo: "Despache a primeira missão"
+  pacotes.ativacao.abrir: "Abrir a Ponte do pacote {nome} em {endereco}."
+  mapa.tela-cheia.abrir: "Abrir a astrometria em tela cheia"
+  paineis.missoes.descricao: "o que a tripulação está fazendo agora"
+  paineis.frota.nome: "Frota"
+  paineis.frota.descricao: "as estações (sensores com agenda) do pacote"
+  paineis.astrometria.nome: "Astrometria"
+  papeis.techlead.descricao: "PRs parados, a sprint, a carga do time e a tripulação"
+  papeis.outro.descricao: "o essencial: o que espera você e o que a tripulação faz"
+  configuracao.abas.estacoes: "Estações"
+  configuracao.movimento.explica: "Animações, transições entre estações e o fundo vivo. Esta escolha vale só neste navegador: em outro navegador ou aparelho, o movimento continua ligado."
+  ponte.frota.indisponivel: "Frota indisponível: {erro}"
+  ponte.mapa.dica: "ambientes, clusters e hosts · clique ou toque para entrar · os painéis abaixo seguem a astrometria"
+  ponte.missoes.despachar: "despachar"
+  ponte.missoes.comigo: "{n} com a bola com você · cada um tem um follow-up pronto para despachar"
+  ponte.missoes.vazio: "Nenhuma missão em andamento. Despache uma pela estação Missões."
+  ponte.esteira.vigia-parado: "O Vigia de pipelines ainda não rodou: cadastre squads e repositórios na Configuração e ligue a estação na Frota."
+  ponte.transmissao.titulo: "Transmissão"
+  ponte.transmissao.vazio-contexto: "Nenhum agente transmitiu sobre este contexto desde que a Ponte abriu."
+  ponte.transmissao.vazio: "A transmissão mostra aqui, ao vivo, o que cada agente consulta e conclui."
+  ponte.editar: "editar a Ponte"
+  missoes.autonomia.propoe: "O que as regras do Claude Code (suas e da pasta) não liberam vira um pedido de permissão na Ponte."
+  missoes.despachar.enviando: "despachando…"
+  missoes.despachar.curto: "despachar"
+  missoes.despachar.botao: "despachar missão"
+  missoes.followup.um: "Follow-up de {chave} despachado como missão {missao}."
+  missoes.followup.varios: "{n} follow-up(s) despachado(s)"
+  missoes.followup.botao: "despachar follow-up"
+  missoes.followup.confirmar: "Despachar {n} follow-up{s}? Teto somado até US$ {teto}."
+  missoes.aviso.criada: "Missão {n} despachada."
+  missao.nota.diario: "diário de bordo"
+  missao.executar.botao: "despachar execução desta recomendação"
+  missao.conversa.dica: "Responda ao Imediato: por exemplo, o caminho de uma pasta ou o endereço de um repositório do GitHub."
+  missao.encerrada.sem-continuar: "Este motor não permite continuar uma missão encerrada. Despache uma nova."
+  missao.transmissao.resumo: "transmissão ({n} eventos)"
+  conversa.responder.copiloto: "Responda ao Imediato…"
+  casca.indicador.frota: "frota no ar"
+  estacao-tripulacao.lendo: "lendo a tripulação…"
+  estacao-tripulacao.voltar: "voltar à tripulação"
+  estacao-tripulacao.titulo: "Tripulação deste pacote"
+  estacao-tripulacao.intro.chamar: "Ele aparece no topo da Ponte; um clique despacha uma missão para ele, ou escreva"
+  estacao-tripulacao.saiu.projeto: "{nome} saiu da tripulação; o arquivo do projeto continua lá"
+  estacao-tripulacao.saiu.arquivo: "{nome} saiu da tripulação (o arquivo ficou guardado como .removido)"
+  estacao-tripulacao.tirar: "tirar da tripulação"
+  estacao-tripulacao.fora: "Fora da tripulação:"
+  estacao-tripulacao.voltou: "{nome} voltou para a tripulação"
+  estacao-tripulacao.vazio.declarados: "Nenhum agente em arquivo neste pacote: a tripulação dele vem da configuração do pacote (abaixo)."
+  estacao-tripulacao.vazio.operador: "Nenhum agente ainda: o Atlas geral atende sozinho. Quem administra o Atlas monta a tripulação."
+  estacao-tripulacao.declarados.origem: "Estes agentes e times vêm da configuração do pacote (o jeito anterior à tripulação em arquivo)."
+  estacao-tripulacao.declarados.uso: "Eles aparecem no topo da Ponte e recebem missões como os outros; para mudá-los, edite a configuração do pacote."
+  estacao-tripulacao.montar.titulo: "Montar a tripulação"
+  estacao-tripulacao.montar.operador: "Adicionar, editar e remover agentes fica com quem administra o Atlas. Você pode despachar missões para qualquer um deles."
+  estacao-tripulacao.catalogo.ja: "na tripulação"
+  estacao-tripulacao.entrou: "{nome} entrou na tripulação"
+  estacao-tripulacao.despachar: "despachar"
+  frota.servicos.titulo: "Estações"
+  frota.log.vazio: "Escolha \"log\" numa estação."
+  frota.agentes.titulo: "Agentes despacháveis"
+  host.voltar-ao-mapa: "voltar à Astrometria"
+  host.despachar: "despachar missão sobre este host"
+  diario.nota.inicio: "BORDO {bordo} · {inicio}"
+  diario.titulo: "Diário de bordo"
+  diario.dia.marca: "BORDO {bordo}"
+  alertas.sem-diagnostico: "Ainda sem diagnóstico: o investigador automático está pausado. Despache uma missão para investigar."
+  alertas.despachar: "despachar missão sobre isto"
+  esteira.sem-regra: "Sem regra conhecida: o script do projeto falhou e o log não diz o motivo de um jeito que eu reconheça. Abra o log ou despache uma missão para analisar."
+  esteira.repo-do-pacote: "Para o Vigia de pipelines acompanhar as falhas de várias squads e repositórios, e a tripulação analisar cada uma, cadastre-os em"
+  esteira.vigia-parado: "o Vigia de pipelines ainda não rodou (ligue na Frota)"
+  cfg-esteira.squad.alcance: "É o alcance que a frota observa na esteira; as missões também recebem essa lista."
+  cfg-esteira.repo.para-que: "Para que serve (a frota lê isto)"
+  cfg-esteira.repo.explica: "Diga para que serve cada repositório: a frota passa a saber onde fica a gerência de configuração, o provisionamento e o gitops,"
+  configuracao.ssh.vazio: "Escolha um host ou um grupo na lista, ou crie um grupo novo. Os grupos seguem a mesma ordem da Astrometria: ambiente, depois grupo e subgrupo."
+  configuracao.ssh.grupo: "O grupo entra antes das configurações compartilhadas do arquivo. Ambiente e tecnologia decidem onde ele aparece na Astrometria."
+  configuracao.automatico.vale: "Só vale em missão despachada com a autonomia \"automático fora de produção\", e só em host"
+  configuracao.agenda.titulo: "Agenda das estações"
+  configuracao.agenda.pausada: "Estação pausada continua pausada; para ligar ou pausar, use a Frota."
+  aba-integracoes.frota.ligar: "declarar estações na configuração do pacote"
+  aba-integracoes.cli.instala: "O Imediato instala o {cli} para o seu usuário, pelo mise e sem sudo."
+  aba-integracoes.pedir: "pedir ao Imediato"
+  aba-integracoes.cli.pronto: "Com o {cli} pronto, a Ponte mostra os PRs, o CI e a sprint deste repositório."
+  aba-integracoes.board.jira: "Com GitHub ou GitLab, o painel de sprint usa as issues; com Jira, as estações de chamados do pacote cobrem o board."
+  aba-integracoes.mcp-atlas: "o MCP do Atlas: pedidos de permissão e a Ponte · sempre ligado"
+  aba-integracoes.estacoes.titulo: "Estações do menu em {pacote}"
+  aba-integracoes.estacoes.sempre: "Ponte, Missões, Trilha e Configuração existem sempre. As outras aparecem quando o pacote tem a fonte delas."
+  aba-integracoes.estacoes.pedido: "Quero ligar a estação {nome} no pacote {pacote}. O que falta e como faço?"
+  aba-pacotes.permissao: "O que não estiver liberado lá vira um pedido de permissão na Ponte; \"permitir sempre neste pacote\" grava a regra no settings.local.json."
+  aba-pacotes.esta: "esta Ponte"
+  aba-pacotes.isolado: "Cada pacote roda isolado: o seu banco, o seu usuário do Postgres, os seus serviços e a sua Ponte. Entre pacotes só passam as contagens do sino."
+  entrada.boas-vindas.voltar: "voltar para a Ponte"
+  entrada.boas-vindas.papel.explica: "A sua Ponte começa pelo que importa no seu dia a dia. Dá para mudar depois, e montar do seu jeito."
+  agente.casa.nome: "Imediato"
+  agente.casa.boas-vindas: "Boas-vindas do Imediato"
+  entrada.boas-vindas.pular: "dá para conectar depois, pela Ponte."
+  entrada.boas-vindas.repositorio: "Para trazer um repositório do GitHub ou GitLab, conecte o agente acima e peça ao Imediato: ele clona e cria o pacote."
+  entrada.boas-vindas.concluir: "Concluir e ir para a Ponte"
+  entrada.boas-vindas.msg.esperando: "O Imediato já está esperando você."
+  entrada.boas-vindas.msg.falta-papel: "Falta só uma coisa: escolha o seu papel. A sua Ponte começa por ele, e depois a conversa com o Imediato abre sozinha."
+  entrada.boas-vindas.msg.conectado: "Conectado! Abrindo a conversa com o Imediato…"
+  entrada.boas-vindas.msg.abrindo-conversa: "Abrindo a conversa com o Imediato…"
+  entrada.boas-vindas.msg.abrindo-central: "Abrindo a Ponte…"

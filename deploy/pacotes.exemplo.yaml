@@ -1,0 +1,16 @@
+# Registro de pacotes: copie para ~/.config/atlas/pacotes.yaml (fora do git).
+# Cada pacote roda isolado: o seu atlas-core, o seu atlas-web e o seu banco Postgres.
+# As portas não podem se repetir entre pacotes.
+pacotes:
+  - id: cliente-a              # minúsculas, números e hífen
+    nome: Cliente A            # como aparece no seletor da Ponte
+    pasta: ~/Work/cliente-a    # a pasta de trabalho do pacote
+    banco: atlas_cliente_a     # banco Postgres só deste pacote
+    porta_core: 8789
+    porta_web: 8788
+  - id: cliente-b
+    nome: Cliente B
+    pasta: ~/Work/cliente-b
+    banco: atlas_cliente_b
+    porta_core: 8799
+    porta_web: 8798

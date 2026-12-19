@@ -1,0 +1,16 @@
+/*
+ * Ponte do Atlas: sistema visual próprio, com temas (o padrão e um console de nave de desenho
+ * próprio). Este arquivo só junta os estilos de ui/src/estilo/, na ordem da cascata:
+ * base e casca primeiro, depois as telas. Cortes de largura e regras: veja estilo/base.css.
+ */
+@import "./estilo/base.css";
+@import "./estilo/casca.css";
+@import "./estilo/paineis.css";
+@import "./estilo/alertas.css";
+@import "./estilo/missoes.css";
+@import "./estilo/conversa.css";
+@import "./estilo/estacoes.css";
+@import "./estilo/config.css";
+@import "./estilo/frota.css";
+@import "./estilo/temas.css";
+@import "./estilo/movimento.css";

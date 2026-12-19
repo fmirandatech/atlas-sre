@@ -1,0 +1,9 @@
+[Unit]
+Description=Atlas SRE - observa o pedido de atualizar frentes vindo do painel
+
+[Path]
+PathExists=@RAIZ@/state/trigger-frentes
+Unit=atlas-frentes.service
+
+[Install]
+WantedBy=paths.target

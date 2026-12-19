@@ -1,0 +1,48 @@
+{
+  "name": "atlas-sre",
+  "version": "1.0.0",
+  "description": "Atlas SRE: uma ponte de comando para agentes de IA. Você despacha missões para uma equipe de agentes, responde aos pedidos de permissão na tela e tem a trilha de tudo o que foi feito, com um pacote isolado por projeto.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dashboard": "node src/dashboard/server.ts",
+    "migrate": "node src/db/migrate.ts",
+    "test": "node --test \"test/*.test.ts\" \"packs/exemplo/test/*.test.ts\"",
+    "ui:dev": "vite --config ui/vite.config.ts",
+    "ui:build": "vite build --config ui/vite.config.ts",
+    "core": "node src/core/server.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/amazon-bedrock": "5.0.130",
+    "@ai-sdk/mcp": "2.0.88",
+    "@ai-sdk/openai-compatible": "3.0.82",
+    "@anthropic-ai/claude-agent-sdk": "^0.3.245",
+    "@aws-sdk/credential-providers": "3.1161.0",
+    "@fontsource-variable/manrope": "5.3.2",
+    "@fontsource/jetbrains-mono": "5.3.0",
+    "@fontsource/saira-condensed": "5.3.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "ai": "7.0.159",
+    "pg": "^8.16.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0",
+    "yaml": "^2.8.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
+    "@vitejs/plugin-react": "6.1.2",
+    "typescript": "7.0.2",
+    "vite": "8.3.5"
+  },
+  "imports": {
+    "#atlas/*": "./src/*"
+  }
+}

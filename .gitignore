@@ -1,0 +1,35 @@
+node_modules/
+PAUSED
+*.log
+state/
+ui/dist/
+config.env
+atlas.config.yaml
+secrets.env
+
+# Segredos e configuração local: nunca no repositório
+.env
+.env.*
+!.env.example
+!.env.sample
+*.env
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Dumps de banco
+*.dump
+*.sql.gz
+
+# Ferramentas locais
+.claude/
+.playwright-mcp/
+
+# Capturas soltas na raiz (as do README ficam em docs/assets/)
+/*.png
+/*.jpg
+/*.jpeg
+/*.gif
+/*.webm
+/*.mp4

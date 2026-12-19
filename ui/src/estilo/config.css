@@ -1,0 +1,124 @@
+/*
+ * Estação Configuração: abas, árvore de hosts e detalhe, legendas, onde assumir a sessão,
+ * Esteira (squads e repositórios com papel) e Pacotes. Dono: frente D.
+ */
+/* Abas: no celular, uma linha só que rola de lado (a escolhida vem para o meio, pelo JS); do tab em diante, quebram a linha. */
+.cfg-abas { display: flex; gap: 4px; margin-bottom: 10px; flex-wrap: nowrap; overflow-x: auto; position: relative;
+  overscroll-behavior-x: contain; scrollbar-width: thin; padding-bottom: 2px; }
+@media (min-width: 600px) { .cfg-abas { flex-wrap: wrap; overflow-x: visible; padding-bottom: 0; } }
+.cfg-abas button { flex: none; white-space: nowrap; background: var(--painel); border: 1px solid var(--linha); color: var(--texto-fraco); font: 600 13px var(--rotulo); letter-spacing: 0.14em;
+  text-transform: var(--caixa); padding: 7px 16px; border-radius: 14px; cursor: pointer; transition: background-color 0.2s, color 0.2s; }
+.cfg-abas button.ativa { background: var(--frota); color: var(--sobre-cor); border-color: var(--frota); }
+.cfg-abas button:not(.ativa):hover { color: var(--texto); }
+.cfg-abas button.ativa { animation: bordo-aciona 0.45s ease-out; }
+/* Árvore e detalhe: uma coluna até o tab (a árvore em cima, mais baixa); lado a lado na mesa, com a árvore parada. */
+.cfg-colunas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; }
+.cfg-arvore { background: var(--painel); border: 1px solid var(--linha); border-radius: 10px; padding: 10px; max-height: 55vh; max-height: 55dvh;
+  overflow-y: auto; overscroll-behavior: contain; }
+@media (min-width: 1200px) {
+  .cfg-colunas { grid-template-columns: minmax(min(100%, 300px), 400px) minmax(0, 1fr); }
+  .cfg-arvore { max-height: calc(100vh - 230px); max-height: calc(100dvh - 230px); position: sticky; top: 0; }
+}
+.cfg-detalhe { scroll-margin-top: 8px; }
+.cfg-barra { display: flex; gap: 6px; }
+.cfg-barra input { flex: 1; }
+.cfg-amb h4 { font: 700 12px var(--rotulo); letter-spacing: 0.22em; text-transform: var(--caixa); color: var(--frota); margin: 12px 0 4px; }
+.cfg-grupo summary { display: flex; justify-content: space-between; gap: 8px; cursor: pointer; padding: 5px 6px; border-radius: 6px; font-weight: 600; }
+.cfg-grupo summary:hover, .cfg-grupo summary.ativo { background: var(--painel-2); }
+.cfg-grupo summary.ativo { box-shadow: inset 3px 0 0 var(--frota); }
+.cfg-sub { margin-left: 12px; }
+.cfg-sub-titulo { font: 600 11px var(--rotulo); letter-spacing: 0.16em; text-transform: var(--caixa); color: var(--texto-fraco); margin: 6px 0 2px; }
+.cfg-host { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: none; color: var(--texto); text-align: left;
+  padding: 4px 6px; border-radius: 6px; cursor: pointer; font: 13px var(--rotulo); }
+.cfg-host:hover { background: var(--painel-2); }
+.cfg-host.ativo { background: var(--painel-2); box-shadow: inset 3px 0 0 var(--saude); }
+.cfg-host .fraco { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cfg-detalhe { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cfg-fatos { display: grid; gap: 6px; }
+.cfg-fatos > div { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+/* No celular, o rótulo de cada fato fica em cima do valor; do tab em diante, ao lado. */
+.cfg-fatos .fraco { flex-basis: 100%; font-size: 12px; text-transform: var(--caixa); letter-spacing: 0.1em; }
+@media (min-width: 600px) { .cfg-fatos .fraco { flex-basis: auto; min-width: 170px; } }
+.linha-check { display: flex; gap: 8px; align-items: center; padding: 4px 0; }
+.linha-check input { width: auto; }
+
+.legenda-nomes { font-size: 12.5px; margin: 4px 0 8px; background: var(--painel-2); border-radius: 6px; padding: 6px 10px; }
+.legenda-nomes summary { cursor: pointer; color: var(--saude); font: 600 11px var(--rotulo); letter-spacing: 0.14em; text-transform: var(--caixa); }
+.legenda-nomes > div { margin-top: 4px; }
+.legenda-nomes b { color: var(--frota); }
+.lista-hosts { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.legenda-saude { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 8px; }
+.legenda-saude > span { display: inline-flex; align-items: center; gap: 4px; }
+
+/* Configuração › Atlas: onde assumir a sessão */
+.assumir-modos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 8px; margin-bottom: 10px; }
+.assumir-modo { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 2px; align-items: center; cursor: pointer;
+  background: var(--painel-2); border-radius: 8px; padding: 8px 10px; border-left: 4px solid var(--linha); }
+.assumir-modo input { width: auto; grid-row: span 2; }
+.assumir-modo .nome { font-weight: 600; }
+.assumir-modo.ativo { border-left-color: var(--missao); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--missao) 50%, transparent); }
+.assumir-modo.indisponivel { opacity: 0.45; cursor: default; }
+
+/* Configuração · Esteira (squads e repositórios com papel) */
+.painel.apagada > :not(header) { opacity: 0.6; }
+.esteira-origens { margin: 8px 0; }
+.esteira-origens .linha-lista { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.esteira-origens .selo { margin-left: 0; background: color-mix(in srgb, var(--comms) 18%, transparent); color: var(--comms); }
+.esteira-nova { border-top: 1px dashed color-mix(in srgb, var(--texto) 18%, transparent); padding-top: 10px; margin-top: 6px; }
+.esteira-previa { margin: 8px 0 0; }
+.selo[class*="papel-"] { margin-left: 0; white-space: nowrap; }
+.selo.papel-configuracao { background: color-mix(in srgb, var(--saude) 14%, transparent); color: var(--saude); }
+.selo.papel-provisionamento { background: color-mix(in srgb, var(--comms) 16%, transparent); color: var(--comms); }
+.selo.papel-gitops { background: color-mix(in srgb, var(--missao) 16%, transparent); color: var(--missao); }
+.selo.papel-outro { background: color-mix(in srgb, var(--brilho) 8%, transparent); color: var(--texto); }
+
+/* Configuração › Pacotes: cartão de confirmação da ativação */
+.cartao-confirmacao { border: 1px solid var(--linha); border-left: 3px solid var(--cor-saude, currentColor); padding: 10px 14px; margin-top: 10px; border-radius: 6px; }
+/* Configuração › Pacotes: as CLIs lado a lado, cada caixa colada ao nome. */
+fieldset.lista-clis { display: flex; flex-flow: row wrap; gap: 10px 22px; }
+fieldset.lista-clis legend { width: 100%; }
+fieldset.lista-clis label { display: inline-flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0; }
+fieldset.lista-clis input[type=checkbox] { width: auto; margin: 0; }
+
+/*
+ * Linhas com ações à direita (Integrações, Atlas, Estações): quando não cabe, as ações descem
+ * para a linha de baixo em vez de espremer o texto. Onde cabe, nada muda.
+ */
+.cfg-raiz .linha-lista { flex-wrap: wrap; }
+.cfg-raiz .linha-lista .meio { flex-basis: min(100%, 14rem); }
+
+/* Tabelas da Configuração: no celular guardam uma largura legível e rolam de lado (a 1ª coluna fica parada). */
+.cfg-raiz .tabela-rolavel > .tabela { min-width: 40rem; }
+
+/* Toque: abas, itens da árvore, grupos e os botões da tabela de contas com alvo de 44 px. */
+@media (pointer: coarse) {
+  .cfg-abas button, .cfg-host, .cfg-grupo summary, .cfg-contas button { min-height: var(--alvo-toque); }
+  .cfg-grupo summary { align-items: center; }
+}
+
+/* ---- tema padrão (moldura reta): abas como controle segmentado sólido; árvore em cartão ---------- */
+:root[data-moldura="reta"] .cfg-abas { display: inline-flex; max-width: 100%; gap: 4px; margin-bottom: 18px; padding: 4px; background: var(--painel); border: 1px solid var(--p-borda); border-radius: 12px; }
+:root[data-moldura="reta"] .cfg-abas button { background: none; border: 0; border-radius: 8px; padding: 8px 16px; font: 650 14px var(--rotulo); color: var(--texto-fraco); }
+:root[data-moldura="reta"] .cfg-abas button:not(.ativa):hover { color: var(--texto); background: var(--painel-2); }
+:root[data-moldura="reta"] .cfg-abas button.ativa { background: var(--texto); color: var(--sobre-cor); border: 0; animation: none; box-shadow: 0 1px 2px color-mix(in srgb, var(--sombra) 50%, transparent); }
+:root[data-moldura="reta"] .cfg-arvore { background: var(--painel); border-color: var(--p-borda); border-radius: var(--raio); padding: 14px; box-shadow: var(--p-realce), var(--p-sombra); }
+:root[data-moldura="reta"] .cfg-amb h4 { font: 700 12.5px var(--rotulo); color: var(--texto-fraco); margin: 14px 0 6px; }
+:root[data-moldura="reta"] .cfg-grupo summary, :root[data-moldura="reta"] .cfg-host { border-radius: var(--p-raio-peq); }
+:root[data-moldura="reta"] .cfg-grupo summary:hover, :root[data-moldura="reta"] .cfg-host:hover { background: var(--painel-2); }
+:root[data-moldura="reta"] .cfg-grupo summary.ativo, :root[data-moldura="reta"] .cfg-host.ativo { background: var(--p-acento-suave); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--frota) 45%, transparent); }
+:root[data-moldura="reta"] .cfg-sub-titulo { font-size: 12.5px; font-weight: 700; }
+:root[data-moldura="reta"] .cfg-fatos .fraco { font-size: 13px; }
+:root[data-moldura="reta"] .legenda-nomes { background: var(--painel-2); border-radius: var(--p-raio-peq); }
+:root[data-moldura="reta"] .legenda-nomes summary { font-size: 13px; font-weight: 700; color: var(--frota); }
+:root[data-moldura="reta"] .legenda-nomes b { color: var(--texto); }
+:root[data-moldura="reta"] .assumir-modo { border-left: 0; border-radius: var(--p-raio-peq); background: var(--painel-2); box-shadow: inset 0 0 0 1px var(--p-borda); }
+:root[data-moldura="reta"] .assumir-modo.ativo { background: var(--p-acento-suave); box-shadow: inset 0 0 0 1px var(--frota); }
+:root[data-moldura="reta"] .cartao-confirmacao { border-color: var(--p-borda); border-left-width: 3px; border-radius: var(--p-raio-peq); background: var(--painel-2); }
+:root[data-moldura="reta"] .esteira-nova { border-top-style: solid; border-top-color: var(--p-borda); }
+:root[data-moldura="reta"] .interruptor-movimento { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+:root[data-moldura="reta"] .tema-cartao { border-radius: var(--p-raio-peq); padding: 14px; }
+
+/* ---- Console de bordo: abas retas, chanfradas ---- */
+:root[data-moldura="cotovelo"] .cfg-abas button { border-radius: 0; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%); }
+:root[data-moldura="cotovelo"] .cfg-abas button:focus-visible { outline-offset: -4px; }
+:root[data-moldura="cotovelo"] .cfg-arvore, :root[data-moldura="cotovelo"] .assumir-modo, :root[data-moldura="cotovelo"] .legenda-nomes { border-radius: 0; }

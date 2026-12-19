@@ -1,0 +1,13 @@
+[Unit]
+Description=Atlas SRE - provisiona o pacote %i (usuario e banco do Postgres, servicos da instancia)
+
+[Service]
+Type=oneshot
+# Unico lugar que le a credencial de administrador do Postgres. A instancia nunca carrega este arquivo.
+EnvironmentFile=-%h/.config/atlas/secrets-admin.env
+WorkingDirectory=@RAIZ@
+Environment=HOME=%h
+Environment=PATH=@PATH@
+StandardOutput=journal
+StandardError=journal
+ExecStart=@NODE@ @RAIZ@/src/provisionar.ts %i

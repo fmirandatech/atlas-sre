@@ -1,0 +1,29 @@
+# Atlas: escolhas desta instalação. Segredos NÃO ficam aqui (~/.config/atlas/secrets.env).
+# Referência dos campos: src/core/configuracao.ts
+
+# Como os agentes chamam quem opera esta instalação. Aparece nos prompts e nas mensagens da tela.
+operador: o operador
+
+# Tema padrão desta instalação: vale para quem não escolheu outro (Configuração › Atlas › Aparência)
+# e para as páginas de login. Embutidos: padrao, console; ou o id de um tema seu em
+# ~/.config/atlas/temas/<id>/. Sem esta chave, vale o tema inicial. Ver docs/TEMAS.md.
+# tema: padrao
+
+# Pacotes de ambiente (packs/<id>). Lista vazia = modo demonstração (só o núcleo).
+# "exemplo" observa a própria máquina e serve de modelo para escrever o seu.
+pacotes:
+  - exemplo
+
+motores:
+  # claude = Claude Agent SDK (assinatura, API Anthropic, Bedrock ou Vertex);
+  # proprio = laço próprio multi-provedor (AI SDK). Provedor por ATLAS_PROPRIO_PROVEDOR.
+  padrao: claude
+  claude:
+    perfis: { rapido: haiku, forte: sonnet, maximo: opus }
+  proprio:
+    perfis: {}
+
+missoes:
+  simultaneas: 2
+  teto_usd: 3      # trava contra agente em loop, por missão
+  max_turnos: 60

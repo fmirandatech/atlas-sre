@@ -1,0 +1,22 @@
+[Unit]
+Description=Atlas SRE - painel local (127.0.0.1:8788) · pacote %i
+
+[Service]
+Type=simple
+@AMBIENTE@
+EnvironmentFile=-%h/.config/atlas/secrets.env
+EnvironmentFile=-%h/.config/atlas/entrada.env
+WorkingDirectory=@RAIZ@
+Environment=ATLAS_PACOTE=%i
+Environment=HOME=%h
+# PATH explícito: o systemd não carrega o shell. ansible-inventory vem de ~/.local/bin.
+Environment=PATH=@PATH@
+Environment=NODE_ENV=production
+StandardOutput=journal
+StandardError=journal
+Restart=always
+RestartSec=5
+ExecStart=@NODE@ @RAIZ@/src/dashboard/server.ts
+
+[Install]
+WantedBy=default.target

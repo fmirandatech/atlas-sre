@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlas SRE: entrar</title>
+<link rel="stylesheet" href="/entrada/login.css">
+<script type="module" src="/entrada/login.js"></script>
+</head>
+<body>
+<main>
+  <h1>Atlas</h1>
+  <form id="entrar" hidden>
+    <h2>Entrar</h2>
+    <label>Usuário <input name="nome" autocomplete="username" required autocapitalize="none"></label>
+    <label>Senha <input name="senha" type="password" autocomplete="current-password" required></label>
+    <label class="linha"><input name="manter" type="checkbox"> Manter conectado por 30 dias neste navegador</label>
+    <button>Entrar</button>
+  </form>
+  <form id="primeiro" hidden>
+    <h2>Primeiro acesso</h2>
+    <p>Bem-vindo ao Atlas. Crie o seu usuário de administrador: é com ele que você entra e cadastra a equipe depois.</p>
+    <label>Usuário <input name="nome" autocomplete="username" required autocapitalize="none" pattern="[a-z][a-z0-9._\-]{1,39}" title="letras minúsculas, números, ponto, hífen ou sublinhado" placeholder="ex.: maria.silva"><small>o nome com que você vai entrar; letras minúsculas, sem espaço</small></label>
+    <label>Senha (pelo menos 12 caracteres) <input name="senha" type="password" autocomplete="new-password" minlength="12" required></label>
+    <label>Repita a senha <input name="senha2" type="password" autocomplete="new-password" minlength="12" required><small id="confere" aria-live="polite"></small></label>
+    <button id="criar" disabled>Criar administrador</button>
+  </form>
+  <p id="servidor" hidden>Esta instalação ainda não tem administrador. Por segurança, ele é definido no servidor, não por esta tela:
+     rode <code>node src/entrada/admin.ts</code> na máquina onde o Atlas está instalado e volte aqui.</p>
+  <p id="vazio" hidden>Você entrou, mas a sua conta ainda não tem nenhum pacote. Peça ao administrador para liberar um.</p>
+  <p id="msg" role="alert"></p>
+</main>
+</body>
+</html>

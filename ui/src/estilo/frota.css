@@ -1,0 +1,132 @@
+/*
+ * Frota, ficha do host e o mapa estelar. Dono: frente D.
+ */
+
+/* ---- mapa estelar ---- */
+.mapa-estelar { position: relative; height: clamp(300px, 44vh, 560px); margin: -4px -12px -12px; overflow: hidden; border-radius: 0 0 var(--raio, 10px) var(--raio, 10px);
+  background: radial-gradient(ellipse at 50% 55%, color-mix(in srgb, var(--informacao) 6%, var(--painel-2)) 0%, color-mix(in srgb, var(--casco) 50%, var(--painel)) 55%, var(--painel) 100%); }
+.mapa-estelar canvas { display: block; width: 100% !important; height: 100% !important; cursor: pointer; }
+.mapa-estelar.carregando { display: grid; place-items: center; color: var(--texto-fraco); font-style: italic; }
+.camada-rotulos { position: absolute; inset: 0; pointer-events: none; }
+.rotulo-astro { font: 600 11px var(--dado); letter-spacing: 0.04em; color: var(--texto-fraco); text-shadow: 0 0 6px var(--sombra); white-space: nowrap; }
+.rotulo-astro.sev-warn { color: var(--aguardo); }
+.rotulo-astro.sev-crit { color: var(--alerta); font-weight: 700; }
+.rotulo-astro.nucleo { color: var(--frota); font: 700 13px var(--rotulo); letter-spacing: 0.3em; }
+.rotulo-astro .sub { font: 500 10px var(--dado); color: var(--texto-fraco); letter-spacing: 0.02em; text-align: center; }
+.rotulo-astro { text-align: center; }
+.rotulo-astro.galaxia > div:first-child { font: 700 16px var(--rotulo); letter-spacing: 0.22em; text-transform: var(--caixa); color: var(--texto); }
+.rotulo-astro.galaxia.compacta > div:first-child { font-size: 13px; }
+/* A legenda da galáxia quebra a linha numa largura que não invade a vizinha. */
+.rotulo-astro.galaxia .sub { white-space: normal; max-width: 21ch; margin-inline: auto; line-height: 1.35; }
+.rotulo-astro.galaxia.sev-warn > div:first-child { color: var(--aguardo); }
+.rotulo-astro.galaxia.sev-crit > div:first-child { color: var(--alerta); }
+.rotulo-astro.fileira { font: 700 12px var(--rotulo); letter-spacing: 0.25em; text-transform: var(--caixa); color: var(--frota); text-align: right; }
+.rotulo-astro.anel { font: 600 10px var(--rotulo); letter-spacing: 0.2em; text-transform: var(--caixa); color: var(--texto-fraco); opacity: 0.8; }
+.rotulo-astro.host { font-size: 10px; opacity: 0.9; }
+.rotulo-astro.host.sev-ok { color: color-mix(in srgb, var(--saude) 55%, var(--brilho)); }
+.rotulo-astro.host.protegido::after { content: " ◆"; color: var(--frota); }
+.rotulo-astro.nucleo-cluster > div:first-child { font: 700 14px var(--rotulo); letter-spacing: 0.18em; text-transform: var(--caixa); color: var(--texto); }
+
+.mapa-cena { position: absolute; inset: 0; }
+.mapa-controles { position: absolute; top: 8px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: flex-start;
+  gap: 8px; flex-wrap: wrap; pointer-events: none; z-index: 3; }
+.mapa-controles > * { pointer-events: auto; }
+.mapa-trilha { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; font: 600 12px var(--rotulo); letter-spacing: 0.12em; text-transform: var(--caixa);
+  background: color-mix(in srgb, var(--campo) 80%, transparent); border: 1px solid var(--linha); border-radius: 14px; padding: 3px 10px; }
+.mapa-trilha button { background: none; border: none; color: var(--saude); font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; padding: 2px 4px; }
+.mapa-trilha button:hover { color: var(--texto); }
+.mapa-trilha .aqui { color: var(--texto); padding: 2px 4px; }
+.mapa-trilha .sep { color: var(--texto-fraco); padding: 0 2px; }
+.mapa-trilha .voltar { margin-left: 6px; color: var(--frota); border-left: 1px solid var(--linha); padding-left: 10px; }
+.mapa-modo { display: flex; background: color-mix(in srgb, var(--campo) 80%, transparent); border: 1px solid var(--linha); border-radius: 14px; overflow: hidden; }
+.mapa-modo button { background: none; border: none; color: var(--texto-fraco); font: 600 11px var(--rotulo); letter-spacing: 0.14em; text-transform: var(--caixa);
+  padding: 5px 12px; cursor: pointer; transition: background-color 0.2s, color 0.2s; }
+.mapa-modo button.ativo { background: var(--frota); color: var(--sobre-cor); }
+.mapa-modo button:not(.ativo):hover { color: var(--texto); }
+.mapa-legenda { position: absolute; left: 12px; bottom: 8px; font: 11px var(--dado); color: var(--texto-fraco); pointer-events: none; z-index: 3;
+  text-shadow: 0 0 6px var(--sombra); }
+.mapa-clarao { position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 2;
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, color-mix(in srgb, var(--brilho) 90%, var(--saude)) 80%, transparent) 0%, color-mix(in srgb, var(--saude) 33%, transparent) 30%, transparent 70%); transition: opacity 0.28s ease-out; }
+.mapa-clarao.ativo { opacity: 1; transition: opacity 0.08s ease-in; }
+@media (prefers-reduced-motion: reduce) { .mapa-clarao { display: none; } }
+/* A dica fica numa linha quando cabe; se for mais larga que o mapa (celular), quebra. O JS a prende dentro da caixa. */
+.dica-astro { position: absolute; pointer-events: none; opacity: 0; transition: opacity 0.12s; background: color-mix(in srgb, var(--campo) 87%, transparent); border: 1px solid var(--linha);
+  border-radius: 6px; padding: 3px 8px; font: 12px var(--dado); color: var(--texto); width: max-content; max-width: calc(100% - 8px); z-index: 2; }
+.painel-mapa .corpo { flex: 1; display: flex; flex-direction: column; }
+.painel-mapa .mapa-estelar { flex: 1; height: auto; min-height: clamp(300px, 44vh, 560px); }
+.mapa-legenda a { pointer-events: auto; color: var(--saude); }
+
+/* Marca-d'água do Atlas no canto inferior direito do mapa */
+.mapa-marca { position: absolute; right: 14px; bottom: 10px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  pointer-events: none; opacity: 0.55; z-index: 1; }
+.mapa-marca .nome { font: 700 11px var(--rotulo); letter-spacing: 0.5em; margin-right: -0.5em; color: var(--frota); opacity: 0.8; }
+.mapa-marca .sem-alvo { font: 11px var(--dado); color: var(--missao); opacity: 0.9; white-space: nowrap; }
+
+/* ---- Ficha do host ---- */
+.host-cab { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.host-nome { font: 600 24px var(--rotulo); letter-spacing: .06em; overflow-wrap: anywhere; min-width: 0; }
+/* Cabeçalho da ficha: título e botões quebram a linha quando não cabem (nome de host longo no celular). */
+.host-ficha > header { flex-wrap: wrap; }
+.host-ficha > header h2 { overflow-wrap: anywhere; min-width: 0; }
+.host-meta { display: flex; gap: 6px 18px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
+.host-meta b { font: 600 11px var(--rotulo); letter-spacing: .1em; text-transform: var(--caixa); color: var(--texto-fraco); margin-right: 4px; }
+.host-metricas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 10px; }
+.cartao-metrica { background: var(--painel-2); border-radius: 8px; padding: 8px 10px; }
+.cartao-metrica .topo { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
+.cartao-metrica .topo b { margin-left: auto; }
+.mini-grafico { width: 100%; height: 54px; display: block; }
+.mini-grafico .limiar { stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.mini-grafico .limiar.atencao { stroke: var(--aguardo); opacity: .5; }
+.mini-grafico .limiar.crit { stroke: var(--alerta); opacity: .5; }
+
+/* ---- Frota ---- */
+/* Estações: no celular os botões descem para a linha de baixo; do tab em diante, ficam à direita. */
+.frota-estacao { flex-wrap: wrap; }
+.frota-estacao .meio { flex-basis: min(100%, 14rem); }
+.frota-acoes { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.frota-cobertura { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 4px 18px; }
+.frota-cluster { min-width: min(170px, 100%); overflow-wrap: anywhere; }
+.frota-agentes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 8px; }
+
+/* Toque: os controles do mapa com alvo de 44 px. */
+@media (pointer: coarse) {
+  .mapa-trilha button, .mapa-modo button { min-height: var(--alvo-toque); }
+}
+
+/* Astrometria em tela cheia: a do navegador (:fullscreen) ou, no iPhone, cobrindo a página. */
+.mapa-cheia { flex: none; font: 600 11px var(--rotulo); letter-spacing: 0.14em; text-transform: var(--caixa); cursor: pointer;
+  background: color-mix(in srgb, var(--sobre-cor) 72%, transparent); color: var(--texto); border: 1px solid var(--linha); border-radius: 999px; padding: 6px 12px; }
+.mapa-cheia[aria-pressed="true"] { border-color: var(--saude); color: var(--saude); }
+.mapa-estelar.tela-cheia { position: fixed; inset: 0; z-index: 60; height: auto; min-height: 0; margin: 0; border-radius: 0; background: var(--casco);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.painel-mapa .mapa-estelar.tela-cheia { min-height: 0; }
+.mapa-estelar:fullscreen { height: 100%; margin: 0; border-radius: 0; background: var(--casco); }
+:root:has(.mapa-estelar.tela-cheia) .barra-tel { display: none; }
+/* A animação de entrada deixa transform no painel, e transform prende o position: fixed dentro dele. */
+.painel:has(> .corpo .mapa-estelar.tela-cheia), .painel:has(.mapa-estelar.tela-cheia) { transform: none !important; animation: none !important; }
+
+/* Celular: os controles quebram a linha, os rótulos encolhem e a marca do Atlas fica pequena no canto. */
+.mapa-controles { flex-wrap: wrap; gap: 6px; }
+.rotulo-astro.galaxia > div:first-child { font-size: 13px; letter-spacing: 0.16em; }
+/* No celular, a marca do Atlas não cobre a legenda: fica só o aviso de missões sem alvo, se houver. */
+.mapa-marca canvas, .mapa-marca .nome { display: none; }
+.mapa-marca { right: 8px; bottom: 28px; }
+/* No painel da Ponte, o mapa fica mais alto que largo no celular, para as galáxias virem em coluna. */
+.painel-mapa .mapa-estelar:not(.tela-cheia) { min-height: min(135vw, 72vh); }
+@media (min-width: 600px) {
+  .mapa-controles { flex-wrap: nowrap; }
+  .rotulo-astro.galaxia > div:first-child { font-size: 16px; letter-spacing: 0.22em; }
+  .mapa-marca canvas, .mapa-marca .nome { display: block; }
+  .mapa-marca { right: 14px; bottom: 10px; }
+  .painel-mapa .mapa-estelar:not(.tela-cheia) { min-height: clamp(300px, 44vh, 560px); }
+}
+
+/* ---- tema padrão (moldura reta) ---- */
+:root[data-moldura="reta"] .mapa-modo { border-color: var(--p-borda-forte); border-radius: 10px; background: var(--painel); }
+:root[data-moldura="reta"] .mapa-modo button { font: 650 12.5px var(--rotulo); }
+:root[data-moldura="reta"] .mapa-modo button.ativo { background: var(--texto); color: var(--sobre-cor); }
+:root[data-moldura="reta"] .cartao-metrica { background: var(--painel-2); border-radius: var(--p-raio-peq); box-shadow: inset 0 0 0 1px var(--p-borda); }
+:root[data-moldura="reta"] .dica-astro { border-radius: var(--p-raio-peq); border-color: var(--p-borda-forte); background: var(--painel); }
+
+/* ---- Console de bordo ---- */
+:root[data-moldura="cotovelo"] .mapa-modo { border-radius: 0; }

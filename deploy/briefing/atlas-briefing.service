@@ -1,0 +1,20 @@
+[Unit]
+Description=Atlas SRE - briefing do dia (Jira + GitLab)
+
+[Service]
+Type=oneshot
+@AMBIENTE@
+EnvironmentFile=-%h/.config/atlas/secrets.env
+WorkingDirectory=@RAIZ@
+Environment=HOME=%h
+# PATH explícito: o systemd não carrega o shell. ansible-inventory vem de ~/.local/bin.
+Environment=PATH=@PATH@
+Environment=NODE_ENV=production
+StandardOutput=journal
+StandardError=journal
+TimeoutStartSec=1800
+ExecStartPre=-/bin/rm -f @RAIZ@/state/trigger-daily
+ExecStart=@NODE@ @RAIZ@/src/briefing/main.ts daily
+
+[Install]
+WantedBy=default.target

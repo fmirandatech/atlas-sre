@@ -1,0 +1,120 @@
+/*
+ * Painéis da Ponte e da Tripulação: frota em barra, faixa de contexto do mapa, esteira na
+ * Ponte, iniciativas, primeiros passos, editar a Ponte e a estação Tripulação. Dono: frente A.
+ * (O antigo "c4 ocupa a linha abaixo de 900 px" virou a regra do tel em base.css.)
+ */
+
+/* Ponte: frota em barra, faixa de contexto do mapa */
+.painel-frota .corpo { padding-top: 6px; padding-bottom: 8px; }
+.frota-barra { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 6px 10px; }
+.frota-item { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center;
+  padding: 6px 8px; background: var(--painel-2); border-radius: 6px; text-decoration: none; color: inherit; min-width: 0; }
+.frota-item .lampada { grid-row: span 2; }
+.frota-item .nome { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.frota-item:hover { filter: brightness(1.2); }
+.contexto-faixa { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 12px; border-left: 4px solid var(--linha);
+  background: var(--painel); border-radius: 0 8px 8px 0; min-height: 38px; transition: border-color 0.3s; }
+.contexto-faixa .rotulo { font: 700 11px var(--rotulo); letter-spacing: 0.2em; text-transform: var(--caixa); color: var(--texto-fraco); }
+.contexto-faixa .onde { font: 600 15px var(--rotulo); letter-spacing: 0.08em; text-transform: var(--caixa); }
+.contexto-faixa.ativo { border-left-color: var(--saude); }
+.contexto-faixa.ativo .onde { color: var(--saude); }
+.contexto-faixa .pilula { margin-left: auto; }
+/* A dica do mapa (clique ou toque para entrar) não cabe no cabeçalho do painel no tel. */
+.painel-mapa .dica-mapa { display: none; }
+@media (min-width: 600px) {
+  .contexto-faixa { gap: 12px; }
+  .painel-mapa .dica-mapa { display: inline; }
+}
+
+/* Ponte: esteira por squad */
+.esteira-ponte { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 10px; }
+.esteira-ponte-squad > .titulo { font-weight: 600; margin-bottom: 2px; }
+
+/* Ponte: alerta clicável abre o item na estação Alertas. */
+a.linha-lista.clicavel { text-decoration: none; color: inherit; border-radius: 6px; transition: background .15s; }
+a.linha-lista.clicavel:hover, a.linha-lista.clicavel:focus-visible { background: color-mix(in srgb, var(--alerta) 10%, transparent); outline: none; }
+a.linha-lista.clicavel:hover .titulo { color: var(--alerta); }
+
+/* Tripulação em colunas: quantas couberem (cartões de ~360px), uma só em tela estreita. */
+.lista-tripulacao { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 10px; }
+.lista-tripulacao .linha-inteira { grid-column: 1 / -1; }
+.cartao-tripulante { display: grid; grid-template-columns: 44px 1fr; grid-template-rows: 1fr auto; column-gap: 12px; row-gap: 10px;
+  padding: 12px; border: 1px solid color-mix(in srgb, var(--brilho) 8%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--brilho) 2%, transparent); }
+.cartao-tripulante > img { grid-row: 1; align-self: start; }
+.cartao-tripulante > div:not(.acoes-cartao) { min-width: 0; }
+.cartao-tripulante .descricao-cartao { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; }
+.cartao-tripulante .acoes-cartao { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.form-tripulante { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px; align-items: end; }
+.form-tripulante .largo { grid-column: 1 / -1; }
+.form-tripulante .acoes-form { display: flex; flex-direction: row; justify-content: flex-start; gap: 10px; align-items: center; }
+.form-tripulante .acoes-form .pilula { width: auto; padding: 6px 16px; }
+.form-tripulante textarea { width: 100%; font-family: var(--mono, monospace); line-height: 1.45; }
+
+.catalogo-tripulacao { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; }
+.cartao-catalogo { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border: 1px solid color-mix(in srgb, var(--brilho) 8%, transparent); border-radius: 10px; }
+.cartao-catalogo > div { flex: 1; }
+
+/* Iniciativas da tripulação na Ponte. */
+.iniciativas { display: grid; gap: 8px; }
+/* No tel o texto fica ao lado do avatar e os botões descem para a linha de baixo. */
+.iniciativa { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.iniciativa > div { flex: 1 1 calc(100% - 52px); min-width: 0; }
+.iniciativa > .pilula:first-of-type { margin-left: 52px; }
+@media (min-width: 600px) {
+  .iniciativa { flex-wrap: nowrap; gap: 12px; }
+  .iniciativa > div { flex: 1; }
+  .iniciativa > .pilula:first-of-type { margin-left: 0; }
+}
+
+/* Primeiros passos (plano 7). */
+.primeiros-passos { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 6px; }
+/* No tel os botões do passo descem para baixo do texto. */
+.primeiros-passos li { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.primeiros-passos li > div { flex: 1 1 calc(100% - 28px); min-width: 0; }
+.primeiros-passos .acoes-passo { margin-left: auto; }
+@media (min-width: 600px) {
+  .primeiros-passos li { flex-wrap: nowrap; gap: 10px; }
+  .primeiros-passos li > div { flex: 1; }
+}
+.primeiros-passos .marca { width: 18px; color: var(--texto-fraco); }
+.primeiros-passos li.feito { opacity: .55; }
+.primeiros-passos li.feito .marca { color: var(--ok); }
+.primeiros-passos .pilula { min-width: 64px; }
+.primeiros-passos .acoes-passo { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+
+/* Editar a Ponte (plano 9A). */
+.editar-ponte { list-style: none; padding: 0; display: grid; gap: 4px; margin: 10px 0; }
+/* No tel: nome e setas na primeira linha, a descrição embaixo. Do tab em diante, tudo numa linha. */
+.editar-ponte li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 4px 6px; border-radius: 6px; }
+.editar-ponte .descricao-painel { flex: 1 1 100%; order: 3; }
+/* A caixa de marcar fica ao lado do nome (sem o width: 100% dos campos). */
+.editar-ponte li > label { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.editar-ponte li > label input[type=checkbox] { width: auto; margin: 0; }
+@media (min-width: 600px) {
+  .editar-ponte li { flex-wrap: nowrap; gap: 10px; }
+  .editar-ponte .descricao-painel { flex: 0 1 auto; order: 0; }
+}
+.editar-ponte li.ligado { background: color-mix(in srgb, var(--brilho) 4%, transparent); }
+.editar-ponte li.sem-fonte b { opacity: .6; }
+.editar-ponte .setas { margin-left: auto; display: flex; gap: 4px; }
+.editar-ponte .seta { min-width: 32px; min-height: 28px; padding: 0 6px; border: 1px solid var(--linha); border-radius: 6px;
+  background: var(--painel-2); cursor: pointer; font-size: 15px; line-height: 1; }
+.editar-ponte .seta:hover:not(:disabled) { border-color: var(--missao); }
+.editar-ponte .seta:disabled { opacity: .35; cursor: default; }
+@media (pointer: coarse) { .editar-ponte .seta { min-width: var(--alvo-toque); } }
+.editar-ponte-barra { display: flex; justify-content: flex-end; }
+
+/* ---- tema padrão (moldura reta) ---- */
+:root[data-moldura="reta"] .frota-item { background: var(--painel-2); border-radius: var(--p-raio-peq); padding: 9px 11px; box-shadow: inset 0 0 0 1px var(--p-borda); }
+:root[data-moldura="reta"] .frota-item:hover { filter: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--texto-fraco) 50%, var(--linha)); }
+:root[data-moldura="reta"] .contexto-faixa { border: 1px solid var(--p-borda); border-left: 4px solid var(--p-borda-forte); border-radius: var(--raio); background: var(--painel); padding: 10px 16px; }
+:root[data-moldura="reta"] .contexto-faixa.ativo { border-left-color: var(--saude); }
+:root[data-moldura="reta"] .contexto-faixa .rotulo { font-size: 12.5px; font-weight: 700; }
+:root[data-moldura="reta"] .contexto-faixa .onde { font-weight: 700; }
+:root[data-moldura="reta"] .cartao-tripulante, :root[data-moldura="reta"] .cartao-catalogo { border-color: var(--p-borda); background: var(--painel-2); border-radius: var(--raio); padding: 16px; }
+:root[data-moldura="reta"] .editar-ponte li.ligado { background: var(--painel-2); box-shadow: inset 0 0 0 1px var(--p-borda); }
+:root[data-moldura="reta"] .editar-ponte .seta { border-color: var(--p-borda-forte); background: var(--painel-2); border-radius: var(--p-raio-peq); }
+:root[data-moldura="reta"] .editar-ponte .seta:hover:not(:disabled) { border-color: var(--frota); }
+
+/* ---- Console de bordo ---- */
+:root[data-moldura="cotovelo"] .contexto-faixa, :root[data-moldura="cotovelo"] .frota-item, :root[data-moldura="cotovelo"] .cartao-tripulante, :root[data-moldura="cotovelo"] .cartao-catalogo { border-radius: 0; }

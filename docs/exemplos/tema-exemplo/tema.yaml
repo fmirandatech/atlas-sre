@@ -1,0 +1,68 @@
+# Tema de exemplo do Atlas: copie esta pasta para ~/.config/atlas/temas/<seu-id>/ e troque o id
+# pelo nome da pasta. Guia completo: docs/TEMAS.md.
+# Este exemplo declara todas as chaves, para servir de referência. Um tema seu pode declarar só
+# o que muda e herdar o resto de um tema embutido (base: padrao ou base: console).
+
+id: tema-exemplo
+nome: Aurora
+descricao: Verde-azulado sobre fundo quase preto, cantos bem redondos e sem animação de fundo.
+autor: Atlas SRE
+formato: 1
+# base: padrao        # descomente para herdar o que você não declarar
+
+cores:
+  fundo: "#071210"
+  painel: "#0c1a17"
+  painel-2: "#12241f"
+  linha: "#1d3830"
+  texto: "#e2f2ec"
+  texto-fraco: "#86a89c"
+  acento: "#4fd1a5"
+  missao: "#a68cf5"
+  saude: "#3cc6d4"
+  alerta: "#f06a5a"
+  comunicacao: "#d4c08f"
+  ok: "#74d68e"
+  aguardo: "#f2c94c"
+  producao: "#f0663f"
+  nao-producao: "#34d6e6"
+  sobre-cor: "#071210"
+  campo: "#091512"
+  sombra: "#000000"
+  brilho: "#ffffff"
+  informacao: "#6aa5ff"
+  agente-1: "#e8a33d"
+  agente-2: "#7aa2f7"
+  agente-3: "#9ece6a"
+  agente-4: "#bb9af7"
+  agente-5: "#f7768e"
+  agente-6: "#2ac3de"
+  agente-7: "#e0af68"
+  agente-8: "#73daca"
+
+fontes:
+  rotulo: sistema
+  dado: jetbrains-mono
+
+formas:
+  moldura: reta
+  raio: 16
+  transicao: suave
+  relogio: comum
+  caixa-rotulos: normal
+
+movimento:
+  fundo: nenhum
+  intensidade: 0.3
+  entrada-paineis: true
+
+som:
+  de-inicio: desligado
+
+icones: linha
+
+# Frases da tela, por chave (só as que você quer mudar; a lista de chaves está em
+# ui/src/vocabulario.ts). Variáveis entre chaves, como {n}, precisam continuar na frase.
+vocabulario:
+  estacao.ponte: Painel
+  casca.subtitulo: copiloto de operações
