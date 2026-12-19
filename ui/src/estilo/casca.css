@@ -382,7 +382,7 @@
 
   /* Marca: o nome do produto e o pacote, sobre um pequeno campo de estrelas fixas. */
   :root[data-moldura="reta"] .titulo-ponte { grid-column: 1; grid-row: 1; position: relative; padding: 18px 16px 16px; gap: 0; min-width: 0;
-    border-right: 1px solid var(--p-fio); border-bottom: 1px solid var(--p-fio); overflow: hidden;
+    border-right: 1px solid var(--p-fio); border-bottom: 1px solid var(--p-fio);
     background-image:
       radial-gradient(1.2px 1.2px at 78% 22%, color-mix(in srgb, var(--brilho) 85%, transparent), transparent),
       radial-gradient(1px 1px at 62% 58%, color-mix(in srgb, var(--brilho) 55%, transparent), transparent),

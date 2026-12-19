@@ -78,3 +78,19 @@ test("sem zoom geral: nada de --escala nem zoom no CSS e no código da Ponte", (
   }
   assert.doesNotMatch(readFileSync(join(UI, "main.tsx"), "utf8"), /--escala|useEscala/);
 });
+
+// O seletor de pacote (com o "Sair") abre dentro do bloco da marca e desce por cima do menu lateral:
+// se o bloco, ou a barra em volta dele, corta o que passa da borda, a lista some.
+test("seletor de pacote: o bloco da marca e a barra alta não cortam a lista aberta", () => {
+  const cortam: string[] = [];
+  for (const arquivo of arquivosCss()) {
+    const texto = readFileSync(arquivo, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const [, seletores, corpo] of texto.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const doBloco = seletores.split(",").some((s) => /\.(titulo-ponte|barra-alta|seletor-pacote)$/.test(s.trim()));
+      if (doBloco && /(?:^|[;\s])(?:overflow(?:-[xy])?\s*:\s*(?!visible)|contain\s*:\s*(?!none)|clip-path\s*:\s*(?!none))/.test(corpo)) {
+        cortam.push(`${arquivo.slice(UI.length + 1)}: ${seletores.trim()}`);
+      }
+    }
+  }
+  assert.deepEqual(cortam, []);
+});
