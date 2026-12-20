@@ -1,7 +1,7 @@
 /**
  * Registro de pacotes da instalação: ~/.config/atlas/pacotes.yaml (ou ATLAS_REGISTRO), fora do git.
  * Cada pacote roda isolado, com o seu atlas-core, o seu atlas-web e o seu banco. Entre pacotes,
- * só passam contagens. Sem registro, o Atlas roda como antes (um pacote pelo atlas.config.yaml).
+ * só passam contagens e o pedido de missão que uma pessoa aprovou (src/core/pedidos.ts). Sem registro, o Atlas roda como antes (um pacote pelo atlas.config.yaml).
  */
 import { existsSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";

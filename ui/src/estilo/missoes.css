@@ -14,6 +14,10 @@
 /* pedido de permissão */
 .aprovacao { border: 1.5px solid var(--aguardo); border-radius: 10px; padding: 10px 12px; background: color-mix(in srgb, var(--aguardo) 7%, var(--casco)); }
 .aprovacao h4 { margin: 0 0 6px; color: var(--aguardo); letter-spacing: 0.12em; text-transform: var(--caixa); font-size: 13px; }
+/* Cartão de missão em outro pacote: os dados em duas colunas e o pedido inteiro, com rolagem própria. */
+.pedido-em-pacote dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 8px 0; }
+.pedido-em-pacote dt { color: var(--texto-fraco); } .pedido-em-pacote dd { margin: 0; overflow-wrap: anywhere; }
+.pedido-em-pacote pre.cmd { max-height: 40vh; overflow-y: auto; }
 /* Observação e botões: no tel, um por linha e na largura inteira; do tab em diante, numa linha só. */
 .aprovacao-botoes { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 .aprovacao-botoes input { width: 100%; box-sizing: border-box; }

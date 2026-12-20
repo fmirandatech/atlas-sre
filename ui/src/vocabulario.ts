@@ -135,6 +135,8 @@ export const CATALOGO_BASE = {
   "missao.nota.diario": "diário",
   "missao.executar.botao": "iniciar a execução desta recomendação",
   "missao.conversa.dica": "Responda ao Copiloto: por exemplo, o caminho de uma pasta ou o endereço de um repositório do GitHub.",
+  "missao.pedido-em-pacote.titulo": "Abrir uma missão no pacote {pacote}?",
+  "missao.pedido-em-pacote.efeito": "Aprovando, a missão começa naquele pacote, com os acessos dele. Esta conversa recebe só o número e o link.",
   "missao.encerrada.sem-continuar": "Este motor não permite continuar uma missão encerrada. Inicie uma nova.",
   "missao.transmissao.resumo": "atividade ao vivo ({n} eventos)",
   "conversa.responder.copiloto": "Responda ao Copiloto…",
