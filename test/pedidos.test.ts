@@ -1,0 +1,50 @@
+/** O pedido de missão entre pacotes: o que a pessoa aprova no cartão é exatamente o que abre. */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { conferirPedido, chaveDoPedido, aprovacaoEntregavel, MODOS_DE_PEDIDO, PEDIDO_MAX } from "../src/core/pedidos.ts";
+
+const ags = [{ id: "revisor", nome: "Revisor" }, { id: "saude", nome: "Saúde", autonomiaMax: "leitura" }];
+const conf = (b: any) => conferirPedido({ agente: "revisor", pedido: "faça o relatório", ...b }, ags);
+const erro = (b: any) => { const r = conf(b); assert.equal(r.ok, false); return (r as any).erro as string; };
+
+test("sem modo vale perguntar antes; o teto do agente rebaixa, e o modo conferido já é o que vale", () => {
+  const r = conf({});
+  assert.deepEqual(r, { ok: true, agente: "revisor", agente_nome: "Revisor", modo: "propoe", modo_nome: "pergunta antes de mudar (padrão do Claude Code)", pedido: "faça o relatório" });
+  assert.equal((conf({ agente: "saude", modo: "auto" }) as any).modo, "leitura");
+});
+
+test("livre, o modo legado e modo desconhecido são recusados", () => {
+  assert.ok(!MODOS_DE_PEDIDO.includes("livre"));
+  for (const modo of ["livre", "auto-nao-prod", "executa-nao-prod", "x", "toString"]) assert.match(erro({ modo }), /modo/);
+  assert.match(erro({ modo: "livre" }), /livre.*só a pessoa/s);
+});
+
+test("o texto nunca é cortado: passou do limite, é recusado; vazio também", () => {
+  assert.equal((conf({ pedido: "a".repeat(PEDIDO_MAX) }) as any).pedido.length, 8000);
+  assert.match(erro({ pedido: "a".repeat(PEDIDO_MAX + 1) }), /8000/);
+  assert.match(erro({ pedido: "  \n " }), /pedido/);
+  assert.match(erro({ pedido: undefined }), /pedido/);
+});
+
+test("caractere invisível que faria o cartão mostrar outra coisa é recusado; quebra de linha, tabulação e emoji passam", () => {
+  for (const c of ["\u0000", "\u001b", "\u202e", "\u2066", "\u200b", "\u{e0041}"]) assert.match(erro({ pedido: `oi${c}tudo` }), /invis/);
+  for (const c of ["\n", "\t", "\r\n", "🚀", "👩‍💻", "ção"]) assert.equal(conf({ pedido: `oi${c}tudo` }).ok, true, JSON.stringify(c));
+});
+
+test("agente que não existe: diz quais existem", () => {
+  assert.match(erro({ agente: "nada" }), /@revisor.*@saude/s);
+});
+
+test("a chave junta o pacote de origem e a aprovação", () => assert.equal(chaveDoPedido("atlas", 12), "atlas:12"));
+
+test("só entrega aprovação de missão, aprovada por uma conta, há menos de 30 minutos", () => {
+  const agora = new Date("2026-01-10T12:00:00Z");
+  const pedido = { pacote: "loja", agente: "revisor", modo: "propoe", pedido: "x" };
+  const a = { categoria: "missao-em-pacote", estado: "aprovada", conta: "ana", decidida_em: new Date("2026-01-10T11:40:00Z"), pedido };
+  assert.deepEqual(aprovacaoEntregavel(a, agora), { ok: true, conta: "ana", pedido });
+  for (const [m, re] of [[{ estado: "pendente" }, /aprovad/], [{ estado: "negada" }, /aprovad/], [{ categoria: "configuracao" }, /missão/], [{ conta: null }, /conta/], [{ pedido: null }, /missão/], [{ decidida_em: new Date("2026-01-10T11:29:00Z") }, /30 minutos/], [{ decidida_em: null }, /30 minutos/]] as const) {
+    const r = aprovacaoEntregavel({ ...a, ...m } as any, agora);
+    assert.equal(r.ok, false, JSON.stringify(m)); assert.match((r as any).erro, re);
+  }
+  assert.equal(aprovacaoEntregavel(undefined, agora).ok, false);
+});
