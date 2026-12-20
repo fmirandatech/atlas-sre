@@ -44,6 +44,7 @@ import { tratarConversas, cors, corpo, json } from "../agentd/server.ts";
 import { hostPermitido, guardaDaEntrada, contaDaEntrada, dispensaCors } from "../dashboard/origem.ts";
 import { segredoPreguicoso } from "../entrada/segredo.ts";
 import { comConta, contaAtual } from "./conta-atual.ts";
+import { encerrarNosSinais } from "../encerrar.ts";
 const segredoDaEntrada = segredoPreguicoso(INSTANCIA?.id);
 
 const PORTA = config.core.port;
@@ -434,10 +435,4 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
 process.on("unhandledRejection", (e: any) => console.error(`erro sem tratamento (o core segue no ar): ${e?.stack ?? e}`));
 server.listen(PORTA, config.core.host, () => console.log(`atlas-core em http://${config.core.host}:${PORTA}`));
 void processarFila();
-// Encerramento: a transmissão (SSE) nunca termina sozinha, então server.close() esperaria para sempre
-// e o systemd só mataria o processo no prazo (90 s). Fecha as conexões e sai em no máximo 3 s.
-for (const s of ["SIGINT", "SIGTERM"] as const) process.on(s, () => {
-  setTimeout(() => process.exit(0), 3000).unref();
-  server.close(() => void pool.end().finally(() => process.exit(0)));
-  server.closeAllConnections();
-});
+encerrarNosSinais(server, () => pool.end());
