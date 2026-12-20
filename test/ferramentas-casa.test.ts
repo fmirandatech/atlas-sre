@@ -155,8 +155,9 @@ test("liberar MCP do usuário num pacote: só os que existem no Claude Code da p
   assert.ok(s.pedidos.some((p) => /Liberar o MCP grafana/.test(p)));
 });
 
-function comMissao(o: { aprova?: boolean; conferir?: any; entregas?: any[]; guardada?: number | null } = {}) {
+function comMissao(o: { aprova?: boolean; conferir?: any; entregas?: any[]; guardada?: number | null; demora?: number } = {}) {
   const base = mkdtempSync(join(tmpdir(), "casa-missao-")), cartoes: any[] = [], entregues: number[] = [], registros: any[] = [], esperas: number[] = [];
+  let relogio = 0;
   const fila = [...(o.entregas ?? [{ status: 201, corpo: { id: 7, pacote_nome: "Loja", link: "http://localhost:8780/loja/#missao-7" } }])];
   const pedido = { pacote: "loja", pacote_nome: "Loja", agente: "revisor", agente_nome: "Revisor", modo: "propoe", modo_nome: "pergunta", pedido: "revise o MR" };
   const a = acoesDaCasa({ home: base, cfg: base, registro: join(base, "p.yaml"), raizAtlas: base, origem: "http://localhost:8780", systemctl: async () => "",
@@ -165,9 +166,9 @@ function comMissao(o: { aprova?: boolean; conferir?: any; entregas?: any[]; guar
       conferir: async () => o.conferir ?? { status: 200, corpo: pedido },
       aprovadaSemEntrega: async () => o.guardada ?? null,
       confirmar: async (resumo, p) => { cartoes.push([resumo, p]); return { aprovada: o.aprova ?? true, observacao: o.aprova === false ? "agora não" : null, id: 12 }; },
-      entregar: async (id) => { entregues.push(id); return fila.length > 1 ? fila.shift() : fila[0]; },
+      entregar: async (id) => { entregues.push(id); relogio += o.demora ?? 0; return fila.length > 1 ? fila.shift() : fila[0]; },
       registrar: async (...x) => { registros.push(x); },
-      esperar: async (ms) => { esperas.push(ms); },
+      esperar: async (ms) => { esperas.push(ms); relogio += ms; }, agora: () => relogio,
     } });
   return { abrir: () => a.atlas_abrir_missao({ pacote: "loja", agente: "revisor", pedido: "revise o MR" }), cartoes, entregues, registros, esperas, pedido };
 }
@@ -200,6 +201,9 @@ test("abrir missão: destino fora do ar tenta de novo por até 1 minuto, com a m
   assert.match(r, /não respondeu/); assert.match(r, /sem outro cartão/);
   assert.equal(nunca.esperas.reduce((x, y) => x + y, 0), 60_000);
   assert.equal(nunca.registros.length, 0);
+  const lento = comMissao({ entregas: [fora], demora: 30_000 });   // cada tentativa trava 30 s: o prazo é de relógio
+  await lento.abrir();
+  assert.equal(lento.entregues.length, 2);
   const recusa = comMissao({ entregas: [{ status: 404, corpo: { erro: "a conta não tem acesso a ele" } }] });
   assert.match(await recusa.abrir(), /não tem acesso/);
   assert.equal(recusa.entregues.length, 1);

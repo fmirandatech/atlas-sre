@@ -8,6 +8,7 @@ function montar(extra: Partial<DepsPedidos> = {}) {
   const d: DepsPedidos = {
     agentes: () => [{ id: "revisor", nome: "Revisor", autonomiaMax: "plano" }],
     aprovacao: async (id) => id === 12 ? { categoria: "missao-em-pacote", estado: "aprovada", conta: "ana", decidida_em: new Date(), missao_id: 3, pedido: { pacote: "loja", agente: "revisor", modo: "plano", pedido: "x" } as any } : undefined,
+    missaoDaChave: async (c) => porChave.get(c) ?? null,
     criarMissao: async (n) => { const ja = porChave.get(n.pedido_chave!); if (ja) return ja; criadas.push(n); porChave.set(n.pedido_chave!, 40 + criadas.length); return 40 + criadas.length; },
     anotarPedido: async (id, dados) => { if (!eventos.some((e) => e[0] === id)) eventos.push([id, dados]); },
     ...extra,
@@ -38,6 +39,13 @@ test("abrir: cria pela chave, registra de onde veio, e a repetição devolve a m
   assert.deepEqual(criadas, [{ pedido: "revise o MR", agente: "revisor", autonomia: "plano", origem: "outro-pacote", pedido_chave: "atlas:12" }]);
   assert.equal(eventos.length, 1);
   assert.deepEqual(eventos[0][1], { sentido: "recebido", origem: corpo.origem, agente: "revisor", agente_nome: "Revisor", modo: "plano", modo_nome: "planeja, você aprova, depois executa (plan mode + aprovação)", aprovacao: 12 });
+});
+
+test("repetir a entrega acha a missão já aberta mesmo se o agente saiu do pacote nesse meio tempo, e completa a trilha", async () => {
+  const { d, eventos } = montar({ agentes: () => [], missaoDaChave: async () => 41 });
+  const r = await pedidoInterno(d, "POST", "/interno/pedidos", corpo);
+  assert.deepEqual([r?.status, (r!.corpo as any).id], [201, 41]);
+  assert.equal(eventos[0][1].agente, "revisor");
 });
 
 test("abrir confere de novo no destino: livre e chave malfeita não passam", async () => {

@@ -292,7 +292,7 @@ if (INSTANCIA?.id === "atlas") {
         const { pedido: _texto, ...resto } = p;   // o texto inteiro já está no cartão, nesta mesma trilha
         await comConta(a?.conta ?? null, () => registrarEvento(q, MISSAO, "pedido", { sentido: "enviado", ...resto, missao: r.id, link: r.link, aprovacao }, "atlas-mcp"));
       },
-      esperar: (ms) => new Promise((ok) => setTimeout(ok, ms)),
+      esperar: (ms) => new Promise((ok) => setTimeout(ok, ms)), agora: Date.now,
     } : undefined,
     home: homedir(), cfg: process.env.ATLAS_SEGREDOS_DIR || `${homedir()}/.config/atlas`, registro: CAMINHO_REGISTRO, raizAtlas: config.root, origem: config.entrada.origem,
     systemctl: (a) => new Promise((ok, falhou) => execFile("systemctl", ["--user", ...a], { timeout: 15000 }, (e, so) => e ? falhou(e) : ok(String(so)))),

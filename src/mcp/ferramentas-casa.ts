@@ -25,6 +25,7 @@ export interface DepsMissao {
   entregar: (aprovacao: number) => Promise<RespostaDaEntrada>;
   registrar: (aprovacao: number, p: PedidoDeMissao, r: { id: number; pacote_nome: string; link: string }) => Promise<void>;
   esperar: (ms: number) => Promise<void>;
+  agora: () => number;
 }
 
 export interface DepsCasa {
@@ -240,8 +241,9 @@ export function acoesDaCasa(d: DepsCasa): Record<string, (a: any) => Promise<str
         aprovacao = r.id;
       }
       // O destino pode estar reiniciando: repetir com a mesma aprovação nunca abre duas missões.
+      const fim = m.agora() + 60_000;
       let e = await m.entregar(aprovacao);
-      for (let i = 0; i < 12 && e.corpo?.tentar; i++) { await m.esperar(5000); e = await m.entregar(aprovacao); }
+      while (e.corpo?.tentar && m.agora() < fim) { await m.esperar(5000); e = await m.entregar(aprovacao); }
       if (e.corpo?.tentar) return `A pessoa aprovou, mas ${e.corpo.erro}. Nada foi aberto que eu saiba. Chame de novo com os mesmos dados em até 30 minutos: vale a mesma aprovação, sem outro cartão.`;
       if (e.status !== 201) return `A pessoa aprovou, mas não deu para abrir: ${e.corpo?.erro ?? "a entrada do Atlas não respondeu"}.`;
       await m.registrar(aprovacao, p, e.corpo);

@@ -282,7 +282,8 @@ test("entregas entre pacotes: só com o segredo do pacote Atlas, nunca com a ses
     const ir = (h: Record<string, string>, corpo = "{}") => pedir(rota, { metodo: "POST", cookie: id, cabecalhos: { "content-type": "application/json", origin: ORIGEM, ...h }, corpo });
     assert.equal((await ir({})).status, 401);
     assert.equal((await ir({ "x-atlas-entrada": "errado" })).status, 403);
-    assert.notEqual((await ir({ "x-atlas-entrada": SEG })).status, 401);
+    const certo = await ir({ "x-atlas-entrada": SEG });   // corpo vazio: passa do segredo e para na conferência
+    assert.deepEqual([certo.status, JSON.parse(certo.corpo).erro], rota.endsWith("conferir") ? [403, "esta conta não existe ou está desativada"] : [400, "diga o número da aprovação"]);
   }
   assert.equal((await pedir("/a/core/interno/pedidos", { metodo: "POST", cookie: id, cabecalhos: { origin: ORIGEM }, corpo: "{}" })).status, 404);
 });

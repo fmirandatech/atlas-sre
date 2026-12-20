@@ -214,6 +214,8 @@ export function Aprovacao({ a, aoDecidir }: { a: any; aoDecidir?: () => void }) 
   const prod = a.classe === "prod" || a.classe === "fora do inventário";
   const harness = a.categoria === "harness";
   const sempre = opcaoSempre(a);
+  // Pedido a outro pacote: uma ressalva escrita ao aprovar não chegaria ao agente de lá. Com texto, só se nega.
+  const soNega = !!a.pedido && !!obs.trim();
   if (a.ferramenta === "plano") return (
     <div className="aprovacao" style={{ marginBottom: 8 }}>
       <h4>Plano para aprovar{a.missao_titulo ? ` · missão ${a.missao_id}: ${a.missao_titulo}` : ""}</h4>
@@ -235,12 +237,13 @@ export function Aprovacao({ a, aoDecidir }: { a: any; aoDecidir?: () => void }) 
       </div>
       {/* No celular, a observação e os botões ocupam a largura inteira, um por linha (aprovacao-botoes em missoes.css). */}
       <div className="aprovacao-botoes">
-        <input value={obs} onChange={(e) => setObs(e.target.value)} placeholder="observação (opcional)" aria-label="observação" />
-        <button className="pilula" style={{ ["--cor" as any]: "var(--ok)" }} disabled={enviando} onClick={() => decidir("aprovar")}>{harness ? "permitir uma vez" : "aprovar"}</button>
+        <input value={obs} onChange={(e) => setObs(e.target.value)} placeholder={a.pedido ? t("missao.pedido-em-pacote.motivo") : "observação (opcional)"} aria-label={a.pedido ? "motivo" : "observação"} />
+        <button className="pilula" style={{ ["--cor" as any]: "var(--ok)" }} disabled={enviando || soNega} onClick={() => decidir("aprovar")}>{harness ? "permitir uma vez" : "aprovar"}</button>
         {sempre && <button className="pilula" style={{ ["--cor" as any]: COR.saude }} disabled={enviando} onClick={() => decidir("sempre")}
           aria-describedby={`sempre-${a.id}`}>{sempre.botao}</button>}
         <button className="pilula" style={{ ["--cor" as any]: COR.alerta }} disabled={enviando} onClick={() => decidir("negar")}>negar</button>
       </div>
+      {soNega && <div className="pequeno" role="status">{t("missao.pedido-em-pacote.com-motivo")}</div>}
       {sempre && <div id={`sempre-${a.id}`} className="pequeno fraco explica-sempre">
         "{sempre.botao[0].toUpperCase() + sempre.botao.slice(1)}" <b>{sempre.efeito}</b>. {sempre.alcance}
       </div>}

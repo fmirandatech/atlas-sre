@@ -23,16 +23,19 @@ export interface OrigemDoPedido { tipo: "outro-pacote"; pacote: string; pacote_n
 type Erro = { ok: false; erro: string };
 const nao = (erro: string): Erro => ({ ok: false, erro });
 
-// Controles (menos tabulação e quebra de linha), marcas de direção e caracteres sem desenho: o cartão mostraria um
-// texto e o agente leria outro. O conector dos emojis compostos (U+200D) passa.
-const INVISIVEIS = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200b\u200c\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff\u{e0000}-\u{e007f}]/u;
+// O que não se desenha na tela: controles (menos tabulação e quebra de linha), formatação e direção, caracteres que o
+// Unicode manda ignorar, o espaço em braille e metade de um par. O cartão mostraria um texto e o agente leria outro.
+const INVISIVEIS = /[\p{Cf}\p{Cs}\p{Default_Ignorable_Code_Point}\u2028\u2029\u2800]|(?![\t\n])\p{Cc}/u;
+// Dentro de um emoji, o conector e o seletor de variação fazem parte do desenho.
+const LIGA_EMOJI = /(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}\ufe0f])\u200d(?=\p{Extended_Pictographic})|(?<=\p{Emoji})\ufe0f/gu;
+const temInvisivel = (t: string) => INVISIVEIS.test(t.replace(LIGA_EMOJI, ""));
 
 /** Confere um pedido contra a equipe do destino e diz o modo que vai valer (o teto do agente só restringe). */
 export function conferirPedido(b: { agente?: unknown; modo?: unknown; pedido?: unknown }, agentes: { id: string; nome: string; autonomiaMax?: string }[]): ({ ok: true } & PedidoConferido) | Erro {
   const pedido = String(b?.pedido ?? "").replace(/\r\n/g, "\n").trim();
   if (!pedido) return nao("escreva o pedido da missão");
   if (pedido.length > PEDIDO_MAX) return nao(`o pedido tem ${pedido.length} caracteres e o limite é ${PEDIDO_MAX}; resuma, porque o Atlas não corta o texto`);
-  if (INVISIVEIS.test(pedido)) return nao("o pedido tem caracteres invisíveis, que não apareceriam no cartão; escreva de novo sem eles");
+  if (temInvisivel(pedido)) return nao("o pedido tem caracteres invisíveis, que não apareceriam no cartão; escreva de novo sem eles");
   const modo = String(b?.modo || "propoe");
   if (modo === "livre") return nao('o modo "livre" não pode ser pedido por aqui: só a pessoa o escolhe, na tela da missão');
   if (!MODOS_DE_PEDIDO.includes(modo)) return nao(`modo desconhecido; use ${MODOS_DE_PEDIDO.join(", ")}`);
