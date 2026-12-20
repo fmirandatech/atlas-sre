@@ -28,3 +28,19 @@ test("espera até decidir; com prazo explícito, expira; abortado, para", async 
   const ac = new AbortController(); ac.abort();
   assert.equal((await esperarDecisao(q2, 3, { prazoMs: 1000, intervaloMs: 1, sinal: ac.signal })).decisao, "negar");
 });
+
+test("a decisão entra na trilha com a conta de quem respondeu, mesmo a missão rodando sem conta", async () => {
+  const { pedirPermissaoAoOperador } = await import("../src/core/permissao.ts");
+  const { contaAtual, semConta } = await import("../src/core/conta-atual.ts");
+  const eventos: Array<{ estado: unknown; conta: string | null }> = [];
+  const q: any = async (sql: string) => /^\s*INSERT/.test(sql) ? [{ id: 7 }] : /^SELECT/.test(sql) ? [{ estado: "aprovada", sempre: false, conta: "ana" }] : [];
+  await semConta(() => pedirPermissaoAoOperador(q, 1, "atlas", { nome: "Bash", entrada: { command: "ls" }, titulo: null, motivo: null, caminhoBloqueado: null, sugestoes: [] } as any,
+    async (_t, d) => { eventos.push({ estado: d.estado, conta: contaAtual() }); }));
+  assert.deepEqual(eventos, [{ estado: "pendente", conta: null }, { estado: "aprovada", conta: "ana" }]);
+});
+
+test("o motivo genérico do harness, em inglês, não vai para o cartão; um motivo de verdade vai", async () => {
+  const { resumoDoPedido } = await import("../src/core/permissao.ts");
+  assert.equal(resumoDoPedido({ nome: "Bash", entrada: {}, titulo: null, motivo: "This command requires approval" } as any), "quer rodar um comando");
+  assert.match(resumoDoPedido({ nome: "Bash", entrada: {}, titulo: null, motivo: "regra da equipe" } as any), /\(regra da equipe\)/);
+});

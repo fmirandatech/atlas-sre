@@ -3,6 +3,7 @@
  * Aqui o operador aprova ou nega o portão, intervém no meio, interrompe e assume no
  * terminal (quando o motor permite).
  */
+import { efeitoDoSempre } from "../permissao-logica.ts";
 import { useEffect, useRef, useState } from "react";
 import { linkChamado } from "../chamados.ts";
 import { core, postar, useDados, useTransmissao, webSe, sobre, BASE, type Evento } from "../api.ts";
@@ -224,7 +225,7 @@ export function Aprovacao({ a, aoDecidir }: { a: any; aoDecidir?: () => void }) 
         <button className="pilula" style={{ ["--cor" as any]: COR.alerta }} disabled={enviando} onClick={() => decidir("negar")}>negar</button>
       </div>
       {podeSempre && <div id={`sempre-${a.id}`} className="pequeno fraco explica-sempre">
-        "Permitir sempre" grava a regra no arquivo .claude/settings.local.json da pasta do pacote: o agente não pergunta mais isto neste pacote, nem no seu terminal. Para desfazer, apague a regra nesse arquivo.
+        "Permitir sempre" <b>{efeitoDoSempre(a.sugestoes)}</b>. Fica gravado no arquivo .claude/settings.local.json da pasta do pacote e vale para as próximas missões e para o Claude Code no seu terminal. Para desfazer, apague a regra nesse arquivo.
       </div>}
     </div>
   );
