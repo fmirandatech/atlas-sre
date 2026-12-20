@@ -88,7 +88,9 @@ export function Conversa({ d, eventos, recarregar }: { d: any; eventos: Evento[]
   const fio = useRef<HTMLDivElement>(null);
 
   useAtividade(id, (a) => setAtividade({ fase: a.fase, ferramenta: a.ferramenta, texto: a.fase === "falando" ? a.texto : undefined }));
-  useEffect(() => { if (!viva) setAtividade(null); }, [viva]);
+  // Com o plano pronto não há agente trabalhando, embora a missão siga aberta: o texto ao vivo não pode ficar para trás.
+  const semAgente = !viva || d.fase === "plano-pronto";
+  useEffect(() => { if (semAgente) setAtividade(null); }, [semAgente]);
   useEffect(() => { if (!viva) return; const t = setInterval(() => setAgora(Date.now()), 1000); return () => clearInterval(t); }, [viva]);
 
   const itens = useMemo(() => montarConversa(eventos, {
@@ -231,7 +233,7 @@ export function Conversa({ d, eventos, recarregar }: { d: any; eventos: Evento[]
         })}
         {pendentes.filter((a) => !naConversa.has(Number(a.id))).map((a) => <div key={`pp${a.id}`} className="cv-permissao"><Aprovacao a={a} aoDecidir={recarregar} /></div>)}
         {d.fase === "plano-pronto" && <div className="cv-permissao"><AprovarPlano missao={d} aoDecidir={recarregar} /></div>}
-        {viva && atividade?.texto && (
+        {!semAgente && atividade?.texto && (
           <div className="cv-msg cv-agente cv-ao-vivo"><img src={avatar(d.agente)} alt="" width={26} height={26} /><div className="cv-balao"><Md texto={atividade.texto} /><span className="cv-cursor">▍</span></div></div>
         )}
         {!viva && chave && blocoJira && <div className="cv-acao"><ComentarioParaPostar missaoId={id} chave={chave} inicial={blocoJira} /></div>}
