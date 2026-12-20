@@ -121,6 +121,31 @@ test("login, repasse com segredo, conta e Host interno; cabeçalho forjado não 
   assert.deepEqual(JSON.parse((await pedir("/entrada/eu", { cookie: id })).corpo), { nome: "ana", papel: "operador", funcao: null, ponte: null, funcao_geral: null, do_pacote: false, tema: null });
 });
 
+// O pacote lê os endereços da entrada só quando sobe. Se o endereço mudar depois, quem confere é a entrada.
+test("endereço que só a entrada conhece: a escrita chega ao pacote com a origem dele; endereço estranho, não", async () => {
+  const { escritaPermitida, origensProprias } = await import("../src/dashboard/origem.ts");
+  const { origemPermitida } = await import("../src/agentd/server.ts");
+  const doPacote = origensProprias(portaPacote, ["http://localhost:8780"]); // subiu antes de a entrada mudar
+  assert.equal(doPacote.has(ORIGEM), false);
+  const id = await armazem.abrirSessao("ana", false);
+  for (const caminho of ["/a/core/missoes", "/a/api/x"]) {
+    const r = await pedir(caminho, { metodo: "POST", cookie: id, cabecalhos: { origin: ORIGEM } });
+    assert.equal(r.status, 200);
+    const origem = JSON.parse(r.corpo).h.origin;
+    assert.ok(escritaPermitida("POST", origem, doPacote), `${caminho}: ${origem}`);
+    assert.ok(origemPermitida(origem, "/missoes", doPacote, new Set()), `${caminho}: ${origem}`);
+  }
+  // Leitura com origem estranha segue com a origem que veio: o pacote a recusa.
+  const estranha = await pedir("/a/core/missoes", { cookie: id, cabecalhos: { origin: "http://mal.exemplo" } });
+  assert.equal(JSON.parse(estranha.corpo).h.origin, "http://mal.exemplo");
+  // Sem origem, continua sem.
+  assert.equal(JSON.parse((await pedir("/a/core/missoes", { cookie: id })).corpo).h.origin, undefined);
+  // Escrita com origem estranha: recusada na entrada, com o que fazer.
+  const nega = await pedir("/a/core/missoes", { metodo: "POST", cookie: id, cabecalhos: { origin: "http://mal.exemplo" } });
+  assert.equal(nega.status, 403);
+  assert.match(JSON.parse(nega.corpo).erro, /endereço que o Atlas não conhece.*entrada\.env.*restart atlas-entrada/s);
+});
+
 test("SSE chega em pedaços antes de terminar", async () => {
   const id = await armazem.abrirSessao("ana", false);
   const primeiro = await new Promise<string>((ok, erro) => {
