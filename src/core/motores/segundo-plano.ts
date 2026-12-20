@@ -42,3 +42,10 @@ export class SegundoPlano {
   #contarFolga(): void { clearTimeout(this.#folga); this.#folga = setTimeout(() => this.#encerrar("vazio"), this.o.folgaMs); }
   #encerrar(motivo: "prazo" | "vazio"): void { const rodando = this.#vivas.map((t) => t.description ?? t.task_id); this.parar(); this.o.encerrar(motivo, rodando); }
 }
+
+/**
+ * Um resultado sem chamada ao modelo e sem texto. Ao retomar uma sessão que tinha um comando em segundo plano
+ * quando parou, o harness primeiro dá baixa nele assim, e só depois responde à mensagem. Pura.
+ */
+export const turnoVazio = (m: { subtype?: string; num_turns?: number; result?: unknown }): boolean =>
+  m.subtype === "success" && !m.num_turns && !String(m.result ?? "").trim();

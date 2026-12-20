@@ -54,3 +54,12 @@ test("parar: depois de interrompida, nenhum relógio sobra", async () => {
   await pausa(40);
   assert.deepEqual(fim, []);
 });
+
+test("turnoVazio: ao retomar com um comando morto, o harness dá baixa nele num turno sem modelo, que não é a resposta", async () => {
+  const { turnoVazio } = await import("../src/core/motores/segundo-plano.ts");
+  assert.equal(turnoVazio({ subtype: "success", num_turns: 0, result: "" }), true);
+  assert.equal(turnoVazio({ subtype: "success", num_turns: 0 }), true);
+  assert.equal(turnoVazio({ subtype: "success", num_turns: 1, result: "" }), false, "o modelo rodou, mesmo calado");
+  assert.equal(turnoVazio({ subtype: "success", num_turns: 0, result: "contexto compactado" }), false, "comando local com resposta");
+  assert.equal(turnoVazio({ subtype: "error_max_turns", num_turns: 0 }), false);
+});
