@@ -17,7 +17,7 @@ senha() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
 
 # ---------------------------------------------------------------------------------------------
 passo "Conferindo a máquina"
-[ "$(uname -s)" = "Linux" ] || falha "por enquanto o instalador é só para Linux." "No macOS e no Windows, o caminho vai ser o Docker Compose (em preparação)."
+[ "$(uname -s)" = "Linux" ] || falha "por enquanto o instalador é só para Linux." "macOS e Windows ainda não são atendidos. Veja o roteiro: https://github.com/fmirandatech/atlas-sre/blob/main/README.pt-BR.md#roteiro"
 command -v systemctl >/dev/null 2>&1 || falha "esta máquina não usa systemd." "O Atlas roda como serviços do systemd do seu usuário."
 if command -v apt-get >/dev/null 2>&1; then GERENCIADOR=apt
 elif command -v dnf >/dev/null 2>&1; then GERENCIADOR=dnf
@@ -36,6 +36,7 @@ fi
 mise install -q node@24 >/dev/null 2>&1 || falha "não consegui instalar o Node 24 pelo mise."
 NODE="$(mise where node@24)/bin/node"
 NPM="$(mise where node@24)/bin/npm"
+export NPM_CONFIG_UPDATE_NOTIFIER=false   # o aviso de versão nova do npm não é do instalador
 [ -x "$NODE" ] || falha "o Node 24 não ficou disponível em $NODE."
 export PATH="$(dirname "$NODE"):$PATH"   # o npm e os scripts dele chamam "node" pelo nome
 ok "Node $("$NODE" --version)"
@@ -124,7 +125,7 @@ esperar_provisionamento entrada || falha "o banco da entrada não ficou pronto."
 systemctl --user enable --now atlas-entrada >/dev/null 2>&1
 ok "no ar."
 
-passo "Pacote Atlas (a sala de controle, onde você conversa com o Imediato)"
+passo "Pacote Atlas (a sala de controle, onde você conversa com o agente do Atlas)"
 "$NODE" src/casa.ts >/dev/null || falha "não consegui criar o pacote Atlas."
 rm -f "$CFG/provisionar-atlas.json"
 systemctl --user start atlas-provisionar@atlas

@@ -31,7 +31,7 @@ if (!(await c.haContas(q))) {
   const pelaTela = ["127.0.0.1", "::1", "localhost"].includes(ENDERECO) && !PROXY && !ORIGEM.startsWith("https://");
   console.log(pelaTela
     ? `primeiro acesso: abra ${ORIGEM}/ e defina o nome e a senha do administrador`
-    : "primeiro acesso: defina o administrador no servidor com: node src/entrada/admin.ts (a tela não cria administrador fora da máquina)");
+    : "primeiro acesso: defina o administrador no servidor com ./criar-admin.sh, na pasta do Atlas (a tela não cria administrador fora da máquina)");
 }
 
 const armazem: Armazem = armazemDoBanco(q, c);
