@@ -19,7 +19,7 @@ import { ambienteDaIA, contextoPessoal, pastaDaMissao } from "./ambiente.ts";
 import { prefixoDoMcp, liberadosDoPacote } from "../integracoes.ts";
 import { mcpDesligados, mcpLiberados } from "../pacote-yaml.ts";
 import { sugestoesDoSempre } from "../harness.ts";
-import { SegundoPlano } from "./segundo-plano.ts";
+import { SegundoPlano, turnoVazio } from "./segundo-plano.ts";
 import { blocosClaude, type AnexoPronto } from "../anexos.ts";
 
 
@@ -142,7 +142,7 @@ export const motorClaude: MotorDeAgente = {
     let blocos = 0;
     // O último resultado, guardado enquanto a missão espera um comando em segundo plano.
     let guardado: ResultadoMotor | null = null;
-    const segundoPlano = new SegundoPlano({ prazoMs: 30 * 60_000, folgaMs: 10_000, encerrar: (motivo, rodando) => {
+    const segundoPlano = new SegundoPlano({ prazoMs: 30 * 60_000, folgaMs: 20_000, encerrar: (motivo, rodando) => {
       if (motivo === "prazo") o.emitir("erro", { mensagem: `encerrei a missão depois de 30 minutos à espera de um comando em segundo plano, que foi interrompido: ${rodando.join("; ")}` });
       entrada.fechar();
     } });
@@ -202,6 +202,12 @@ export const motorClaude: MotorDeAgente = {
                 o.emitir("resultado", { id: b.tool_use_id, resumo: resumir(conteudo, 500), erro: !!b.is_error }, agente);
               }
             }
+          }
+          if (m.type === "result" && turnoVazio(m)) {
+            // A resposta ainda vem. Se não vier na folga, a missão termina dizendo isso.
+            guardado ??= { ok: false, texto: "", erro: "o agente encerrou sem responder; mande a mensagem de novo", sessao, custoUsd: 0, turnos: 0 };
+            segundoPlano.esperar();
+            continue;
           }
           if (m.type === "result") {
             o.emitir("custo", { custo_usd: m.total_cost_usd ?? null, turnos: m.num_turns ?? null });
