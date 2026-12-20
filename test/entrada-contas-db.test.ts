@@ -42,13 +42,13 @@ test("conta desativada não valida sessão; alterarConta troca pacotes", { skip:
 
 test("preferências: grava só o que veio; ler sem registro dá nada", { skip: pular }, async () => {
   await c.criarConta(q, { nome: "eva", senha: "senha bem comprida", papel: "operador", pacotes: [] });
-  assert.deepEqual(await c.lerPreferencias(q, "eva"), { funcao: null, ponte: null, pacotes: {} });
+  assert.deepEqual(await c.lerPreferencias(q, "eva"), { funcao: null, ponte: null, pacotes: {}, tema: null });
   await c.salvarPreferencias(q, "eva", { funcao: "dev" });
   await c.salvarPreferencias(q, "eva", { ponte: ["missoes"] });
-  assert.deepEqual(await c.lerPreferencias(q, "eva"), { funcao: "dev", ponte: ["missoes"], pacotes: {} });
+  assert.deepEqual(await c.lerPreferencias(q, "eva"), { funcao: "dev", ponte: ["missoes"], pacotes: {}, tema: null });
   await c.salvarPreferencias(q, "eva", { funcao: "techlead" }, "loja");
   await c.salvarPreferencias(q, "eva", { ponte: ["ci"] }, "loja");
-  assert.deepEqual(await c.lerPreferencias(q, "eva"), { funcao: "dev", ponte: ["missoes"], pacotes: { loja: { funcao: "techlead", ponte: ["ci"] } } });
+  assert.deepEqual(await c.lerPreferencias(q, "eva"), { funcao: "dev", ponte: ["missoes"], pacotes: { loja: { funcao: "techlead", ponte: ["ci"] } }, tema: null });
   await c.salvarPreferencias(q, "eva", { limpar: true }, "loja");
   assert.deepEqual((await c.lerPreferencias(q, "eva")).pacotes, {});
 });
