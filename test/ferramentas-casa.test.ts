@@ -19,7 +19,7 @@ function montar(aprova: boolean, git?: (args: string[]) => Promise<void>, pontes
 }
 
 test("as ferramentas do Imediato", () => {
-  assert.deepEqual(Object.keys(montar(true).a).sort(), ["atlas_catalogo", "atlas_clonar_repositorio", "atlas_criar_agente", "atlas_criar_pacote", "atlas_definir_board", "atlas_desligar_mcp", "atlas_instalar_cli", "atlas_integracoes", "atlas_ler_pasta", "atlas_liberar_mcp", "atlas_minha_ponte", "atlas_montar_ponte", "atlas_montar_tripulacao", "atlas_pacotes", "atlas_pastas"]);
+  assert.deepEqual(Object.keys(montar(true).a).sort(), ["atlas_abrir_missao", "atlas_catalogo", "atlas_clonar_repositorio", "atlas_criar_agente", "atlas_criar_pacote", "atlas_definir_board", "atlas_desligar_mcp", "atlas_instalar_cli", "atlas_integracoes", "atlas_ler_pasta", "atlas_liberar_mcp", "atlas_minha_ponte", "atlas_montar_ponte", "atlas_montar_tripulacao", "atlas_pacotes", "atlas_pastas"]);
 });
 
 test("criar pacote: pede confirmação; negado, nada muda; aprovado, registra e ativa", async () => {
@@ -153,4 +153,64 @@ test("liberar MCP do usuário num pacote: só os que existem no Claude Code da p
   assert.match(await s.a.atlas_liberar_mcp({ pacote: "loja", nome: "grafana", liberado: true }), /liberado/);
   assert.match(readFileSync(join(s.proj, ".atlas", "pacote.yaml"), "utf8"), /liberados:\n\s+- grafana/);
   assert.ok(s.pedidos.some((p) => /Liberar o MCP grafana/.test(p)));
+});
+
+function comMissao(o: { aprova?: boolean; conferir?: any; entregas?: any[]; guardada?: number | null } = {}) {
+  const base = mkdtempSync(join(tmpdir(), "casa-missao-")), cartoes: any[] = [], entregues: number[] = [], registros: any[] = [], esperas: number[] = [];
+  const fila = [...(o.entregas ?? [{ status: 201, corpo: { id: 7, pacote_nome: "Loja", link: "http://localhost:8780/loja/#missao-7" } }])];
+  const pedido = { pacote: "loja", pacote_nome: "Loja", agente: "revisor", agente_nome: "Revisor", modo: "propoe", modo_nome: "pergunta", pedido: "revise o MR" };
+  const a = acoesDaCasa({ home: base, cfg: base, registro: join(base, "p.yaml"), raizAtlas: base, origem: "http://localhost:8780", systemctl: async () => "",
+    confirmar: async () => { throw new Error("este cartão é próprio"); },
+    missao: {
+      conferir: async () => o.conferir ?? { status: 200, corpo: pedido },
+      aprovadaSemEntrega: async () => o.guardada ?? null,
+      confirmar: async (resumo, p) => { cartoes.push([resumo, p]); return { aprovada: o.aprova ?? true, observacao: o.aprova === false ? "agora não" : null, id: 12 }; },
+      entregar: async (id) => { entregues.push(id); return fila.length > 1 ? fila.shift() : fila[0]; },
+      registrar: async (...x) => { registros.push(x); },
+      esperar: async (ms) => { esperas.push(ms); },
+    } });
+  return { abrir: () => a.atlas_abrir_missao({ pacote: "loja", agente: "revisor", pedido: "revise o MR" }), cartoes, entregues, registros, esperas, pedido };
+}
+
+test("abrir missão: o cartão leva o pedido conferido; aprovado, volta só o número e o link, e fica na trilha", async () => {
+  const s = comMissao();
+  const r = await s.abrir();
+  assert.deepEqual(s.cartoes, [["Abrir uma missão no pacote Loja (loja) para Revisor (@revisor)?", s.pedido]]);
+  assert.deepEqual(s.entregues, [12]);
+  assert.match(r, /^Missão 7 aberta em Loja: http:\/\/localhost:8780\/loja\/#missao-7\./);
+  assert.deepEqual(s.registros, [[12, s.pedido, { id: 7, pacote_nome: "Loja", link: "http://localhost:8780/loja/#missao-7" }]]);
+});
+
+test("abrir missão: negado não entrega; recusa na conferência nem abre cartão", async () => {
+  const n = comMissao({ aprova: false });
+  assert.match(await n.abrir(), /não confirmou: agora não/);
+  assert.deepEqual([n.entregues.length, n.registros.length], [0, 0]);
+  const c = comMissao({ conferir: { status: 400, corpo: { erro: "o pacote não tem esse agente" } } });
+  assert.match(await c.abrir(), /não tem esse agente/);
+  assert.equal(c.cartoes.length, 0);
+});
+
+test("abrir missão: destino fora do ar tenta de novo por até 1 minuto, com a mesma aprovação, e explica", async () => {
+  const fora = { status: 502, corpo: { erro: "o pacote de destino não respondeu", tentar: true } };
+  const volta = comMissao({ entregas: [fora, fora, { status: 201, corpo: { id: 7, pacote_nome: "Loja", link: "l" } }] });
+  assert.match(await volta.abrir(), /Missão 7/);
+  assert.deepEqual(volta.entregues, [12, 12, 12]);
+  const nunca = comMissao({ entregas: [fora] });
+  const r = await nunca.abrir();
+  assert.match(r, /não respondeu/); assert.match(r, /sem outro cartão/);
+  assert.equal(nunca.esperas.reduce((x, y) => x + y, 0), 60_000);
+  assert.equal(nunca.registros.length, 0);
+  const recusa = comMissao({ entregas: [{ status: 404, corpo: { erro: "a conta não tem acesso a ele" } }] });
+  assert.match(await recusa.abrir(), /não tem acesso/);
+  assert.equal(recusa.entregues.length, 1);
+});
+
+test("abrir missão: aprovação que ainda não foi entregue é reaproveitada, sem cartão novo", async () => {
+  const s = comMissao({ guardada: 9 });
+  assert.match(await s.abrir(), /Missão 7/);
+  assert.deepEqual([s.cartoes.length, s.entregues], [0, [9]]);
+});
+
+test("abrir missão: sem a entrada, explica em vez de falhar", async () => {
+  assert.match(await montar(true).a.atlas_abrir_missao({ pacote: "loja", agente: "x", pedido: "y" }), /sem a entrada/);
 });

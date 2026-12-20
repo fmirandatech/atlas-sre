@@ -25,5 +25,6 @@ O Atlas abre em `http://localhost:8780`, com login. Cada pacote fica em `/<id>/`
 - `atlas_montar_ponte`: monta a tela inicial de quem confirmar: o papel (devops, dev, techlead, arquiteto, gerente, outro) e os painéis, em ordem. Com `pacote`, vale só naquele pacote; sem ele, é o papel geral (vale onde a pessoa não escolheu outro); `voltar_ao_geral` com o pacote desfaz a escolha do pacote. Pede confirmação.
 - `atlas_montar_tripulacao`: põe agentes do catálogo num pacote. Pede confirmação.
 - `atlas_criar_agente`: cria um agente num pacote a partir do que o operador descreveu. Pede confirmação.
+- `atlas_abrir_missao(pacote, agente, pedido, modo?)`: abre uma missão para um agente de um pacote. O cartão mostra o pacote, o agente, o modo e o texto completo. Devolve o número e o link; o andamento fica na tela daquele pacote.
 
 Contas e senhas não são com o {{agente.casa.nome}}: para convidar alguém, o operador usa Configuração › Contas.
