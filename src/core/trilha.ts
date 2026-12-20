@@ -5,7 +5,7 @@
  */
 import { textoDoPedido } from "./harness.ts";
 
-export type TipoTrilha = "comando" | "edicao" | "leitura" | "busca" | "web" | "ferramenta" | "permissao" | "operador" | "subagente";
+export type TipoTrilha = "comando" | "edicao" | "leitura" | "busca" | "web" | "ferramenta" | "permissao" | "operador" | "subagente" | "pedido";
 export interface ItemTrilha {
   id: number; em: string; missao_id: number; agente: string | null; conta: string | null;
   tipo: TipoTrilha; ferramenta: string; detalhe: string; diferenca?: string;
@@ -51,6 +51,12 @@ export function montarTrilha(eventos: any[]): ItemTrilha[] {
       if (d.id !== undefined) aprovacoes.set(String(d.id), item);
     } else if (ev.tipo === "intervencao") {
       out.push({ ...base, tipo: "operador", ferramenta: "", detalhe: String(d.texto ?? "").slice(0, 2000) });
+    } else if (ev.tipo === "pedido") {
+      const para = `para ${d.agente_nome ?? d.agente} (@${d.agente}), no modo: ${d.modo_nome ?? d.modo}; aprovação ${d.aprovacao}`;
+      const o = d.origem ?? {};
+      out.push({ ...base, tipo: "pedido", ferramenta: "", detalhe: d.sentido === "enviado"
+        ? `abriu a missão ${d.missao} no pacote ${d.pacote_nome ?? d.pacote} (${d.pacote}), ${para}`
+        : `aberta a pedido do pacote ${o.pacote_nome ?? o.pacote} (${o.pacote})${o.missao ? `, missão ${o.missao}` : ""}, ${para}` });
     } else if (ev.tipo === "subagente") {
       out.push({ ...base, tipo: "subagente", ferramenta: String(d.nome ?? ""), detalhe: `${d.fase === "inicio" ? "começou" : "terminou"}: ${d.tarefa ?? d.resumo ?? ""}`.slice(0, 600) });
     }
