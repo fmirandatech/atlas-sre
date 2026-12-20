@@ -91,13 +91,15 @@ Por padrão, tudo escuta só em `127.0.0.1`. Para chegar ao Atlas de outro apare
 ATLAS_ENTRADA_ORIGENS_EXTRAS=https://<ip>:<porta>
 ATLAS_ENTRADA_PROXY_CONFIAVEL=1
 ```
-A origem principal continua `http://localhost:8780`. Libere no firewall só a faixa da rede.
+Depois rode `systemctl --user restart atlas-entrada`. A origem principal continua `http://localhost:8780`. Libere no firewall só a faixa da rede.
 
 **Num servidor com domínio:** deixe a entrada em `127.0.0.1:8780` e ponha o Caddy na frente (`deploy/Caddyfile.exemplo`). Ele obtém o certificado sozinho, só com um registro DNS comum apontando para o servidor. No `entrada.env`:
 ```
 ATLAS_ENTRADA_ORIGEM=https://<seu domínio>
 ATLAS_ENTRADA_PROXY_CONFIAVEL=1
 ```
+Depois rode `systemctl --user restart atlas-entrada`. Os pacotes que já estavam no ar aceitam o endereço novo sem reiniciar; reinicie-os (`systemctl --user restart 'atlas-core@*' 'atlas-web@*'`) só para que os avisos e redirecionamentos deles também passem a usar o domínio.
+
 Nesse caso o administrador é definido no servidor, com `node src/entrada/admin.ts` (ele pergunta o nome e a senha). A tela de primeiro acesso só existe com a entrada fechada na própria máquina, para ninguém chegar antes de você.
 
 **Assumir uma sessão de outro aparelho:** o botão "assumir" abre o terminal ou o Herdr na tela da máquina onde o Atlas roda, não na do aparelho que você está usando. De longe, escolha "Só copiar" em Configuração › Atlas e cole o comando num terminal ligado por SSH a essa máquina.
