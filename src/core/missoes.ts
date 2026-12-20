@@ -123,12 +123,13 @@ const interrompidas = new Set<number>();
 /** Roda uma rodada; o que lançar vira falha da missão (com o motivo), nunca a queda do core. */
 function rodar(mBruto: any, retomar: { sessao: string; texto: string; anexos?: string[] } | null): Promise<void> {
   const id = Number(mBruto.id);
-  return protegerRodada(id, () => rodarInterno(mBruto, retomar), async (_id, motivo) => {
+  // Sem a conta de quem iniciou ou continuou: quem age daqui em diante é o agente.
+  return semConta(() => protegerRodada(id, () => rodarInterno(mBruto, retomar), async (_id, motivo) => {
     ativas.delete(id);
     await registrarEvento(q, id, "erro", { mensagem: motivo }, "atlas");
     await mudarEstado(id, "falhou", { erro: motivo, terminada_em: new Date() });
     void processarFila();
-  });
+  }));
 }
 
 async function rodarInterno(mBruto: any, retomar: { sessao: string; texto: string; anexos?: string[] } | null): Promise<void> {

@@ -16,7 +16,7 @@ import { useAnexos, AnexosEnviados, ACEITOS } from "../anexos.tsx";
 import { montarConversa, deveEnviar, tetoDaCaixa, estaCompondo, type ItemConversa } from "../conversa-logica.ts";
 import { useArroba } from "../arroba-caixa.tsx";
 import { rolador } from "../rolagem.ts";
-import { noFim } from "../layout-logica.ts";
+import { acompanhaConversa } from "../layout-logica.ts";
 import { teclasDoCartao } from "../permissao-logica.ts";
 import { useAvatares } from "../Tripulacao.tsx";
 import { CopiaDaMissao } from "../Entregas.tsx";
@@ -100,7 +100,7 @@ export function Conversa({ d, eventos, recarregar }: { d: any; eventos: Evento[]
 
   // Abre no fim da conversa, como o terminal, e acompanha enquanto você estiver no fim. Vai até o fim da rolagem,
   // não até a última linha: a caixa de texto fica presa embaixo e cobriria os botões do pedido e a resposta.
-  const abriu = useRef(false), acompanha = useRef(true);
+  const abriu = useRef(false), acompanha = useRef(true), topo = useRef(0);
   const irAoFim = () => { const c = rolador(); acompanha.current = true; c.scrollTo({ top: c.scrollHeight, behavior: "instant" }); };
   useEffect(() => {
     // A Ponte volta ao topo quando troca de tela (efeito do pai, que roda depois): rola depois dele.
@@ -109,7 +109,7 @@ export function Conversa({ d, eventos, recarregar }: { d: any; eventos: Evento[]
     setTimeout(irAoFim, 120);
   }, [itens.length]);
   useEffect(() => {
-    const aoRolar = () => { acompanha.current = noFim(rolador()); };
+    const aoRolar = () => { const c = rolador(); acompanha.current = acompanhaConversa(acompanha.current, topo.current, c); topo.current = c.scrollTop; };
     document.addEventListener("scroll", aoRolar, { capture: true, passive: true });
     // Qualquer crescimento conta: mensagem nova, cartão, texto ao vivo, markdown que assentou depois.
     const obs = new ResizeObserver(() => { if (abriu.current && acompanha.current) irAoFim(); });

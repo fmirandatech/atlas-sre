@@ -135,3 +135,13 @@ test("noFim: perto do fim acompanha a conversa; quem subiu para ler não é puxa
   assert.equal(noFim({ scrollTop: 99, scrollHeight: 833, clientHeight: 568 }), false);
   assert.equal(noFim({ scrollTop: 0, scrollHeight: 500, clientHeight: 568 }), true);
 });
+
+test("acompanhaConversa: duas mensagens juntas não soltam a conversa do fim; só subir solta, e voltar ao fim prende", async () => {
+  const { acompanhaConversa } = await import("../ui/src/layout-logica.ts");
+  const tela = (scrollTop: number, scrollHeight: number) => ({ scrollTop, scrollHeight, clientHeight: 500 });
+  // Rolou até o fim (top 500) e, antes de o evento chegar, o conteúdo cresceu: não foi a pessoa que saiu do fim.
+  assert.equal(acompanhaConversa(true, 400, tela(500, 1400)), true);
+  assert.equal(acompanhaConversa(true, 900, tela(600, 1400)), false, "subiu para ler");
+  assert.equal(acompanhaConversa(false, 600, tela(700, 1400)), false, "desceu um pouco, ainda longe do fim");
+  assert.equal(acompanhaConversa(false, 700, tela(900, 1400)), true, "voltou ao fim");
+});

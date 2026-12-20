@@ -47,7 +47,7 @@ export function montarConversa(eventos: any[], o: { pedido?: string | null; most
     } else if (ev.tipo === "aprovacao") {
       const id = Number(d.id);
       const ja = Number.isFinite(id) ? permissoes.get(id) : undefined;
-      if (ja) { ja.estado = String(d.estado ?? ja.estado); continue; }
+      if (ja) { ja.estado = String(d.estado ?? ja.estado); if (d.alcance) ja.alcance = String(d.alcance); continue; }
       const it: ItemConversa = { chave: `p${ev.id}`, tipo: "permissao", em, aprovacao: Number.isFinite(id) ? id : undefined, estado: String(d.estado ?? ""), resumo: String(d.resumo ?? ""), nome: String(d.ferramenta ?? ""), ...(d.alcance ? { alcance: String(d.alcance) } : {}) };
       out.push(it);
       if (Number.isFinite(id)) permissoes.set(id, it);
