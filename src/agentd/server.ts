@@ -68,7 +68,7 @@ function cors(req: IncomingMessage, res: ServerResponse): boolean {
   const origem = String(req.headers.origin ?? "");
   const rota = new URL(req.url ?? "/", "http://x").pathname;
   if (!origemPermitida(origem, rota, ORIGENS, ORIGENS_OUTROS)) {
-    res.writeHead(403, { "content-type": "text/plain; charset=utf-8" }).end("origem não autorizada");
+    res.writeHead(403, { "content-type": "text/plain; charset=utf-8" }).end("origem não autorizada: este pacote só aceita pedidos da própria interface do Atlas");
     return false;
   }
   res.setHeader("Access-Control-Allow-Origin", origem);
