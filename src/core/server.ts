@@ -123,6 +123,7 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
       const { pedidoInterno } = await import("./pedidos-rotas.ts");
       const r = await pedidoInterno({
         agentes, criarMissao,
+        missaoDaChave: async (c) => Number((await q<any>(`SELECT id FROM atlas.missoes WHERE pedido_chave=$1`, [c]))[0]?.id) || null,
         aprovacao: async (id) => (await q<any>(`SELECT categoria, estado, conta, decidida_em, missao_id, pedido FROM atlas.aprovacoes WHERE id=$1`, [id]))[0],
         anotarPedido: async (id, dados) => {
           await q(`INSERT INTO atlas.eventos (missao_id, tipo, dados, conta) SELECT $1::bigint, 'pedido', $2::jsonb, $3

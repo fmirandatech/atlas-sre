@@ -27,8 +27,8 @@ test("o texto nunca é cortado: passou do limite, é recusado; vazio também", (
 });
 
 test("caractere invisível que faria o cartão mostrar outra coisa é recusado; quebra de linha, tabulação e emoji passam", () => {
-  for (const c of ["\u0000", "\u001b", "\u202e", "\u2066", "\u200b", "\u{e0041}"]) assert.match(erro({ pedido: `oi${c}tudo` }), /invis/);
-  for (const c of ["\n", "\t", "\r\n", "🚀", "👩‍💻", "ção"]) assert.equal(conf({ pedido: `oi${c}tudo` }).ok, true, JSON.stringify(c));
+  for (const c of ["\u0000", "\u001b", "\u202e", "\u2066", "\u200b", "\u{e0041}", "\u{e0100}", "\u00ad", "\u034f", "\u115f", "\u180e", "\u2800", "\u3164", "\ufff9", "\ud800", "\u200d", "\ufe0f", "\u2028"]) assert.match(erro({ pedido: `oi${c}tudo` }), /invis/);
+  for (const c of ["\n", "\t", "\r\n", "🚀", "👩‍💻", "❤️", "1️⃣", "👩🏽‍⚕️", "ção", "日本", "\u00a0"]) assert.equal(conf({ pedido: `oi${c}tudo` }).ok, true, JSON.stringify(c));
 });
 
 test("agente que não existe: diz quais existem", () => {

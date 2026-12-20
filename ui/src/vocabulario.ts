@@ -137,6 +137,8 @@ export const CATALOGO_BASE = {
   "missao.conversa.dica": "Responda ao Copiloto: por exemplo, o caminho de uma pasta ou o endereço de um repositório do GitHub.",
   "missao.pedido-em-pacote.titulo": "Abrir uma missão no pacote {pacote}?",
   "missao.pedido-em-pacote.efeito": "Aprovando, a missão começa naquele pacote, com os acessos dele. Esta conversa recebe só o número e o link.",
+  "missao.pedido-em-pacote.motivo": "motivo, se for negar (opcional)",
+  "missao.pedido-em-pacote.com-motivo": "O que abre é exatamente o pedido acima. Para mudar algo, negue com o motivo; para aprovar, apague o texto.",
   "missao.encerrada.sem-continuar": "Este motor não permite continuar uma missão encerrada. Inicie uma nova.",
   "missao.transmissao.resumo": "atividade ao vivo ({n} eventos)",
   "conversa.responder.copiloto": "Responda ao Copiloto…",
