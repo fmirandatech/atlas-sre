@@ -193,11 +193,11 @@ function PedidoEmPacote({ p }: { p: any }) {
     <div className="pedido-em-pacote">
       <div>{t("missao.pedido-em-pacote.titulo", { pacote: p.pacote_nome })}</div>
       <dl>
-        <dt>Pacote</dt><dd>{p.pacote_nome} <span className="fraco">({p.pacote})</span></dd>
-        <dt>Agente</dt><dd>{p.agente_nome} <span className="fraco">(@{p.agente})</span></dd>
-        <dt>Modo</dt><dd>{p.modo_nome}</dd>
+        <dt>{t("missao.pedido-em-pacote.pacote")}</dt><dd>{p.pacote_nome} <span className="fraco">({p.pacote})</span></dd>
+        <dt>{t("missao.pedido-em-pacote.agente")}</dt><dd>{p.agente_nome} <span className="fraco">(@{p.agente})</span></dd>
+        <dt>{t("missao.pedido-em-pacote.modo")}</dt><dd>{p.modo_nome}</dd>
       </dl>
-      <pre className="cmd" tabIndex={0} aria-label="pedido completo">{p.pedido}</pre>
+      <pre className="cmd" tabIndex={0} aria-label={t("missao.pedido-em-pacote.texto")}>{p.pedido}</pre>
       <div className="pequeno fraco">{t("missao.pedido-em-pacote.efeito")}</div>
     </div>
   );
