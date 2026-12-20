@@ -106,9 +106,11 @@ export function EstacaoTripulacao({ editar, novo }: { editar?: string | null; no
           {catalogo.map((a: any) => (
             <div key={a.id} className="cartao-catalogo">
               <img src={brasao(a.nome, a.cor)} alt="" width={48} height={48} />
-              <div><b>{a.nome}</b> · {a.cargo}<div className="pequeno">{a.descricao}</div><div className="pequeno fraco">no máximo: {AUTONOMIAS[a.autonomia_max] ?? a.autonomia_max}{a.papeis?.includes(papel) ? ` · do seu papel (${nomePapel})` : ""}{a.trabalho === "copia" ? " · trabalha num branch próprio e entrega MR" : ""}</div></div>
-              {a.ja ? <span className="pequeno fraco">{t("estacao-tripulacao.catalogo.ja")}</span>
-                : <button className="pilula contorno" style={{ ["--cor" as any]: COR.comms }} onClick={() => void fazer(postar("core", "/config/agentes/catalogo", { ids: [a.id] }), t("estacao-tripulacao.entrou", { nome: a.nome }))}>adicionar</button>}
+              <div className="quem"><b>{a.nome}</b>{a.cargo && a.cargo !== a.nome && <div className="pequeno">{a.cargo}</div>}</div>
+              <div className="pequeno sobre">{a.descricao}</div>
+              <div className="pequeno fraco limite">no máximo: {AUTONOMIAS[a.autonomia_max] ?? a.autonomia_max}{a.papeis?.includes(papel) ? ` · do seu papel (${nomePapel})` : ""}{a.trabalho === "copia" ? " · trabalha num branch próprio e entrega MR" : ""}</div>
+              <div className="acao">{a.ja ? <span className="pequeno fraco">{t("estacao-tripulacao.catalogo.ja")}</span>
+                : <button className="pilula contorno" style={{ ["--cor" as any]: COR.comms }} onClick={() => void fazer(postar("core", "/config/agentes/catalogo", { ids: [a.id] }), t("estacao-tripulacao.entrou", { nome: a.nome }))}>adicionar</button>}</div>
             </div>
           ))}
         </div>
