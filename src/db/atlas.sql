@@ -564,3 +564,9 @@ CREATE TABLE IF NOT EXISTS atlas.iniciativas_dispensadas (
   ate    timestamptz NOT NULL,
   conta  text
 );
+
+-- ---------------------------------------------------------------------------
+-- Modos da missão: a trava da criação da tabela só conhecia os três primeiros, e o banco recusava a missão nos
+-- outros modos que a tela oferece. A lista segue AUTONOMIAS (src/core/autonomia.ts); um teste compara as duas.
+ALTER TABLE atlas.missoes DROP CONSTRAINT IF EXISTS missoes_autonomia_check;
+ALTER TABLE atlas.missoes ADD CONSTRAINT missoes_autonomia_check CHECK (autonomia IN ('leitura','plano','propoe','auto-nao-prod','aceita-edicoes','auto','livre','executa-nao-prod'));

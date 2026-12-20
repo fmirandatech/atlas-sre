@@ -72,3 +72,11 @@ test("composição do teclado: Safari confirma o acento com Enter de keyCode 229
   assert.equal(estaCompondo(false, 13), false);
   assert.equal(deveEnviar("Enter", { shift: false, ctrl: false, meta: false, compondo: estaCompondo(false, 229) }, false), false);
 });
+
+test("permissão que valeu só na missão: o alcance chega com a decisão, depois do pedido, e fica na linha", async () => {
+  const { montarConversa } = await import("../ui/src/conversa-logica.ts");
+  const ev = (id: number, dados: any) => ({ id, em: "2026-01-01T00:00:00Z", tipo: "aprovacao", agente: "atlas", dados });
+  const [linha] = montarConversa([ev(1, { id: 4, estado: "pendente", resumo: "quer editar" }), ev(2, { id: 4, estado: "aprovada-sempre", alcance: "missao" })] as any, { pedido: "", mostrarPedido: false, anexosPedido: [] } as any);
+  assert.equal(linha.estado, "aprovada-sempre");
+  assert.equal(linha.alcance, "missao");
+});

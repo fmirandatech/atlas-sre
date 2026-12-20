@@ -12,3 +12,9 @@ test("missão interrompida: guarda a sessão, para continuar depois, e soma o qu
   await guardarInterrompida(async (_s: string, p: any[] = []) => { chamadas.push({ sql: "", p }); return [] as any; }, 4, { sessao: null, custoUsd: null, turnos: null });
   assert.deepEqual(chamadas[1].p, [4, null, 0, null]);
 });
+
+test("toda rodada corre sem conta: ao continuar uma missão, o que o agente faz não sai no nome de quem continuou", async () => {
+  const { readFileSync } = await import("node:fs");
+  const fonte = readFileSync(new URL("../src/core/missoes.ts", import.meta.url), "utf8");
+  assert.match(fonte, /return semConta\(\(\) => protegerRodada\(/);
+});

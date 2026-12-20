@@ -9,7 +9,7 @@
  */
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { readFileSync, existsSync, mkdtempSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join, relative, resolve } from "node:path";
 import { config } from "../../config.ts";
 import { Fila, type MotorDeAgente, type OpcoesMissao, type Execucao, type ResultadoMotor } from "../motor.ts";
 import { resumir } from "../eventos.ts";
@@ -42,6 +42,12 @@ export function servidorAtlasMcp(missaoId: number) {
 
 /** Ferramentas nativas que encerram a missão ou pedem resposta fora da Ponte: ficam fora. */
 const FORA = ["ScheduleWakeup", "CronCreate", "CronDelete", "CronList", "Monitor", "AskUserQuestion", "EnterPlanMode", "ExitPlanMode"];
+
+/** O harness diz qual caminho exigiu a pergunta, mesmo dentro da pasta: só é "fora" quando está fora. Pura. */
+export function foraDaPasta(pasta: string, caminho: string): boolean {
+  const r = relative(resolve(pasta), resolve(pasta, caminho));
+  return r === ".." || r.startsWith("../") || isAbsolute(r);
+}
 
 /** As opções do query() de uma missão. Pura (fora o servidor MCP do Atlas): testada. */
 export function opcoesDaMissao(o: OpcoesMissao, ctx: { pasta: string; ambiente: Record<string, string>; pessoal: string; mcpDoProjeto?: Record<string, any>; mcpDesligados?: string[]; mcpLiberados?: Record<string, any> }): Record<string, any> {
@@ -77,7 +83,7 @@ export function opcoesDaMissao(o: OpcoesMissao, ctx: { pasta: string; ambiente: 
       if (nome.startsWith("mcp__atlas__")) return { behavior: "allow", updatedInput: entrada };
       if (!o.pedirPermissao) return { behavior: "deny", message: "sem como perguntar ao operador nesta execução" };
       const sugestoes = sugestoesDoSempre(op.suggestions ?? [], o.podeAceitarEdicoes === true);
-      const r = await o.pedirPermissao({ nome, entrada, titulo: op.title ?? null, motivo: op.decisionReason ?? null, caminhoBloqueado: op.blockedPath ?? null, sugestoes, sinal: op.signal });
+      const r = await o.pedirPermissao({ nome, entrada, titulo: op.title ?? null, motivo: op.decisionReason ?? null, caminhoBloqueado: op.blockedPath && foraDaPasta(ctx.pasta, op.blockedPath) ? op.blockedPath : null, sugestoes, sinal: op.signal });
       if (r.decisao === "negar") return { behavior: "deny", message: r.motivo ? `o operador negou: ${r.motivo}` : "o operador negou" };
       return { behavior: "allow", updatedInput: entrada,
         ...(r.decisao === "sempre" && sugestoes.length ? { updatedPermissions: sugestoes } : {}) };

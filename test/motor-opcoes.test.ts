@@ -105,3 +105,10 @@ test("agente com teto abaixo de aceitar edições: a sugestão nem aparece no ca
   assert.deepEqual(vistos, [[]]);
   assert.equal(r.updatedPermissions, undefined);
 });
+
+test("caminho bloqueado: só vai ao cartão como 'fora da pasta' quando está mesmo fora", async () => {
+  const vistos: any[] = [];
+  const op: any = opcoesDaMissao({ ...o, pedirPermissao: async (p: any) => { vistos.push(p.caminhoBloqueado); return { decisao: "negar" }; } }, ctx);
+  for (const c of ["/w/cliente-a/x.txt", "/w/cliente-a", "/w/cliente-ab/x", "/etc/hosts", "/w/cliente-a/../b", undefined]) await op.canUseTool("Bash", { command: "x" }, { blockedPath: c });
+  assert.deepEqual(vistos, [null, null, "/w/cliente-ab/x", "/etc/hosts", "/w/cliente-a/../b", null]);
+});
