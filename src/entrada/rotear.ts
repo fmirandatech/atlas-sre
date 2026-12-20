@@ -36,6 +36,7 @@ export function rotear(bruto: string, conta: Conta, regs: PacoteDoRegistro[]): D
   const pacote = regs.find((r) => r.id === id);
   if (!pacote || !podeVer(conta, id)) return null;
   if (resto === undefined) return { tipo: "redirecionar", caminho: `/${id}/${busca}` };
+  if (/^\/core\/interno(\/|$)/.test(resto)) return null;   // conversa só entre a entrada e os pacotes (src/core/pedidos-rotas.ts)
   if (resto === "/core" || resto.startsWith("/core/")) return { tipo: "core", pacote, caminho: (resto.slice(5) || "/") + busca };
   return { tipo: "web", pacote, caminho: resto + busca };
 }

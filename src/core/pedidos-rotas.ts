@@ -40,7 +40,7 @@ export async function pedidoInterno(d: DepsPedidos, metodo: string, caminho: str
     if (!c.ok) return { status: 400, corpo: { erro: c.erro } };
     const id = await d.criarMissao({ pedido: c.pedido, agente: c.agente, autonomia: c.modo, origem: origem.tipo, pedido_chave: chave });
     await d.anotarPedido(id, { sentido: "recebido", origem, agente: c.agente, agente_nome: c.agente_nome, modo: c.modo, modo_nome: c.modo_nome, aprovacao });
-    return { status: 201, corpo: { id } };
+    return { status: 201, corpo: { id: Number(id) } };
   }
   return null;
 }

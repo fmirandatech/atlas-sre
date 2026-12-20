@@ -15,11 +15,14 @@ import { preferenciaEfetiva, type PreferenciasConta } from "./preferencias.ts";
 import { confere } from "./segredo.ts";
 import { vestirPagina, arquivoDeFonte } from "../temas/servidor.ts";
 import { textosDaEntrada, traduzirPagina } from "./vocabulario.ts";
+import { chamarCore, conferirEntrega, entregar, type DepsEntrega } from "./entregas.ts";
 import type { Tema } from "../temas/tema.ts";
 
 export interface Armazem {
   sessaoValida(id: string | undefined): Promise<Conta | null>;
   conferirLogin(nome: string, senha: string): Promise<Conta | null>;
+  /** A conta pelo nome, só se estiver ativa (para pedidos que uma pessoa já aprovou). */
+  contaAtiva(nome: string): Promise<Conta | null>;
   abrirSessao(nome: string, longa: boolean): Promise<string>;
   fecharSessao(id: string): Promise<void>;
   haContas(): Promise<boolean>;
@@ -171,6 +174,8 @@ export function criarEntrada(d: DepsEntrada): Server {
   const origens = origensDaEntrada(d.origem, d.endereco, d.porta ?? 0, d.extras ?? []);
   const escritaOk = (req: IncomingMessage) => ["GET", "HEAD"].includes(req.method ?? "GET") || origens.has(String(req.headers.origin ?? ""));
 
+  const entregas: DepsEntrega = { registro: d.registro, origem: d.origem, conta: (n) => d.armazem.contaAtiva(n), core: chamarCore(d.segredo) };
+
   async function entradaPropria(req: IncomingMessage, res: ServerResponse, url: URL, conta: Conta | null, ip: string): Promise<void> {
     const r = url.pathname, m = req.method;
     if (m === "GET" && (r === "/entrada/login" || r === "/entrada/login.html")) return pagina(res, "login.html", d.temaDasPaginas);
@@ -200,6 +205,15 @@ export function criarEntrada(d: DepsEntrada): Server {
       if (!/^[a-z][a-z0-9._-]{1,39}$/.test(nome) || (pac && !ID_PACOTE.test(pac))) return json(res, 400, { erro: "conta ou pacote inválido" });
       const pr = await d.armazem.lerPreferencias(nome).catch(() => ({ funcao: null, ponte: null, pacotes: {} }));
       return json(res, 200, preferenciaEfetiva(pr, pac));
+    }
+    // Pedido de missão a outro pacote (atlas_abrir_missao): antes do cartão, conferir; aprovado, entregar.
+    if (m === "POST" && (r === "/entrada/interno/entregas" || r === "/entrada/interno/entregas/conferir")) {
+      const h = req.headers["x-atlas-entrada"];
+      if (!h) return json(res, 401, { erro: "só para o Atlas" });
+      if (!confere(h as string, d.segredo("atlas"))) return json(res, 403, { erro: "segredo errado" });
+      const b = await lerJson(req);
+      const e = r.endsWith("/conferir") ? await conferirEntrega(entregas, b) : await entregar(entregas, "atlas", b?.aprovacao);
+      return json(res, e.status, e.corpo);
     }
     if (m === "GET" && r === "/entrada/estado") return json(res, 200, { primeiro_acesso: !(await d.armazem.haContas()), pela_tela: pelaTela, conectado: !!conta });
     if (m !== "GET" && !escritaOk(req)) return json(res, 403, { erro: ENDERECO_DESCONHECIDO });
