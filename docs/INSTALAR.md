@@ -100,7 +100,9 @@ ATLAS_ENTRADA_PROXY_CONFIAVEL=1
 ```
 Nesse caso o administrador é definido no servidor, com `node src/entrada/admin.ts` (ele pergunta o nome e a senha). A tela de primeiro acesso só existe com a entrada fechada na própria máquina, para ninguém chegar antes de você.
 
-**O que ainda não existe:** login único (SSO) e segundo fator.
+**Assumir uma sessão de outro aparelho:** o botão "assumir" abre o terminal ou o Herdr na tela da máquina onde o Atlas roda, não na do aparelho que você está usando. De longe, escolha "Só copiar" em Configuração › Atlas e cole o comando num terminal ligado por SSH a essa máquina.
+
+**O que ainda não existe:** login único (SSO), segundo fator e assumir a sessão direto no aparelho de onde você acessa.
 
 ## Segurança, em uma lista
 - A interface não executa nada. Quem age é o atlas-core de cada pacote.

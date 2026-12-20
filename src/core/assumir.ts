@@ -1,7 +1,7 @@
 /**
  * "Assumir a sessão" de uma missão: onde o operador continua a conversa do agente.
  * Configurável em atlas.config.yaml, seção `assumir` (estação Configuração › Atlas):
- *   herdr          aba nova no Herdr app, no espaço da pasta (ver herdr.ts)
+ *   herdr          aba nova no Herdr app, no espaço da pasta; fechado, abre antes (ver herdr.ts)
  *   terminal       janela nova do terminal escolhido (o padrão do sistema ou um da lista)
  *   tmux           janela nova numa sessão tmux (criada se não existir)
  *   personalizado  um comando com {cmd} {cwd} {titulo} {sessao}
@@ -117,8 +117,9 @@ export async function assumir(s: Sessao, c: ConfigAssumir = configAssumir()): Pr
   switch (c.modo) {
     case "herdr": {
       const r = await abrirNoHerdr({ rotulo: s.titulo, cwd: s.cwd, argv: s.argv });
-      return { modo: c.modo, mensagem: r.reaproveitou ? `Já estava aberta no Herdr (espaço ${r.espaco}): selecionei a aba.`
-        : `Aberta no Herdr, no espaço ${r.espaco}. Se o agente fizer alguma pergunta ao abrir, responda na aba.` };
+      const antes = r.abriuJanela ? "O Herdr estava fechado e eu o abri. " : "";
+      return { modo: c.modo, mensagem: antes + (r.reaproveitou ? `Já estava aberta no Herdr (espaço ${r.espaco}): selecionei a aba.`
+        : `Aberta no Herdr, no espaço ${r.espaco}. Se o agente fizer alguma pergunta ao abrir, responda na aba.`) };
     }
     case "terminal": {
       const t = TERMINAIS[c.terminal] ?? TERMINAIS.padrao;
