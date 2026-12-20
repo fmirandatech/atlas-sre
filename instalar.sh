@@ -1,7 +1,7 @@
 #!/bin/sh
 # Atlas: instalação de um comando (Linux com systemd).
 #   ./instalar.sh
-# Idempotente: rodar de novo confere e atualiza. Pede o sudo uma vez (Postgres e serviços que
+# Idempotente: rodar de novo confere e atualiza (depois de um git pull, é assim que se atualiza). Pede o sudo uma vez (Postgres e serviços que
 # continuam depois que você sai da sessão). Nenhuma senha é digitada nem mostrada: o instalador
 # gera e guarda em ~/.config/atlas (arquivos só seus, modo 600).
 set -eu
@@ -14,6 +14,23 @@ passo() { PASSO=$((PASSO + 1)); printf '\n\033[1;33m[%s] %s\033[0m\n' "$PASSO" "
 ok() { printf '    %s\n' "$1"; }
 falha() { printf '\n\033[1;31mNão deu para seguir: %s\033[0m\n%s\nDepois de resolver, rode ./instalar.sh de novo: ele continua de onde parou.\n' "$1" "${2:-}"; exit 1; }
 senha() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
+
+# Os pacotes que já existem e estão ligados: têm credencial do banco e o núcleo habilitado.
+pacotes_ligados() {
+  for ARQ in "$CFG"/secrets-*.env; do
+    [ -f "$ARQ" ] || continue
+    ID=$(basename "$ARQ" .env); ID=${ID#secrets-}
+    case $ID in admin|entrada) continue ;; esac
+    if systemctl --user is-enabled --quiet "atlas-core@$ID" 2>/dev/null; then echo "$ID"; fi
+  done
+}
+
+# Quantas missões do pacote $1 têm um agente trabalhando ou esperando resposta (parariam ao reiniciar).
+missoes_em_andamento() {
+  systemctl --user is-active --quiet "atlas-core@$1" || { echo 0; return 0; }
+  BANCO=$(sed -n 's/^ATLAS_DB_USER=\([a-z_][a-z0-9_]*\)$/\1/p' "$CFG/secrets-$1.env")
+  sudo -u postgres psql -XAtq -d "$BANCO" -c "SELECT count(*) FROM atlas.missoes WHERE estado IN ('rodando','aguardando') AND fase IS DISTINCT FROM 'plano-pronto'" 2>/dev/null || echo 0
+}
 
 # ---------------------------------------------------------------------------------------------
 passo "Conferindo a máquina"
@@ -64,6 +81,11 @@ done
 sudo systemctl enable --now postgresql >/dev/null 2>&1 || falha "não consegui ligar o Postgres." "Veja: sudo systemctl status postgresql"
 [ "${REINICIAR_PG:-0}" = 1 ] && sudo systemctl restart postgresql
 ok "Postgres no ar."
+# Atualização: os serviços reiniciam no fim, e isso interromperia um agente no meio do trabalho.
+for ID in $(pacotes_ligados); do
+  N=$(missoes_em_andamento "$ID")
+  [ "$N" = 0 ] || falha "há $N missão(ões) em andamento no pacote $ID, e a atualização reinicia os serviços." "Espere terminar, ou interrompa pela tela."
+done
 
 # ---------------------------------------------------------------------------------------------
 passo "Usuário de administração do banco (senha gerada, guardada só para você)"
@@ -102,7 +124,7 @@ ok "pronto."
 # ---------------------------------------------------------------------------------------------
 passo "Serviços do Atlas"
 sudo loginctl enable-linger "$(id -un)" || falha "não consegui ligar o linger." "Sem ele, os serviços param quando você sai da sessão."
-"$NODE" src/instalar.ts --sem-build --sem-banco >/dev/null || falha "o instalador dos serviços falhou." "Rode \"$NODE src/instalar.ts --sem-build --sem-banco\" em $RAIZ para ver o erro."
+"$NODE" src/instalar.ts --sem-build --sem-banco --sobrescrever >/dev/null || falha "o instalador dos serviços falhou." "Rode \"$NODE src/instalar.ts --sem-build --sem-banco --sobrescrever\" em $RAIZ para ver o erro."
 systemctl --user daemon-reload
 ok "unidades instaladas."
 
@@ -118,18 +140,28 @@ esperar_provisionamento() {  # $1 = id do pacote
   return 1
 }
 
+# Cria ou confere o banco e os serviços do pacote $1 e o deixa no ar com o código desta pasta.
+pacote_no_ar() {
+  rm -f "$CFG/provisionar-$1.json"
+  systemctl --user start "atlas-provisionar@$1" 2>/dev/null || true   # se falhar, o motivo está no arquivo de estado
+  esperar_provisionamento "$1" || falha "o pacote $1 não ficou pronto." "Veja: journalctl --user -u atlas-provisionar@$1"
+  systemctl --user restart "atlas-core@$1" "atlas-web@$1" || falha "os serviços do pacote $1 não reiniciaram." "Veja: journalctl --user -u atlas-core@$1"
+}
+
 passo "Entrada (o endereço único, com login)"
 rm -f "$CFG/provisionar-entrada.json"
-systemctl --user start atlas-provisionar@entrada
+systemctl --user start atlas-provisionar@entrada 2>/dev/null || true   # se falhar, o motivo está no arquivo de estado
 esperar_provisionamento entrada || falha "o banco da entrada não ficou pronto." "Veja: journalctl --user -u atlas-provisionar@entrada"
 systemctl --user enable --now atlas-entrada >/dev/null 2>&1
 ok "no ar."
 
 passo "Pacote Atlas (a sala de controle, onde você conversa com o agente do Atlas)"
 "$NODE" src/casa.ts >/dev/null || falha "não consegui criar o pacote Atlas."
-rm -f "$CFG/provisionar-atlas.json"
-systemctl --user start atlas-provisionar@atlas
-esperar_provisionamento atlas || falha "o pacote Atlas não ficou pronto." "Veja: journalctl --user -u atlas-provisionar@atlas"
+pacote_no_ar atlas
+for ID in $(pacotes_ligados); do
+  [ "$ID" = atlas ] && continue
+  pacote_no_ar "$ID"; ok "pacote $ID atualizado."
+done
 systemctl --user restart atlas-entrada
 ok "no ar."
 
