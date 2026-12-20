@@ -70,7 +70,10 @@ async function escutarEventos() {
       for (const o of alvo) o.res.write(`event: evento\ndata: ${JSON.stringify(ev)}\n\n`);
     } catch { /* um evento perdido não derruba a transmissão */ }
   });
-  c.on("error", () => setTimeout(() => void escutarEventos(), 3000));
+  // O Postgres caiu: volta a escutar, quantas vezes for preciso, até ele estar no ar.
+  let caiu = false;
+  const deNovo = () => setTimeout(() => void escutarEventos().catch(deNovo), 3000);
+  c.on("error", () => { if (!caiu) { caiu = true; deNovo(); } });
 }
 
 // Sinais efêmeros (pensando, escrevendo, ferramenta): direto da missão para a transmissão.
