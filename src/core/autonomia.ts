@@ -11,7 +11,7 @@
 // Plano 6A: cada valor vira um modo de permissão do harness (harness.ts: modoDoHarness).
 export const AUTONOMIAS: Record<string, string> = {
   propoe: "pergunta antes de mudar (padrão do Claude Code)",
-  "aceita-edicoes": "aceita edições, pergunta comandos (accept edits)",
+  "aceita-edicoes": "aceita edições e comandos de arquivo, até rm; pergunta o resto (accept edits)",
   leitura: "só planeja, não muda nada (plan mode)",
   plano: "planeja, você aprova, depois executa (plan mode + aprovação)",
   auto: "o Claude decide o que perguntar (auto mode)",

@@ -7,7 +7,7 @@ const lista = (xs: string[]) => xs.length < 2 ? xs.join("") : `${xs.slice(0, -1)
 
 function efeito(s: any): string {
   if (s?.type === "addRules") return `libera ${lista((s.rules ?? []).map((r: any) => r.ruleContent ? `${r.toolName}(${r.ruleContent})` : String(r.toolName)))}`;
-  if (s?.type === "setMode" && s.mode === "acceptEdits") return "aceita todas as edições de arquivo sem perguntar";
+  if (s?.type === "setMode" && s.mode === "acceptEdits") return "aceita, sem perguntar, todas as edições de arquivo e os comandos rm, rmdir, mv, cp, mkdir, touch e sed dentro da pasta em que o agente trabalha";
   if (s?.type === "setMode") return `muda para o modo "${s.mode}" do Claude Code`;
   if (s?.type === "addDirectories") return `libera o acesso ${s.directories?.length > 1 ? "às pastas" : "à pasta"} ${lista(s.directories ?? [])}`;
   return `aplica a regra do Claude Code: ${JSON.stringify(s).slice(0, 200)}`;
