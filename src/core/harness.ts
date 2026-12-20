@@ -35,3 +35,17 @@ export function textoDoPedido(nome: string, e: Record<string, any>): string {
   }
   return corta(`${nome} ${JSON.stringify(e)}`, 4000);
 }
+
+export const aceitaEdicoes = (sugestoes: any[]) => sugestoes.some((s) => s?.type === "setMode" && s.mode === "acceptEdits");
+
+/**
+ * As sugestões do harness para o "permitir sempre", como o Atlas as oferece e aplica. Só a regra é gravada no
+ * projeto (settings.local.json); pasta e modo valem na sessão, como o harness sugere. O modo de aceitar edições
+ * não vem de carona com uma regra de comando, e some quando o teto do agente não o permite. Pura.
+ */
+export function sugestoesDoSempre(sugestoes: any[], podeAceitarEdicoes: boolean): any[] {
+  const temRegra = sugestoes.some((s) => s?.type === "addRules");
+  return sugestoes
+    .filter((s) => s?.type !== "setMode" || (!temRegra && (s.mode !== "acceptEdits" || podeAceitarEdicoes)))
+    .map((s) => ({ ...s, destination: s.type === "addRules" ? "localSettings" : "session" }));
+}

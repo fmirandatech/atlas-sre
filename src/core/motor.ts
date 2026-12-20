@@ -31,6 +31,10 @@ export interface OpcoesMissao {
   modo?: "default" | "acceptEdits" | "plan" | "auto" | "bypassPermissions";
   /** Pergunta ao operador pela Ponte o que o harness perguntaria. */
   pedirPermissao?: (p: PedidoPermissao) => Promise<RespostaPermissao>;
+  /** O teto do agente deixa aceitar edições sem perguntar? Se não, o cartão nem oferece. */
+  podeAceitarEdicoes?: boolean;
+  /** A sessão do motor, assim que ele a abre. */
+  aoAbrirSessao?: (sessao: string) => void;
   missaoId: number;
   /** Pasta em que a missão roda (a cópia de trabalho); sem ela, a do pacote. O ambiente é sempre o do pacote. */
   pasta?: string;

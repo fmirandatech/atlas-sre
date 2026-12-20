@@ -6,8 +6,8 @@
  * para "aguardando" enquanto espera o operador.
  */
 import { contaAtual, semConta } from "./conta-atual.ts";
-import { protegerRodada } from "./missao-protegida.ts";
-import { modoDoHarness } from "./harness.ts";
+import { protegerRodada, guardarInterrompida } from "./missao-protegida.ts";
+import { modoDoHarness, aceitaEdicoes } from "./harness.ts";
 import { pedirPermissaoAoOperador } from "./permissao.ts";
 import { limitarAutonomia, tripulacaoDaPasta } from "./tripulacao.ts";
 import { pastaDaMissao } from "./motores/ambiente.ts";
@@ -117,6 +117,9 @@ async function processarFilaInterna(): Promise<void> {
 
 const nomeDoProvedor = (id: string) => doPacote.provedoresCI().find((d) => d.id === id)?.nome ?? id;
 
+/** Rodadas que o operador mandou parar: terminam sem mudar o estado, que já é "cancelada". */
+const interrompidas = new Set<number>();
+
 /** Roda uma rodada; o que lançar vira falha da missão (com o motivo), nunca a queda do core. */
 function rodar(mBruto: any, retomar: { sessao: string; texto: string; anexos?: string[] } | null): Promise<void> {
   const id = Number(mBruto.id);
@@ -163,12 +166,29 @@ async function rodarInterno(mBruto: any, retomar: { sessao: string; texto: strin
     subagentes: ag.subagentes, tetoUsd: Number(m.teto_usd), maxTurnos: atlasConfig.missoes.max_turnos, retomarSessao: retomar?.sessao ?? null, emitir, anexos,
     esforco: m.esforco ?? null,
     modo: modoDoHarness(m.autonomia, m.fase),
-    pedirPermissao: (p) => pedirPermissaoAoOperador(q, m.id, ag.id, p, async (tipo, dados, agente) => { await registrarEvento(q, m.id, tipo, dados, agente); }),
+    podeAceitarEdicoes: limitarAutonomia("aceita-edicoes", ag.autonomiaMax) === "aceita-edicoes",
+    // Gravada já na abertura: se o core cair ou a missão for interrompida, dá para continuar de onde parou.
+    aoAbrirSessao: (sessao) => { void q(`UPDATE atlas.missoes SET sessao=$2 WHERE id=$1`, [m.id, sessao]).catch(() => {}); },
+    pedirPermissao: async (p) => {
+      const r = await pedirPermissaoAoOperador(q, m.id, ag.id, p, async (tipo, dados, agente) => { await registrarEvento(q, m.id, tipo, dados, agente); });
+      // "Aceitar edições nesta missão": o modo da missão na tela acompanha, e vale se ela for continuada.
+      if (r.decisao === "sempre" && aceitaEdicoes(p.sugestoes)) await q(`UPDATE atlas.missoes SET autonomia='aceita-edicoes' WHERE id=$1`, [m.id]);
+      return r;
+    },
     sinal: (fase, ferramenta, agente) => sinalizar(m.id, fase, ferramenta ?? null, agente ?? null),
     fala: (bloco, texto, agente) => { falar(m.id, agente ?? null, bloco, texto); },
   });
   ativas.set(m.id, exec);
   const r = await exec.terminado;
+  if (interrompidas.delete(m.id)) {
+    await cadeia;
+    await guardarInterrompida(q, m.id, r);
+    // Só agora sai da lista: até aqui, um "continuar" abriria a mesma sessão duas vezes.
+    ativas.delete(m.id);
+    esquecerMissao(m.id);
+    void processarFila();
+    return;
+  }
   ativas.delete(m.id);
   esquecerMissao(m.id);
   await cadeia;
@@ -232,7 +252,7 @@ export async function interromper(id: number): Promise<boolean> {
   if (!m || ["concluida", "falhou", "cancelada"].includes(m.estado)) return false;
   await mudarEstado(id, "cancelada", { terminada_em: new Date(), erro: `interrompida por ${atlasConfig.operador}` });
   await q(`UPDATE atlas.aprovacoes SET estado='expirada', decidida_em=now() WHERE missao_id=$1 AND estado='pendente'`, [id]);
-  await exec?.interromper();
+  if (exec) { interrompidas.add(id); await exec.interromper(); }
   return true;
 }
 

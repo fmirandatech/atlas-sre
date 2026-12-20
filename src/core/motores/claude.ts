@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import { ambienteDaIA, contextoPessoal, pastaDaMissao } from "./ambiente.ts";
 import { prefixoDoMcp, liberadosDoPacote } from "../integracoes.ts";
 import { mcpDesligados, mcpLiberados } from "../pacote-yaml.ts";
+import { sugestoesDoSempre } from "../harness.ts";
 import { blocosClaude, type AnexoPronto } from "../anexos.ts";
 
 
@@ -75,10 +76,11 @@ export function opcoesDaMissao(o: OpcoesMissao, ctx: { pasta: string; ambiente: 
       if (nome === "Task" || nome === "Agent") return { behavior: "allow", updatedInput: { ...entrada, run_in_background: false } };
       if (nome.startsWith("mcp__atlas__")) return { behavior: "allow", updatedInput: entrada };
       if (!o.pedirPermissao) return { behavior: "deny", message: "sem como perguntar ao operador nesta execução" };
-      const r = await o.pedirPermissao({ nome, entrada, titulo: op.title ?? null, motivo: op.decisionReason ?? null, caminhoBloqueado: op.blockedPath ?? null, sugestoes: op.suggestions ?? [], sinal: op.signal });
+      const sugestoes = sugestoesDoSempre(op.suggestions ?? [], o.podeAceitarEdicoes === true);
+      const r = await o.pedirPermissao({ nome, entrada, titulo: op.title ?? null, motivo: op.decisionReason ?? null, caminhoBloqueado: op.blockedPath ?? null, sugestoes, sinal: op.signal });
       if (r.decisao === "negar") return { behavior: "deny", message: r.motivo ? `o operador negou: ${r.motivo}` : "o operador negou" };
       return { behavior: "allow", updatedInput: entrada,
-        ...(r.decisao === "sempre" && op.suggestions?.length ? { updatedPermissions: op.suggestions.map((s: any) => ({ ...s, destination: "localSettings" })) } : {}) };
+        ...(r.decisao === "sempre" && sugestoes.length ? { updatedPermissions: sugestoes } : {}) };
     },
     mcpServers: { ...doProjeto, atlas: servidorAtlasMcp(o.missaoId) },
     ...(o.subagentes ? {
@@ -135,7 +137,7 @@ export const motorClaude: MotorDeAgente = {
     const terminado: Promise<ResultadoMotor> = (async () => {
       try {
         for await (const m of consulta as AsyncIterable<any>) {
-          if (m.session_id && !sessao) sessao = m.session_id;
+          if (m.session_id && !sessao) { sessao = m.session_id as string; o.aoAbrirSessao?.(sessao); }
           const agente = m.parent_tool_use_id ? (nomesSub.get(m.parent_tool_use_id) ?? "subagente") : null;
           // Sinais ao vivo (mensagens parciais): pensando, escrevendo, preparando ferramenta.
           if (m.type === "stream_event") {

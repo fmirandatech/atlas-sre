@@ -8,7 +8,7 @@ export interface ItemConversa {
   chave: string; tipo: "operador" | "agente" | "ferramenta" | "permissao" | "subagente" | "aviso";
   em: string; agente?: string | null; texto?: string; anexos?: any[]; ultima?: boolean;
   nome?: string; detalhe?: string; diferenca?: string; resultado?: { resumo: string; erro: boolean };
-  aprovacao?: number; estado?: string; resumo?: string;
+  aprovacao?: number; estado?: string; resumo?: string; alcance?: string;
 }
 
 function detalheDe(nome: string, e: any): { detalhe: string; diferenca?: string } {
@@ -48,7 +48,7 @@ export function montarConversa(eventos: any[], o: { pedido?: string | null; most
       const id = Number(d.id);
       const ja = Number.isFinite(id) ? permissoes.get(id) : undefined;
       if (ja) { ja.estado = String(d.estado ?? ja.estado); continue; }
-      const it: ItemConversa = { chave: `p${ev.id}`, tipo: "permissao", em, aprovacao: Number.isFinite(id) ? id : undefined, estado: String(d.estado ?? ""), resumo: String(d.resumo ?? ""), nome: String(d.ferramenta ?? "") };
+      const it: ItemConversa = { chave: `p${ev.id}`, tipo: "permissao", em, aprovacao: Number.isFinite(id) ? id : undefined, estado: String(d.estado ?? ""), resumo: String(d.resumo ?? ""), nome: String(d.ferramenta ?? ""), ...(d.alcance ? { alcance: String(d.alcance) } : {}) };
       out.push(it);
       if (Number.isFinite(id)) permissoes.set(id, it);
     } else if (ev.tipo === "intervencao") {
