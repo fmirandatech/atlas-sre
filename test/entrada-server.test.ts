@@ -146,6 +146,21 @@ test("endereço que só a entrada conhece: a escrita chega ao pacote com a orige
   assert.match(JSON.parse(nega.corpo).erro, /endereço que o Atlas não conhece.*entrada\.env.*restart atlas-entrada/s);
 });
 
+test("ícone da aba: sai sem sessão, e as páginas da entrada e a interface o declaram", async () => {
+  for (const caminho of ["/favicon.ico", "/entrada/icone.svg"]) {
+    const r = await pedir(caminho);
+    assert.equal(r.status, 200, caminho);
+    assert.equal(r.h["content-type"], "image/svg+xml");
+    assert.match(r.corpo, /^<svg /);
+    assert.doesNotMatch(r.corpo, /<script|href=/);
+  }
+  assert.match((await pedir("/entrada/login")).corpo, /<link rel="icon" href="\/entrada\/icone\.svg"/);
+  const { readFileSync } = await import("node:fs");
+  const raiz = new URL("../", import.meta.url);
+  assert.match(readFileSync(new URL("src/entrada/paginas/boas-vindas.html", raiz), "utf8"), /<link rel="icon" href="\/entrada\/icone\.svg"/);
+  assert.match(readFileSync(new URL("ui/index.html", raiz), "utf8"), /<link rel="icon" href="\.\/icone\.svg"/);
+});
+
 test("SSE chega em pedaços antes de terminar", async () => {
   const id = await armazem.abrirSessao("ana", false);
   const primeiro = await new Promise<string>((ok, erro) => {

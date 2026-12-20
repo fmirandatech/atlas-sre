@@ -151,6 +151,12 @@ function fonte(res: ServerResponse, nome: string) {
   res.writeHead(200, { "content-type": "font/woff2", "cache-control": "public, max-age=86400", ...SEGURANCA }).end(corpo);
 }
 
+/** O ícone da aba: o mesmo arquivo da interface. Público, porque o navegador o pede antes do login. */
+const ICONE = join(PAGINAS, "..", "..", "..", "ui", "public", "icone.svg");
+function icone(res: ServerResponse) {
+  res.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400", ...SEGURANCA }).end(readFileSync(ICONE));
+}
+
 export function criarEntrada(d: DepsEntrada): Server {
   if (!local(d.endereco) && !d.origem.startsWith("https://")) {
     throw new Error(`a entrada só escuta fora da máquina (${d.endereco}) com ATLAS_ENTRADA_ORIGEM em https; hoje ela é ${d.origem || "(vazia)"}. Ponha um proxy com TLS na frente (o Caddy do deploy) e defina a origem https.`);
@@ -158,7 +164,7 @@ export function criarEntrada(d: DepsEntrada): Server {
   const tentativas = new Tentativas();
   const seguro = d.origem.startsWith("https://");
   // Primeiro acesso pela tela só com a entrada fechada na máquina (sem proxy, sem https): só quem já está
-  // na máquina chega à tela. Na VPS, o administrador é definido pelo instalador (node src/entrada/admin.ts).
+  // na máquina chega à tela. Na VPS, o administrador é definido pelo terminal (./criar-admin.sh).
   const pelaTela = local(d.endereco) && !d.proxyConfiavel && !seguro;
   const seguroNo = (req: IncomingMessage) => cookieSeguro(d.origem, d.proxyConfiavel, req.headers["x-forwarded-proto"]);
   const cookie = (id: string, longa: boolean, req: IncomingMessage) => `atlas_sessao=${id}; Path=/; HttpOnly; SameSite=Strict${seguroNo(req) ? "; Secure" : ""}${longa ? "; Max-Age=2592000" : ""}`;
@@ -168,6 +174,7 @@ export function criarEntrada(d: DepsEntrada): Server {
   async function entradaPropria(req: IncomingMessage, res: ServerResponse, url: URL, conta: Conta | null, ip: string): Promise<void> {
     const r = url.pathname, m = req.method;
     if (m === "GET" && (r === "/entrada/login" || r === "/entrada/login.html")) return pagina(res, "login.html", d.temaDasPaginas);
+    if (m === "GET" && r === "/entrada/icone.svg") return icone(res);
     if (m === "GET" && r.startsWith("/entrada/fonte/")) return fonte(res, r.slice(15));
     if (m === "GET" && (r === "/entrada/login.css" || r === "/entrada/login.js" || r === "/entrada/boas-vindas.js")) return pagina(res, r.slice(9));
     if (m === "GET" && r === "/entrada/boas-vindas") { if (!conta) { res.writeHead(302, { location: "/entrada/login?volta=%2Fentrada%2Fboas-vindas", ...SEGURANCA }).end(); return; } return pagina(res, "boas-vindas.html", d.temaDasPaginas); }
@@ -217,7 +224,7 @@ export function criarEntrada(d: DepsEntrada): Server {
     if (m === "POST" && r === "/entrada/primeiro-admin") {
       if (await d.armazem.haContas()) return json(res, 404, { erro: "não encontrado" });
       if (!pelaTela || !local(String(req.socket.remoteAddress ?? "").replace(/^::ffff:/, ""))) {
-        return json(res, 403, { erro: "nesta instalação o administrador é definido no servidor: rode node src/entrada/admin.ts" });
+        return json(res, 403, { erro: "nesta instalação o administrador é definido no servidor: na pasta do Atlas, rode ./criar-admin.sh" });
       }
       const b = await lerJson(req);
       try { await d.armazem.criarPrimeiroAdmin(String(b.nome ?? "").trim().toLowerCase(), String(b.senha ?? "")); }
@@ -315,6 +322,7 @@ export function criarEntrada(d: DepsEntrada): Server {
     try {
       const bruto = req.url ?? "/";
       const url = new URL(bruto, "http://entrada");
+      if (req.method === "GET" && url.pathname === "/favicon.ico") return icone(res);
       const ip = ipDoPedido(req, d.proxyConfiavel);
       const conta = await d.armazem.sessaoValida(cookieDaSessao(req));
       if (url.pathname.startsWith("/entrada/") || url.pathname === "/entrada") return await entradaPropria(req, res, url, conta, ip);
