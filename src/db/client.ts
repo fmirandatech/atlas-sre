@@ -1,6 +1,7 @@
 /** Pool do Postgres. Toda sessão já nasce com o search_path no schema do Atlas (briefing em bom_dia). */
 import pg from "pg";
 import { config } from "../config.ts";
+import { comBancoDeVolta, vigiarConexoes } from "./queda.ts";
 
 // O driver devolve DATE como string local por default; queremos 'YYYY-MM-DD' cru.
 pg.types.setTypeParser(1082, (v: string) => v);
@@ -19,8 +20,10 @@ export const pool = new pg.Pool({
   options: `-c search_path=${config.db.schema},public`,
 });
 
+vigiarConexoes(pool);
+
 export async function q<T = any>(text: string, params: any[] = []): Promise<T[]> {
-  const { rows } = await pool.query(text, params);
+  const { rows } = await comBancoDeVolta(() => pool.query(text, params));
   return rows as T[];
 }
 
