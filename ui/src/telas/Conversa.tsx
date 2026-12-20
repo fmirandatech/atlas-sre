@@ -17,6 +17,7 @@ import { montarConversa, deveEnviar, tetoDaCaixa, estaCompondo, type ItemConvers
 import { useArroba } from "../arroba-caixa.tsx";
 import { rolador } from "../rolagem.ts";
 import { noFim } from "../layout-logica.ts";
+import { teclasDoCartao } from "../permissao-logica.ts";
 import { useAvatares } from "../Tripulacao.tsx";
 import { CopiaDaMissao } from "../Entregas.tsx";
 import { AUTONOMIAS } from "../../../src/core/autonomia.ts";
@@ -224,9 +225,9 @@ export function Conversa({ d, eventos, recarregar }: { d: any; eventos: Evento[]
           if (i.tipo === "aviso") return <div key={i.chave} className="cv-aviso">{i.texto}</div>;
           // permissão: pendente vira o cartão; decidida, uma linha
           const a = pendentes.find((x) => Number(x.id) === i.aprovacao);
-          if (a) return <div key={i.chave} className="cv-permissao"><Aprovacao a={a} aoDecidir={recarregar} /><div className="pequeno fraco dica-teclado">teclas: 1 permitir uma vez · 2 sempre · 3 negar</div></div>;
+          if (a) return <div key={i.chave} className="cv-permissao"><Aprovacao a={a} aoDecidir={recarregar} /><div className="pequeno fraco dica-teclado">{teclasDoCartao(a)}</div></div>;
           if (i.estado === "pendente") return null;
-          return <div key={i.chave} className={`cv-linha ${i.estado === "negada" ? "negada" : ""}`}>⚑ {i.estado === "aprovada-sempre" ? "permitido sempre neste pacote" : i.estado === "aprovada" ? "permitido" : i.estado === "negada" ? "negado" : i.estado === "expirada" ? "expirou sem resposta" : i.estado}: {i.resumo}</div>;
+          return <div key={i.chave} className={`cv-linha ${i.estado === "negada" ? "negada" : ""}`}>⚑ {i.estado === "aprovada-sempre" ? (i.alcance === "missao" ? "permitido nesta missão" : "permitido sempre neste pacote") : i.estado === "aprovada" ? "permitido" : i.estado === "negada" ? "negado" : i.estado === "expirada" ? "expirou sem resposta" : i.estado}: {i.resumo}</div>;
         })}
         {pendentes.filter((a) => !naConversa.has(Number(a.id))).map((a) => <div key={`pp${a.id}`} className="cv-permissao"><Aprovacao a={a} aoDecidir={recarregar} /></div>)}
         {d.fase === "plano-pronto" && <div className="cv-permissao"><AprovarPlano missao={d} aoDecidir={recarregar} /></div>}
@@ -262,6 +263,7 @@ export function Conversa({ d, eventos, recarregar }: { d: any; eventos: Evento[]
             aria-label="mensagem para o agente"
             placeholder={viva ? (estreita ? "Instrução para o agente…" : `Mande uma instrução: o agente recebe no meio do trabalho. (${comoEnviar})`)
               : podeContinuar ? `${d.agente === "imediato" ? vt("conversa.responder.copiloto") : "Continue a conversa…"}${estreita ? "" : ` (${comoEnviar} · ${dicaCaixa})`}`
+              : d.capacidades?.retomarNoTerminal ? "Esta missão parou antes de a conversa começar. Inicie outra."
               : estreita ? "Este motor não continua a missão." : "Este motor não continua missões encerradas."}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing || arroba.tecla(e)) return;

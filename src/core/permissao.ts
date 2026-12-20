@@ -63,6 +63,6 @@ export async function pedirPermissaoAoOperador(q: Q, missaoId: number, agente: s
   // A missão roda sem conta (a fila não herda quem pediu): quem respondeu está no cartão.
   const [decidida] = await q<any>(`SELECT conta FROM atlas.aprovacoes WHERE id=$1`, [Number(a.id)]);
   await comConta(decidida?.conta ?? null, () =>
-    evento("aprovacao", { id: Number(a.id), estado, ferramenta: p.nome, resumo, observacao: r.motivo ?? null }, r.expirou ? "atlas" : "operador"));
+    evento("aprovacao", { id: Number(a.id), estado, ferramenta: p.nome, resumo, observacao: r.motivo ?? null, ...(r.decisao === "sempre" && p.sugestoes?.every((s) => s.destination === "session") ? { alcance: "missao" } : {}) }, r.expirou ? "atlas" : "operador"));
   return r;
 }

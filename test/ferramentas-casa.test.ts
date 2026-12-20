@@ -9,13 +9,13 @@ import { lerRegistro } from "../src/registro.ts";
 function montar(aprova: boolean, git?: (args: string[]) => Promise<void>, pontes: any[] = []) {
   const base = mkdtempSync(join(tmpdir(), "casa-ferr-")), home = join(base, "home");
   const proj = join(home, "Projects", "loja"); mkdirSync(join(proj, ".git"), { recursive: true }); writeFileSync(join(proj, "CLAUDE.md"), "x");
-  const pedidos: string[] = [], chamadas: string[][] = [], mise: string[][] = [];
+  const pedidos: string[] = [], detalhes: string[] = [], chamadas: string[][] = [], mise: string[][] = [];
   const a = acoesDaCasa({ home, cfg: join(base, "cfg"), registro: join(base, "pacotes.yaml"), raizAtlas: join(base, "atlas"), origem: "http://localhost:8780",
-    systemctl: async (x) => { chamadas.push(x); return ""; }, confirmar: async (resumo) => { pedidos.push(resumo); return { aprovada: aprova, conta: aprova ? "ana" : null }; }, portaLivre: () => true, git,
+    systemctl: async (x) => { chamadas.push(x); return ""; }, confirmar: async (resumo, detalhe) => { pedidos.push(resumo); detalhes.push(detalhe); return { aprovada: aprova, conta: aprova ? "ana" : null }; }, portaLivre: () => true, git,
     salvarPonte: async (conta, p, pacote) => { pontes.push(pacote ? [conta, p, pacote] : [conta, p]); },
     mise: async (args) => { mise.push(args); },
     lerPonte: async (pacote) => ({ conta: "ana", funcao: pacote ? "techlead" : "devops", ponte: null, funcao_geral: "devops", do_pacote: !!pacote }) });
-  return { a, proj, base, pedidos, chamadas, mise };
+  return { a, proj, base, pedidos, detalhes, chamadas, mise };
 }
 
 test("as ferramentas do Imediato", () => {
@@ -27,6 +27,7 @@ test("criar pacote: pede confirmação; negado, nada muda; aprovado, registra e 
   assert.match(await n.a.atlas_criar_pacote({ pasta: n.proj }), /não confirmou/);
   assert.equal(lerRegistro(join(n.base, "pacotes.yaml")).length, 0);
   assert.match(n.pedidos[0], /Criar o pacote loja/);
+  assert.match(n.detalhes[0], /Abre em http:\/\/localhost:8780\/loja\/\./);
   const s = montar(true);
   assert.match(await s.a.atlas_pastas({}), /loja/);
   assert.match(await s.a.atlas_criar_pacote({ pasta: s.proj }), /criado/);

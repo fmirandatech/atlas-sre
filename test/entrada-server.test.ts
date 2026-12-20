@@ -270,3 +270,7 @@ test("revisão: o core cai no meio da transmissão e a entrada fecha a conexão 
   });
   assert.equal(fechou, true);
 });
+
+test("as páginas da entrada usam a letra do tema também nos botões e campos", async () => {
+  assert.match((await pedir("/entrada/login.css")).corpo, /button, input, select, textarea \{ font-family: inherit; \}/);
+});
