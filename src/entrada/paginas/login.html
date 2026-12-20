@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Atlas SRE: entrar</title>
+<link rel="icon" href="/entrada/icone.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/entrada/login.css">
 <script type="module" src="/entrada/login.js"></script>
 </head>
@@ -25,7 +26,7 @@
     <button id="criar" disabled>Criar administrador</button>
   </form>
   <p id="servidor" hidden>Esta instalação ainda não tem administrador. Por segurança, ele é definido no servidor, não por esta tela:
-     rode <code>node src/entrada/admin.ts</code> na máquina onde o Atlas está instalado e volte aqui.</p>
+     na máquina onde o Atlas está instalado, entre na pasta do Atlas, rode <code>./criar-admin.sh</code> e volte aqui.</p>
   <p id="vazio" hidden>Você entrou, mas a sua conta ainda não tem nenhum pacote. Peça ao administrador para liberar um.</p>
   <p id="msg" role="alert"></p>
 </main>
