@@ -1,0 +1,51 @@
+/** As rotas internas do core para o pedido entre pacotes, com banco e missões de mentira. */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { pedidoInterno, type DepsPedidos } from "../src/core/pedidos-rotas.ts";
+
+function montar(extra: Partial<DepsPedidos> = {}) {
+  const criadas: any[] = [], eventos: any[] = [], porChave = new Map<string, number>();
+  const d: DepsPedidos = {
+    agentes: () => [{ id: "revisor", nome: "Revisor", autonomiaMax: "plano" }],
+    aprovacao: async (id) => id === 12 ? { categoria: "missao-em-pacote", estado: "aprovada", conta: "ana", decidida_em: new Date(), missao_id: 3, pedido: { pacote: "loja", agente: "revisor", modo: "plano", pedido: "x" } as any } : undefined,
+    criarMissao: async (n) => { const ja = porChave.get(n.pedido_chave!); if (ja) return ja; criadas.push(n); porChave.set(n.pedido_chave!, 40 + criadas.length); return 40 + criadas.length; },
+    anotarPedido: async (id, dados) => { if (!eventos.some((e) => e[0] === id)) eventos.push([id, dados]); },
+    ...extra,
+  };
+  return { d, criadas, eventos };
+}
+const corpo = { chave: "atlas:12", aprovacao: 12, origem: { tipo: "outro-pacote", pacote: "atlas", pacote_nome: "Atlas", missao: 3 }, agente: "revisor", modo: "plano", pedido: "revise o MR" };
+
+test("conferir devolve o modo já limitado pelo teto, ou o motivo da recusa", async () => {
+  const { d } = montar();
+  const r = await pedidoInterno(d, "POST", "/interno/pedidos/conferir", { agente: "revisor", modo: "auto", pedido: "x" });
+  assert.equal(r?.status, 200); assert.equal((r!.corpo as any).modo, "plano");
+  assert.equal((await pedidoInterno(d, "POST", "/interno/pedidos/conferir", { agente: "nada", pedido: "x" }))?.status, 400);
+});
+
+test("a origem só mostra aprovação que pode ser entregue", async () => {
+  const { d } = montar();
+  const r = await pedidoInterno(d, "GET", "/interno/pedidos/aprovado/12", {});
+  assert.equal(r?.status, 200);
+  assert.deepEqual([(r!.corpo as any).conta, (r!.corpo as any).missao, (r!.corpo as any).pedido.pacote], ["ana", 3, "loja"]);
+  assert.equal((await pedidoInterno(d, "GET", "/interno/pedidos/aprovado/99", {}))?.status, 409);
+});
+
+test("abrir: cria pela chave, registra de onde veio, e a repetição devolve a mesma missão", async () => {
+  const { d, criadas, eventos } = montar();
+  const um = await pedidoInterno(d, "POST", "/interno/pedidos", corpo), dois = await pedidoInterno(d, "POST", "/interno/pedidos", corpo);
+  assert.deepEqual([um?.status, (um!.corpo as any).id, (dois!.corpo as any).id], [201, 41, 41]);
+  assert.deepEqual(criadas, [{ pedido: "revise o MR", agente: "revisor", autonomia: "plano", origem: "outro-pacote", pedido_chave: "atlas:12" }]);
+  assert.equal(eventos.length, 1);
+  assert.deepEqual(eventos[0][1], { sentido: "recebido", origem: corpo.origem, agente: "revisor", agente_nome: "Revisor", modo: "plano", modo_nome: "planeja, você aprova, depois executa (plan mode + aprovação)", aprovacao: 12 });
+});
+
+test("abrir confere de novo no destino: livre e chave malfeita não passam", async () => {
+  const { d, criadas } = montar();
+  assert.equal((await pedidoInterno(d, "POST", "/interno/pedidos", { ...corpo, modo: "livre" }))?.status, 400);
+  assert.equal((await pedidoInterno(d, "POST", "/interno/pedidos", { ...corpo, chave: "" }))?.status, 400);
+  assert.equal((await pedidoInterno(d, "POST", "/interno/pedidos", { ...corpo, origem: undefined }))?.status, 400);
+  assert.equal(criadas.length, 0);
+});
+
+test("outra rota interna não é daqui", async () => assert.equal(await pedidoInterno(montar().d, "GET", "/interno/outra", {}), null));

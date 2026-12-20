@@ -41,7 +41,7 @@ import { resumoDosPacotes, doPacote } from "./pacote.ts";
 import { rotasDoNucleo } from "./config-nucleo.ts";
 import { rotasEsteira } from "./esteira/rotas.ts";
 import { tratarConversas, cors, corpo, json } from "../agentd/server.ts";
-import { hostPermitido, guardaDaEntrada, contaDaEntrada, dispensaCors } from "../dashboard/origem.ts";
+import { hostPermitido, guardaDaEntrada, contaDaEntrada, chamadaDaEntrada, dispensaCors } from "../dashboard/origem.ts";
 import { segredoPreguicoso } from "../entrada/segredo.ts";
 import { comConta, contaAtual } from "./conta-atual.ts";
 import { encerrarNosSinais } from "../encerrar.ts";
@@ -117,6 +117,21 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
     const caminho = url.pathname;
     if (await tratarConversas(req, res, url)) return;
 
+    // Pedido de missão entre pacotes: só a entrada, com o segredo, mesmo num pacote que ainda atende sem ela.
+    if (caminho.startsWith("/interno/")) {
+      if (!chamadaDaEntrada(req.headers, segredoDaEntrada())) return json(res, 403, { erro: "só para a entrada do Atlas" });
+      const { pedidoInterno } = await import("./pedidos-rotas.ts");
+      const r = await pedidoInterno({
+        agentes, criarMissao,
+        aprovacao: async (id) => (await q<any>(`SELECT categoria, estado, conta, decidida_em, missao_id, pedido FROM atlas.aprovacoes WHERE id=$1`, [id]))[0],
+        anotarPedido: async (id, dados) => {
+          await q(`INSERT INTO atlas.eventos (missao_id, tipo, dados, conta) SELECT $1::bigint, 'pedido', $2::jsonb, $3
+                    WHERE NOT EXISTS (SELECT 1 FROM atlas.eventos WHERE missao_id=$1::bigint AND tipo='pedido' AND dados->>'sentido'='recebido')`, [id, JSON.stringify(dados), contaAtual()]);
+        },
+      }, req.method ?? "GET", caminho, req.method === "POST" ? await corpo(req) : {});
+      return r ? json(res, r.status, r.corpo) : json(res, 404, { erro: "não encontrado" });
+    }
+
     // Só números, para o sino da Ponte de qualquer pacote (a única leitura entre pacotes).
     if (caminho === "/contagens" && req.method === "GET") {
       const { contar } = await import("./contagens.ts");
@@ -162,14 +177,14 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
     const tr = caminho.match(/^\/missoes\/(\d+)\/trilha$/);
     if (tr && req.method === "GET") {
       const { montarTrilha } = await import("./trilha.ts");
-      const evs = await q<any>(`SELECT id, missao_id, em, tipo, agente, dados, conta FROM atlas.eventos WHERE missao_id=$1 AND tipo IN ('ferramenta','resultado','aprovacao','intervencao','subagente') ORDER BY id`, [Number(tr[1])]);
+      const evs = await q<any>(`SELECT id, missao_id, em, tipo, agente, dados, conta FROM atlas.eventos WHERE missao_id=$1 AND tipo IN ('ferramenta','resultado','aprovacao','intervencao','subagente','pedido') ORDER BY id`, [Number(tr[1])]);
       return json(res, 200, { trilha: montarTrilha(evs) });
     }
     if (caminho === "/trilha" && req.method === "GET") {
       const { montarTrilha, paraCsv } = await import("./trilha.ts");
       const dias = Math.min(Math.max(Number(url.searchParams.get("dias")) || 7, 1), 90);
       const evs = await q<any>(`SELECT e.id, e.missao_id, e.em, e.tipo, e.agente, e.dados, e.conta FROM atlas.eventos e
-         WHERE e.em > now() - make_interval(days => $1) AND e.tipo IN ('ferramenta','resultado','aprovacao','intervencao','subagente') ORDER BY e.id`, [dias]);
+         WHERE e.em > now() - make_interval(days => $1) AND e.tipo IN ('ferramenta','resultado','aprovacao','intervencao','subagente','pedido') ORDER BY e.id`, [dias]);
       const titulos = new Map((await q<any>(`SELECT id, titulo FROM atlas.missoes WHERE criada_em > now() - make_interval(days => $1 + 1)`, [dias])).map((m) => [Number(m.id), m.titulo]));
       const tipo = url.searchParams.get("tipo"), agente = url.searchParams.get("agente"), busca = (url.searchParams.get("busca") ?? "").toLowerCase();
       let itens = montarTrilha(evs).filter((i) => (!tipo || i.tipo === tipo) && (!agente || i.agente === agente)
