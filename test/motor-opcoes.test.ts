@@ -81,3 +81,34 @@ test("MCPs liberados do usuário entram na missão; desligar ainda vale sobre el
   assert.deepEqual(Object.keys(op.mcpServers).sort(), ["atlas", "db", "grafana"]);
   assert.equal(op.strictMcpConfig, true);
 });
+
+test("permitir sempre: só a regra do pedido é gravada; o resto vale na missão, e aceitar edições não vem de carona num comando", async () => {
+  // O que o Claude Code sugere para um "touch x": a regra, mais a pasta e o modo, estes só para a sessão.
+  const sug = [
+    { type: "addRules", rules: [{ toolName: "Bash", ruleContent: "touch x" }], behavior: "allow", destination: "localSettings" },
+    { type: "addDirectories", directories: ["/w/copia"], destination: "session" },
+    { type: "setMode", mode: "acceptEdits", destination: "session" },
+  ];
+  const vistos: any[] = [];
+  const com = (extra: any) => opcoesDaMissao({ ...o, podeAceitarEdicoes: true, ...extra, pedirPermissao: async (p: any) => { vistos.push(p.sugestoes); return { decisao: "sempre" }; } }, ctx) as any;
+  const r = await com({}).canUseTool("Bash", { command: "touch x" }, { suggestions: sug });
+  assert.deepEqual(r.updatedPermissions.map((s: any) => [s.type, s.destination]), [["addRules", "localSettings"], ["addDirectories", "session"]]);
+  assert.deepEqual(vistos[0], r.updatedPermissions, "o cartão mostra exatamente o que será aplicado");
+  const e = await com({}).canUseTool("Edit", { file_path: "/w/a" }, { suggestions: [sug[2]] });
+  assert.deepEqual(e.updatedPermissions, [{ type: "setMode", mode: "acceptEdits", destination: "session" }]);
+});
+
+test("agente com teto abaixo de aceitar edições: a sugestão nem aparece no cartão", async () => {
+  const vistos: any[] = [];
+  const op: any = opcoesDaMissao({ ...o, podeAceitarEdicoes: false, pedirPermissao: async (p: any) => { vistos.push(p.sugestoes); return { decisao: "sempre" }; } }, ctx);
+  const r = await op.canUseTool("Edit", { file_path: "/w/a" }, { suggestions: [{ type: "setMode", mode: "acceptEdits", destination: "session" }] });
+  assert.deepEqual(vistos, [[]]);
+  assert.equal(r.updatedPermissions, undefined);
+});
+
+test("caminho bloqueado: só vai ao cartão como 'fora da pasta' quando está mesmo fora", async () => {
+  const vistos: any[] = [];
+  const op: any = opcoesDaMissao({ ...o, pedirPermissao: async (p: any) => { vistos.push(p.caminhoBloqueado); return { decisao: "negar" }; } }, ctx);
+  for (const c of ["/w/cliente-a/x.txt", "/w/cliente-a", "/w/cliente-ab/x", "/etc/hosts", "/w/cliente-a/../b", undefined]) await op.canUseTool("Bash", { command: "x" }, { blockedPath: c });
+  assert.deepEqual(vistos, [null, null, "/w/cliente-ab/x", "/etc/hosts", "/w/cliente-a/../b", null]);
+});

@@ -3,7 +3,7 @@
  * Aqui o operador aprova ou nega o portão, intervém no meio, interrompe e assume no
  * terminal (quando o motor permite).
  */
-import { efeitoDoSempre } from "../permissao-logica.ts";
+import { opcaoSempre } from "../permissao-logica.ts";
 import { useEffect, useRef, useState } from "react";
 import { linkChamado } from "../chamados.ts";
 import { core, postar, useDados, useTransmissao, webSe, sobre, BASE, type Evento } from "../api.ts";
@@ -196,7 +196,7 @@ export function Aprovacao({ a, aoDecidir }: { a: any; aoDecidir?: () => void }) 
   };
   const prod = a.classe === "prod" || a.classe === "fora do inventário";
   const harness = a.categoria === "harness";
-  const podeSempre = harness && Array.isArray(a.sugestoes) && a.sugestoes.length > 0;
+  const sempre = opcaoSempre(a);
   if (a.ferramenta === "plano") return (
     <div className="aprovacao" style={{ marginBottom: 8 }}>
       <h4>Plano para aprovar{a.missao_titulo ? ` · missão ${a.missao_id}: ${a.missao_titulo}` : ""}</h4>
@@ -220,12 +220,12 @@ export function Aprovacao({ a, aoDecidir }: { a: any; aoDecidir?: () => void }) 
       <div className="aprovacao-botoes">
         <input value={obs} onChange={(e) => setObs(e.target.value)} placeholder="observação (opcional)" aria-label="observação" />
         <button className="pilula" style={{ ["--cor" as any]: "var(--ok)" }} disabled={enviando} onClick={() => decidir("aprovar")}>{harness ? "permitir uma vez" : "aprovar"}</button>
-        {podeSempre && <button className="pilula" style={{ ["--cor" as any]: COR.saude }} disabled={enviando} onClick={() => decidir("sempre")}
-          aria-describedby={`sempre-${a.id}`}>permitir sempre neste pacote</button>}
+        {sempre && <button className="pilula" style={{ ["--cor" as any]: COR.saude }} disabled={enviando} onClick={() => decidir("sempre")}
+          aria-describedby={`sempre-${a.id}`}>{sempre.botao}</button>}
         <button className="pilula" style={{ ["--cor" as any]: COR.alerta }} disabled={enviando} onClick={() => decidir("negar")}>negar</button>
       </div>
-      {podeSempre && <div id={`sempre-${a.id}`} className="pequeno fraco explica-sempre">
-        "Permitir sempre" <b>{efeitoDoSempre(a.sugestoes)}</b>. Fica gravado no arquivo .claude/settings.local.json da pasta do pacote e vale para as próximas missões e para o Claude Code no seu terminal. Para desfazer, apague a regra nesse arquivo.
+      {sempre && <div id={`sempre-${a.id}`} className="pequeno fraco explica-sempre">
+        "{sempre.botao[0].toUpperCase() + sempre.botao.slice(1)}" <b>{sempre.efeito}</b>. {sempre.alcance}
       </div>}
     </div>
   );

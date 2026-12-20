@@ -16,7 +16,8 @@ import { useAnexos, AnexosEnviados, ACEITOS } from "../anexos.tsx";
 import { montarConversa, deveEnviar, tetoDaCaixa, estaCompondo, type ItemConversa } from "../conversa-logica.ts";
 import { useArroba } from "../arroba-caixa.tsx";
 import { rolador } from "../rolagem.ts";
-import { noFim } from "../layout-logica.ts";
+import { acompanhaConversa } from "../layout-logica.ts";
+import { teclasDoCartao } from "../permissao-logica.ts";
 import { useAvatares } from "../Tripulacao.tsx";
 import { CopiaDaMissao } from "../Entregas.tsx";
 import { AUTONOMIAS } from "../../../src/core/autonomia.ts";
@@ -87,7 +88,9 @@ export function Conversa({ d, eventos, recarregar }: { d: any; eventos: Evento[]
   const fio = useRef<HTMLDivElement>(null);
 
   useAtividade(id, (a) => setAtividade({ fase: a.fase, ferramenta: a.ferramenta, texto: a.fase === "falando" ? a.texto : undefined }));
-  useEffect(() => { if (!viva) setAtividade(null); }, [viva]);
+  // Com o plano pronto não há agente trabalhando, embora a missão siga aberta: o texto ao vivo não pode ficar para trás.
+  const semAgente = !viva || d.fase === "plano-pronto";
+  useEffect(() => { if (semAgente) setAtividade(null); }, [semAgente]);
   useEffect(() => { if (!viva) return; const t = setInterval(() => setAgora(Date.now()), 1000); return () => clearInterval(t); }, [viva]);
 
   const itens = useMemo(() => montarConversa(eventos, {
@@ -99,7 +102,7 @@ export function Conversa({ d, eventos, recarregar }: { d: any; eventos: Evento[]
 
   // Abre no fim da conversa, como o terminal, e acompanha enquanto você estiver no fim. Vai até o fim da rolagem,
   // não até a última linha: a caixa de texto fica presa embaixo e cobriria os botões do pedido e a resposta.
-  const abriu = useRef(false), acompanha = useRef(true);
+  const abriu = useRef(false), acompanha = useRef(true), topo = useRef(0);
   const irAoFim = () => { const c = rolador(); acompanha.current = true; c.scrollTo({ top: c.scrollHeight, behavior: "instant" }); };
   useEffect(() => {
     // A Ponte volta ao topo quando troca de tela (efeito do pai, que roda depois): rola depois dele.
@@ -108,7 +111,7 @@ export function Conversa({ d, eventos, recarregar }: { d: any; eventos: Evento[]
     setTimeout(irAoFim, 120);
   }, [itens.length]);
   useEffect(() => {
-    const aoRolar = () => { acompanha.current = noFim(rolador()); };
+    const aoRolar = () => { const c = rolador(); acompanha.current = acompanhaConversa(acompanha.current, topo.current, c); topo.current = c.scrollTop; };
     document.addEventListener("scroll", aoRolar, { capture: true, passive: true });
     // Qualquer crescimento conta: mensagem nova, cartão, texto ao vivo, markdown que assentou depois.
     const obs = new ResizeObserver(() => { if (abriu.current && acompanha.current) irAoFim(); });
@@ -224,13 +227,13 @@ export function Conversa({ d, eventos, recarregar }: { d: any; eventos: Evento[]
           if (i.tipo === "aviso") return <div key={i.chave} className="cv-aviso">{i.texto}</div>;
           // permissão: pendente vira o cartão; decidida, uma linha
           const a = pendentes.find((x) => Number(x.id) === i.aprovacao);
-          if (a) return <div key={i.chave} className="cv-permissao"><Aprovacao a={a} aoDecidir={recarregar} /><div className="pequeno fraco dica-teclado">teclas: 1 permitir uma vez · 2 sempre · 3 negar</div></div>;
+          if (a) return <div key={i.chave} className="cv-permissao"><Aprovacao a={a} aoDecidir={recarregar} /><div className="pequeno fraco dica-teclado">{teclasDoCartao(a)}</div></div>;
           if (i.estado === "pendente") return null;
-          return <div key={i.chave} className={`cv-linha ${i.estado === "negada" ? "negada" : ""}`}>⚑ {i.estado === "aprovada-sempre" ? "permitido sempre neste pacote" : i.estado === "aprovada" ? "permitido" : i.estado === "negada" ? "negado" : i.estado === "expirada" ? "expirou sem resposta" : i.estado}: {i.resumo}</div>;
+          return <div key={i.chave} className={`cv-linha ${i.estado === "negada" ? "negada" : ""}`}>⚑ {i.estado === "aprovada-sempre" ? (i.alcance === "missao" ? "permitido nesta missão" : "permitido sempre neste pacote") : i.estado === "aprovada" ? "permitido" : i.estado === "negada" ? "negado" : i.estado === "expirada" ? "expirou sem resposta" : i.estado}: {i.resumo}</div>;
         })}
         {pendentes.filter((a) => !naConversa.has(Number(a.id))).map((a) => <div key={`pp${a.id}`} className="cv-permissao"><Aprovacao a={a} aoDecidir={recarregar} /></div>)}
         {d.fase === "plano-pronto" && <div className="cv-permissao"><AprovarPlano missao={d} aoDecidir={recarregar} /></div>}
-        {viva && atividade?.texto && (
+        {!semAgente && atividade?.texto && (
           <div className="cv-msg cv-agente cv-ao-vivo"><img src={avatar(d.agente)} alt="" width={26} height={26} /><div className="cv-balao"><Md texto={atividade.texto} /><span className="cv-cursor">▍</span></div></div>
         )}
         {!viva && chave && blocoJira && <div className="cv-acao"><ComentarioParaPostar missaoId={id} chave={chave} inicial={blocoJira} /></div>}
@@ -262,6 +265,7 @@ export function Conversa({ d, eventos, recarregar }: { d: any; eventos: Evento[]
             aria-label="mensagem para o agente"
             placeholder={viva ? (estreita ? "Instrução para o agente…" : `Mande uma instrução: o agente recebe no meio do trabalho. (${comoEnviar})`)
               : podeContinuar ? `${d.agente === "imediato" ? vt("conversa.responder.copiloto") : "Continue a conversa…"}${estreita ? "" : ` (${comoEnviar} · ${dicaCaixa})`}`
+              : d.capacidades?.retomarNoTerminal ? "Esta missão parou antes de a conversa começar. Inicie outra."
               : estreita ? "Este motor não continua a missão." : "Este motor não continua missões encerradas."}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing || arroba.tecla(e)) return;
