@@ -173,6 +173,7 @@ Planned or partly built. None of this is promised by a date.
 - **macOS and Windows,** most likely through containers. There is no container setup in the repository today.
 - **One-line install** (`curl … | sh`), once the repository is public.
 - **More panels by role.** For architects: architecture decision records, pull requests that touch architecture, and dependencies. For managers: a weekly summary across packages and AI cost.
+- **Taking over a session from another computer.** Today "assumir" opens the terminal or Herdr on the screen of the machine where Atlas runs. The idea is to open it where you are, through Herdr's remote machines or a plain terminal over SSH.
 - **Jira and Linear** as sources for the sprint panel.
 - **Single sign-on and a second factor** at the entrance.
 - **Agents that call each other,** such as the implementer asking the reviewer.

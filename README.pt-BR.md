@@ -173,6 +173,7 @@ Planejado ou pela metade. Nada aqui tem data prometida.
 - **macOS e Windows,** provavelmente por contêineres. Hoje não há nenhuma montagem de contêiner no repositório.
 - **Instalação em uma linha** (`curl … | sh`), quando o repositório for público.
 - **Mais painéis por papel.** Para o arquiteto: registros de decisão de arquitetura, pull requests que tocam a arquitetura e dependências. Para o gerente: um resumo da semana entre pacotes e o custo de IA.
+- **Assumir uma sessão de outro computador.** Hoje o "assumir" abre o terminal ou o Herdr na tela da máquina onde o Atlas roda. A ideia é abrir onde você está, pelas máquinas remotas do Herdr ou por um terminal comum via SSH.
 - **Jira e Linear** como fontes do painel de sprint.
 - **Login único e segundo fator** na entrada.
 - **Agentes que chamam uns aos outros,** como o implementador pedindo ao revisor.
