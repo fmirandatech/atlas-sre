@@ -1,6 +1,6 @@
 /**
  * Define o administrador da entrada pelo terminal (VPS, ou quem prefere não usar a tela).
- *   node src/entrada/admin.ts             pergunta o nome e a senha (a senha não aparece na tela)
+ *   ./criar-admin.sh (na pasta do Atlas)  pergunta o nome e a senha (a senha não aparece na tela)
  * Só cria quando ainda não há nenhuma conta; depois disso, as contas se gerenciam em Configuração › Contas.
  */
 import { createInterface } from "node:readline";
