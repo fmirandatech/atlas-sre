@@ -77,6 +77,9 @@ const SEGURANCA: Record<string, string> = { "x-content-type-options": "nosniff",
 // Cabeçalhos que não atravessam um proxy (RFC 9110 7.6.1).
 const SALTO = new Set(["connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade", "te", "trailer", "proxy-authorization", "proxy-authenticate"]);
 
+/** A página foi aberta por um endereço fora da lista: diz o que houve e como resolver. */
+const ENDERECO_DESCONHECIDO = "esta página foi aberta por um endereço que o Atlas não conhece, e por isso ele não aceita mudanças vindas dela. Abra pelo endereço configurado ou, se este também é seu, acrescente-o em ~/.config/atlas/entrada.env (ATLAS_ENTRADA_ORIGENS_EXTRAS) e rode: systemctl --user restart atlas-entrada";
+
 const local = (e: string) => e === "127.0.0.1" || e === "::1" || e === "localhost";
 
 /** Origens aceitas para escrita: a pública e, com a entrada só na máquina, as duas formas de loopback. Pura. */
@@ -192,7 +195,7 @@ export function criarEntrada(d: DepsEntrada): Server {
       return json(res, 200, preferenciaEfetiva(pr, pac));
     }
     if (m === "GET" && r === "/entrada/estado") return json(res, 200, { primeiro_acesso: !(await d.armazem.haContas()), pela_tela: pelaTela, conectado: !!conta });
-    if (m !== "GET" && !escritaOk(req)) return json(res, 403, { erro: "escrita só pela própria entrada do Atlas" });
+    if (m !== "GET" && !escritaOk(req)) return json(res, 403, { erro: ENDERECO_DESCONHECIDO });
 
     if (m === "POST" && r === "/entrada/login") {
       const b = await lerJson(req);
@@ -276,7 +279,8 @@ export function criarEntrada(d: DepsEntrada): Server {
     return json(res, 404, { erro: "não encontrado" });
   }
 
-  function repassar(req: IncomingMessage, res: ServerResponse, porta: number, caminho: string, id: string, conta: Conta) {
+  function repassar(req: IncomingMessage, res: ServerResponse, porta: number, caminho: string, pacote: PacoteDoRegistro, conta: Conta) {
+    const id = pacote.id;
     const h: Record<string, any> = {};
     for (const [k, v] of Object.entries(req.headers)) {
       if (SALTO.has(k) || k === "cookie" || k === "host" || k.startsWith("x-atlas-") || k === "x-forwarded-for") continue;
@@ -285,6 +289,9 @@ export function criarEntrada(d: DepsEntrada): Server {
     const segredo = d.segredo(id);
     if (!segredo) return json(res, 503, { erro: "este pacote ainda não foi colocado atrás da entrada; use o endereço antigo dele, ou marque atras_da_entrada no registro e reinicie a entrada e o pacote" });
     Object.assign(h, { host: `127.0.0.1:${porta}`, "x-atlas-entrada": segredo, "x-atlas-conta": conta.nome, "x-atlas-base": `/${id}` });
+    // Quem confere o endereço público é a entrada. Conferido, o pedido segue com a origem do próprio pacote, que ele
+    // sempre aceita: mudar o endereço da entrada não exige reiniciar os pacotes. Origem estranha segue como veio.
+    if (origens.has(String(h.origin ?? ""))) h.origin = `http://127.0.0.1:${pacote.porta_web}`;
     const interno = request({ host: "127.0.0.1", port: porta, method: req.method, path: caminho, headers: h }, (r) => {
       const volta: Record<string, any> = {};
       for (const [k, v] of Object.entries(r.headers)) if (!SALTO.has(k) && k !== "set-cookie") volta[k] = v;
@@ -326,12 +333,12 @@ export function criarEntrada(d: DepsEntrada): Server {
       const dest = rotear(bruto, conta, d.registro());
       if (!dest || dest.tipo === "entrada") return json(res, 404, { erro: "não encontrado" });
       if (dest.tipo === "redirecionar") { res.writeHead(302, { location: dest.caminho, ...SEGURANCA }).end(); return; }
-      if (!escritaOk(req)) return json(res, 403, { erro: "escrita só pela própria interface do Atlas" });
+      if (!escritaOk(req)) return json(res, 403, { erro: ENDERECO_DESCONHECIDO });
       if (dest.tipo === "core" && soAdmin(req.method ?? "GET", dest.caminho) && conta.papel !== "admin") {
         return json(res, 403, { erro: "só o administrador muda a configuração e registra pacotes" });
       }
       const porta = dest.tipo === "core" ? dest.pacote.porta_core : dest.pacote.porta_web;
-      repassar(req, res, porta, dest.caminho, dest.pacote.id, conta);
+      repassar(req, res, porta, dest.caminho, dest.pacote, conta);
     } catch (e: any) {
       if (!res.headersSent) json(res, 500, { erro: `erro na entrada: ${e?.message ?? e}` }); else res.destroy();
     }
