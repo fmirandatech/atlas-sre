@@ -18,6 +18,7 @@ test("edição: vale só na missão, e o botão diz isso", () => {
   const s = opcaoSempre(harness([edicoes]))!;
   assert.equal(s.botao, "aceitar edições nesta missão");
   assert.match(s.efeito, /todas as edições de arquivo/);
+  assert.match(s.efeito, /\brm\b/, "o modo do Claude Code também libera comandos de arquivo, inclusive apagar");
   assert.match(s.alcance, /[Nn]ão fica gravado/);
   assert.doesNotMatch(s.alcance, /settings\.local/);
 });
