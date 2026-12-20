@@ -459,7 +459,7 @@ function AbaHistorico() {
 // ---- Assumir a sessão de uma missão --------------------------------------------------------
 
 const MODOS_ASSUMIR = [
-  { id: "herdr", nome: "Herdr", desc: "aba nova no Herdr, no espaço da pasta da missão" },
+  { id: "herdr", nome: "Herdr", desc: "aba nova no Herdr, no espaço da pasta da missão; se ele estiver fechado, o Atlas abre" },
   { id: "terminal", nome: "Terminal", desc: "janela nova do terminal escolhido" },
   { id: "tmux", nome: "tmux", desc: "janela nova numa sessão tmux" },
   { id: "personalizado", nome: "Comando próprio", desc: "qualquer programa: wezterm cli, zellij, um script seu" },
