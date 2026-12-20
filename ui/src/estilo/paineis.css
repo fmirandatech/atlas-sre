@@ -51,8 +51,13 @@ a.linha-lista.clicavel:hover .titulo { color: var(--alerta); }
 .form-tripulante textarea { width: 100%; font-family: var(--mono, monospace); line-height: 1.45; }
 
 .catalogo-tripulacao { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; }
-.cartao-catalogo { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border: 1px solid color-mix(in srgb, var(--brilho) 8%, transparent); border-radius: 10px; }
-.cartao-catalogo > div { flex: 1; }
+/* Emblema com nome e cargo em cima; descrição, limite e botão embaixo, cada um na largura toda.
+   A linha da descrição cresce, para os limites e os botões de uma fileira ficarem alinhados. */
+.cartao-catalogo { display: grid; grid-template-columns: 48px minmax(0, 1fr); grid-template-rows: auto 1fr auto auto; gap: 10px 12px; padding: 12px; border: 1px solid color-mix(in srgb, var(--brilho) 8%, transparent); border-radius: 10px; }
+.cartao-catalogo > .quem { align-self: center; min-width: 0; }
+.cartao-catalogo > .sobre { grid-column: 1 / -1; }
+.cartao-catalogo > .limite { grid-column: 1 / -1; }
+.cartao-catalogo > .acao { grid-column: 1 / -1; display: flex; justify-content: flex-end; align-items: center; }
 
 /* Iniciativas da tripulação na Ponte. */
 .iniciativas { display: grid; gap: 8px; }

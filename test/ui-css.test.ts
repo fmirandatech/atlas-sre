@@ -120,3 +120,14 @@ test("Missões: a caixa de nova missão não gruda e a lista só rola por dentro
   assert.match(rolam[0].media, /min-width:\s*1200px/);
   assert.match(rolam[0].media, /min-height:\s*900px/);
 });
+
+// Catálogo de agentes: com o texto entre o emblema e o botão, sobravam uns 90px para ele num cartão de 290px.
+test("catálogo da equipe: a descrição e o botão têm a própria linha, na largura toda do cartão", () => {
+  const css = readFileSync(join(UI, "estilo", "paineis.css"), "utf8");
+  const corpo = (seletor: string) => regrasDe(css, seletor).filter((r) => r.seletor === seletor).map((r) => r.corpo).join(";");
+  assert.match(corpo(".cartao-catalogo"), /display\s*:\s*grid/);
+  for (const parte of [".sobre", ".limite", ".acao"]) assert.match(corpo(`.cartao-catalogo > ${parte}`), /grid-column\s*:\s*1 \/ -1/, parte);
+  const tela = readFileSync(join(UI, "telas", "EstacaoTripulacao.tsx"), "utf8");
+  const cartao = tela.slice(tela.indexOf('className="cartao-catalogo"'), tela.indexOf('className="cartao-catalogo"') + 1600);
+  for (const classe of ["quem", "pequeno sobre", "pequeno fraco limite", "acao"]) assert.ok(cartao.includes(`className="${classe}"`), classe);
+});
