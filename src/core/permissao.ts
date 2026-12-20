@@ -4,6 +4,7 @@
  */
 import type { PedidoPermissao, RespostaPermissao } from "./motor.ts";
 import { textoDoPedido } from "./harness.ts";
+import { comConta } from "./conta-atual.ts";
 
 type Q = <T = any>(sql: string, params?: any[]) => Promise<T[]>;
 /** Sem prazo: como o Claude Code no terminal, o pedido espera o operador (ou a missão ser interrompida). */
@@ -15,6 +16,9 @@ export function respostaDaAprovacao(a: { estado: string; sempre?: boolean | null
   return { decisao: "negar", motivo: "ninguém respondeu a tempo", expirou: true };
 }
 
+/** O harness manda esta frase quando não há motivo a dar: no cartão, só repetiria o título, em inglês. */
+const MOTIVO_VAZIO = /^this command requires approval\.?$/i;
+
 /** O título do cartão: o texto do harness; sem ele, uma frase a partir do pedido. Pura. */
 export function resumoDoPedido(p: Pick<PedidoPermissao, "nome" | "entrada" | "titulo" | "motivo">): string {
   const e = p.entrada ?? {};
@@ -24,7 +28,7 @@ export function resumoDoPedido(p: Pick<PedidoPermissao, "nome" | "entrada" | "ti
       : p.nome === "Read" ? `quer ler ${e.file_path ?? "um arquivo"}`
       : p.nome === "WebFetch" ? `quer abrir ${e.url ?? "uma página"}`
       : `quer usar ${p.nome}`);
-  return (base.slice(0, 500) + (p.motivo ? ` (${p.motivo.slice(0, 300)})` : ""));
+  return (base.slice(0, 500) + (p.motivo && !MOTIVO_VAZIO.test(p.motivo.trim()) ? ` (${p.motivo.slice(0, 300)})` : ""));
 }
 
 export async function esperarDecisao(q: Q, id: number, o: { prazoMs?: number; intervaloMs?: number; sinal?: AbortSignal } = {}): Promise<RespostaPermissao> {
@@ -56,6 +60,9 @@ export async function pedirPermissaoAoOperador(q: Q, missaoId: number, agente: s
   const r = await esperarDecisao(q, Number(a.id), { sinal: p.sinal });
   // Expirou ou a missão parou: não foi o operador quem negou.
   const estado = r.expirou ? "expirada" : r.decisao === "negar" ? "negada" : r.decisao === "sempre" ? "aprovada-sempre" : "aprovada";
-  await evento("aprovacao", { id: Number(a.id), estado, ferramenta: p.nome, resumo, observacao: r.motivo ?? null }, r.expirou ? "atlas" : "operador");
+  // A missão roda sem conta (a fila não herda quem pediu): quem respondeu está no cartão.
+  const [decidida] = await q<any>(`SELECT conta FROM atlas.aprovacoes WHERE id=$1`, [Number(a.id)]);
+  await comConta(decidida?.conta ?? null, () =>
+    evento("aprovacao", { id: Number(a.id), estado, ferramenta: p.nome, resumo, observacao: r.motivo ?? null }, r.expirou ? "atlas" : "operador"));
   return r;
 }

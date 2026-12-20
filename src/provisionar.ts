@@ -218,7 +218,7 @@ export async function provisionar(id: string, opts: Opcoes = {}): Promise<void> 
 
     if (opts.instalar !== false) {
       passo = "serviços do pacote";
-      execFileSync(process.execPath, [join(config.root, "src", "instalar.ts"), "--sem-build", "--sem-banco", "--ativar"], { env: comoPacote, stdio: ["ignore", "inherit", "inherit"], timeout: 180000 });
+      execFileSync(process.execPath, [join(config.root, "src", "instalar.ts"), "--sem-build", "--sem-banco", "--sobrescrever", "--ativar"], { env: comoPacote, stdio: ["ignore", "inherit", "inherit"], timeout: 180000 });
       estado(passo, true);
     }
     estado("no ar", true);

@@ -5,11 +5,12 @@ import { textoDoEstado, passosDaAtivacao, ativacaoTerminou } from "../ui/src/pac
 const p = { id: "cliente-b", nome: "Cliente B", banco: "atlas_cliente_b", porta_web: 8808, pasta: "/w/b" };
 
 test("passosDaAtivacao diz o banco, o usuário, os serviços e o endereço", () => {
-  const t = passosDaAtivacao(p).join("\n");
+  const t = passosDaAtivacao(p, "http://localhost:8780/cliente-b/").join("\n");
   assert.match(t, /banco atlas_cliente_b/);
   assert.match(t, /usuário atlas_cliente_b/);
   assert.match(t, /atlas-core@cliente-b/);
-  assert.match(t, /http:\/\/127\.0\.0\.1:8808/);
+  assert.match(t, /em http:\/\/localhost:8780\/cliente-b\/\./);
+  assert.doesNotMatch(t, /8808/, "atrás da entrada, a porta interna não abre");
 });
 
 test("textoDoEstado: no ar, parado, ativando e falha com o passo", () => {

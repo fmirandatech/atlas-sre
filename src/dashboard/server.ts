@@ -7,6 +7,7 @@
  * sistema nenhum — mesma invariante do painel do plantão. Não há autenticação
  * porque não há superfície para expor.
  */
+import { encerrarNosSinais } from "../encerrar.ts";
 import { escritaPermitida, hostPermitido, guardaDaEntrada, origensProprias, injetarBase, injetarConta, contaDaEntrada, pacotesVisiveis } from "./origem.ts";
 import { segredoPreguicoso } from "../entrada/segredo.ts";
 import { createServer } from "node:http";
@@ -352,8 +353,4 @@ server.listen(config.dashboard.port, config.dashboard.host, () => {
   console.log(`atlas painel em http://${config.dashboard.host}:${config.dashboard.port}`);
 });
 
-for (const sinal of ["SIGINT", "SIGTERM"] as const) {
-  process.on(sinal, () => {
-    server.close(() => void pool.end().then(() => process.exit(0)));
-  });
-}
+encerrarNosSinais(server, () => pool.end());

@@ -12,7 +12,7 @@
  *   --path P           PATH das units (padrão: pasta deste node + ~/.local/bin + sistema)
  *   --sem-build        não roda npm ci nem o build da ponte
  *   --sem-banco        não aplica o schema
- *   --sobrescrever     troca units que já existem com conteúdo diferente
+ *   --sobrescrever     troca units que já existem com conteúdo diferente (a anterior fica em <unit>.antes)
  *
  * Passos:
  *   1. arquivos de configuração que faltam (atlas.config.yaml, config.env, secrets.env), a partir de deploy/;
@@ -154,7 +154,11 @@ for (const [nome, t] of Object.entries(units).sort()) {
   if (atual !== null && !flag("--sobrescrever")) { diferentes++; log(`DIFERENTE, mantida: ${alvo} (use --sobrescrever)`); continue; }
   novas++;
   log(`${atual === null ? "nova" : "trocada"}: ${alvo}`);
-  if (!VER) { mkdirSync(DESTINO, { recursive: true }); writeFileSync(alvo, conteudo); }
+  if (!VER) {
+    mkdirSync(DESTINO, { recursive: true });
+    if (atual !== null) writeFileSync(`${alvo}.antes`, atual);
+    writeFileSync(alvo, conteudo);
+  }
 }
 log(`units: ${novas} gravada(s), ${iguais} já iguais, ${diferentes} diferente(s) mantida(s)`);
 

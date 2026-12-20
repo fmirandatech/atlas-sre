@@ -35,6 +35,18 @@ O instalador diz o que faz em cada etapa:
 
 No fim, ele mostra `Pronto. Abra http://localhost:8780`. Rodar o `./instalar.sh` de novo é seguro: ele confere o que já existe e continua de onde parou.
 
+## Atualizar
+Na pasta do Atlas:
+```bash
+git pull
+./instalar.sh
+```
+O instalador atualiza as dependências, a interface, os serviços e o banco de cada pacote ligado, e reinicia tudo com o código novo. As suas contas, missões, pacotes e configurações ficam como estão. Se houver missão em andamento, ele para antes e avisa, para não interromper o agente.
+
+Os arquivos dos serviços em `~/.config/systemd/user/atlas-*` são do instalador: quando um muda, a versão anterior fica ao lado, com `.antes` no nome. Para ajustar um serviço sem perder o ajuste na próxima atualização, use `systemctl --user edit <serviço>`.
+
+Se você instalar numa pasta nova no lugar da antiga, copie antes o `atlas.config.yaml` e o `config.env` da pasta antiga para a nova: as escolhas desta instalação ficam neles.
+
 ## Primeiro acesso
 Em `http://localhost:8780`:
 1. **Crie a sua conta.** A primeira é a do administrador. A senha precisa de pelo menos 12 caracteres.
