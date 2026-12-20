@@ -21,6 +21,15 @@ function classificar(nome: string, e: any): { tipo: TipoTrilha; detalhe: string;
   return { tipo: "ferramenta", detalhe: JSON.stringify(e ?? {}).slice(0, 300) };
 }
 
+/** O pedido de missão entre pacotes numa frase: na origem, o que foi aberto; no destino, de onde veio. */
+export function textoEntrePacotes(d: any): string {
+  const para = `para ${d.agente_nome ?? d.agente} (@${d.agente}), no modo: ${d.modo_nome ?? d.modo}; aprovação ${d.aprovacao}`;
+  const o = d.origem ?? {};
+  return d.sentido === "enviado"
+    ? `abriu a missão ${d.missao} no pacote ${d.pacote_nome ?? d.pacote} (${d.pacote}), ${para}`
+    : `aberta a pedido do pacote ${o.pacote_nome ?? o.pacote} (${o.pacote})${o.missao ? `, missão ${o.missao}` : ""}, ${para}`;
+}
+
 export function montarTrilha(eventos: any[]): ItemTrilha[] {
   const out: ItemTrilha[] = [];
   const porId = new Map<string, ItemTrilha>();
@@ -52,11 +61,7 @@ export function montarTrilha(eventos: any[]): ItemTrilha[] {
     } else if (ev.tipo === "intervencao") {
       out.push({ ...base, tipo: "operador", ferramenta: "", detalhe: String(d.texto ?? "").slice(0, 2000) });
     } else if (ev.tipo === "pedido") {
-      const para = `para ${d.agente_nome ?? d.agente} (@${d.agente}), no modo: ${d.modo_nome ?? d.modo}; aprovação ${d.aprovacao}`;
-      const o = d.origem ?? {};
-      out.push({ ...base, tipo: "pedido", ferramenta: "", detalhe: d.sentido === "enviado"
-        ? `abriu a missão ${d.missao} no pacote ${d.pacote_nome ?? d.pacote} (${d.pacote}), ${para}`
-        : `aberta a pedido do pacote ${o.pacote_nome ?? o.pacote} (${o.pacote})${o.missao ? `, missão ${o.missao}` : ""}, ${para}` });
+      out.push({ ...base, tipo: "pedido", ferramenta: "", detalhe: textoEntrePacotes(d) });
     } else if (ev.tipo === "subagente") {
       out.push({ ...base, tipo: "subagente", ferramenta: String(d.nome ?? ""), detalhe: `${d.fase === "inicio" ? "começou" : "terminou"}: ${d.tarefa ?? d.resumo ?? ""}`.slice(0, 600) });
     }
