@@ -45,3 +45,30 @@ test("quem precisa criar o administrador pelo terminal recebe o comando que func
     assert.match(t, /\.\/criar-admin\.sh/, arq);
   }
 });
+
+// Atualizar é rodar o instalador de novo: o que já estava no ar precisa passar a usar o código novo.
+test("atualização: units trocadas, todos os pacotes ligados provisionados e reiniciados, falha com mensagem", () => {
+  const sh = ler("instalar.sh");
+  assert.match(sh, /src\/instalar\.ts --sem-build --sem-banco --sobrescrever/);
+  assert.match(ler("src/provisionar.ts"), /"--sem-banco", "--sobrescrever", "--ativar"/);
+  // Um "systemctl start" que falha não pode encerrar o script calado (set -e): quem explica é o falha.
+  for (const l of sh.split("\n").filter((x) => /systemctl --user start atlas-provisionar/.test(x))) assert.match(l, /\|\| true/, l);
+  assert.match(sh, /for ID in \$\(pacotes_ligados\)/);
+  assert.match(sh, /systemctl --user restart "atlas-core@\$1" "atlas-web@\$1"/);
+});
+
+test("atualização: com missão em andamento, o instalador para antes de trocar o código e os serviços", () => {
+  const sh = ler("instalar.sh");
+  const confere = sh.indexOf("missoes_em_andamento \"$ID\""), troca = sh.indexOf('"$NPM" ci');
+  assert.ok(confere > 0 && confere < troca);
+});
+
+test("pacotes_ligados: só os que têm credencial e serviço ligado; nunca o administrador nem a entrada", () => {
+  const sh = ler("instalar.sh"), casa = mkdtempSync(join(tmpdir(), "atlas-lig-"));
+  const funcao = sh.slice(sh.indexOf("pacotes_ligados() {"), sh.indexOf("\n}\n", sh.indexOf("pacotes_ligados() {")) + 3);
+  for (const id of ["admin", "entrada", "atlas", "loja", "desligado"]) writeFileSync(join(casa, `secrets-${id}.env`), "");
+  writeFileSync(join(casa, "secrets.env"), "");
+  const falso = 'systemctl() { case "$4" in *desligado*) return 1;; *) return 0;; esac; }';
+  const saida = execFileSync("sh", ["-euc", `CFG=${casa}\n${falso}\n${funcao}\npacotes_ligados`], { encoding: "utf8" });
+  assert.deepEqual(saida.trim().split(/\s+/), ["atlas", "loja"]);
+});

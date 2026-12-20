@@ -8,7 +8,7 @@ O caminho recomendado para instalar é o `./instalar.sh` da raiz, descrito em `d
 - **`atlas-provisionar@<id>.service`**: roda uma vez para cada pacote. Cria o usuário e o banco do Postgres do pacote, grava a credencial dele em `~/.config/atlas/secrets-<id>.env`, aplica o schema e liga os serviços do pacote. É o único que lê a credencial de administração do banco (`~/.config/atlas/secrets-admin.env`).
 - **`atlas-executor@<id>`** e os serviços agendados de cada pacote: ficam instalados, mas desligados, até você ligar.
 
-Os arquivos de `deploy/` são modelos. Quem os preenche (caminho do Node, raiz do Atlas, `PATH`) e grava em `~/.config/systemd/user` é o `node src/instalar.ts`, que não liga nada sozinho e não troca um arquivo diferente sem `--sobrescrever`. Use `node src/instalar.ts --ver` para ver o que ele faria.
+Os arquivos de `deploy/` são modelos. Quem os preenche (caminho do Node, raiz do Atlas, `PATH`) e grava em `~/.config/systemd/user` é o `node src/instalar.ts`, que não liga nada sozinho e não troca um arquivo diferente sem `--sobrescrever` (o `./instalar.sh` usa essa opção, e a versão anterior fica em `.antes`). Use `node src/instalar.ts --ver` para ver o que ele faria.
 
 ## Fazer à mão o que o `instalar.sh` faz
 Com o Node 24, o Postgres ligado e um usuário de administração do banco gravado em `~/.config/atlas/secrets-admin.env` (`ATLAS_DB_ADMIN_USER` e `ATLAS_DB_ADMIN_PASSWORD`, permissão 600):

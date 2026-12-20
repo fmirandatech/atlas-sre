@@ -9,6 +9,7 @@ import { lerRegistro } from "../registro.ts";
 import * as c from "./contas.ts";
 import { abrirBanco } from "./banco.ts";
 import { segredoDoPacote } from "./segredo.ts";
+import { encerrarNosSinais } from "../encerrar.ts";
 import { criarEntrada, origensExtras, type Armazem } from "./server.ts";
 
 const ORIGEM = (process.env.ATLAS_ENTRADA_ORIGEM || "http://localhost:8780").replace(/\/+$/, "");
@@ -59,4 +60,4 @@ const server = criarEntrada({ onboarding, temaDasPaginas,
   segredo: (id) => { const p = registro().find((r) => r.id === id); return p?.atras_da_entrada ? segredoDoPacote(id, true) : segredoDoPacote(id, false); },
 });
 server.listen(PORTA, ENDERECO, () => console.log(`atlas-entrada em http://${ENDERECO}:${PORTA} (origem pública ${ORIGEM})`));
-for (const s of ["SIGINT", "SIGTERM"] as const) process.on(s, () => server.close(() => void fechar().then(() => process.exit(0))));
+encerrarNosSinais(server, fechar);

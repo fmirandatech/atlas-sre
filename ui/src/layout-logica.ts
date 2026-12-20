@@ -51,6 +51,11 @@ export function colunasPara(largura: number, min: number, max: number, vao = 0):
   return Math.max(1, Math.min(max, n));
 }
 
+/** Quem está lendo está no fim da conversa (com uma folga)? Só então a tela acompanha o que chega. */
+export function noFim(c: { scrollTop: number; scrollHeight: number; clientHeight: number }, folga = 80): boolean {
+  return c.scrollHeight - c.scrollTop - c.clientHeight <= folga;
+}
+
 export interface Retangulo { left: number; top: number; width: number; height: number }
 
 /**

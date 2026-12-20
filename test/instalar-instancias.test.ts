@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pastaDeSegredos } from "./fixtures/segredos.ts";
@@ -50,4 +50,17 @@ test("entrada única: unit própria sem ATLAS_PACOTE; core e web leem o entrada.
   assert.match(e, /src\/entrada\/main\.ts/);
   for (const n of ["atlas-core@.service", "atlas-web@.service"])
     assert.match(readFileSync(join(destino, n), "utf8"), /EnvironmentFile=-%h\/\.config\/atlas\/entrada\.env/, n);
+});
+
+test("atualização: com --sobrescrever a unit antiga é trocada e fica uma cópia; sem ele, é mantida", () => {
+  const d = join(tmp, "units-antigas"), alvo = join(d, "atlas-entrada.service"), antiga = "[Service]\nExecStart=/pasta/antiga\n";
+  mkdirSync(d); writeFileSync(alvo, antiga);
+  const rodar = (...extra: string[]) => execFileSync(process.execPath, ["src/instalar.ts", "--sem-build", "--sem-banco", "--destino", d, ...extra], {
+    cwd: RAIZ, env: { ...process.env, ATLAS_PACOTES: "", ATLAS_REGISTRO: reg, ATLAS_SEGREDOS_DIR: SEG, ATLAS_PACOTE: "decl" }, encoding: "utf8" });
+  rodar();
+  assert.equal(readFileSync(alvo, "utf8"), antiga);
+  rodar("--sobrescrever");
+  assert.ok(readFileSync(alvo, "utf8").includes(join(RAIZ, "src", "entrada", "main.ts")));
+  assert.equal(readFileSync(`${alvo}.antes`, "utf8"), antiga);
+  assert.equal(readdirSync(d).filter((n) => n.endsWith(".antes")).length, 1, "cópia só do que mudou");
 });
