@@ -32,6 +32,17 @@ missoes_em_andamento() {
   sudo -u postgres psql -XAtq -d "$BANCO" -c "SELECT count(*) FROM atlas.missoes WHERE estado IN ('rodando','aguardando') AND fase IS DISTINCT FROM 'plano-pronto'" 2>/dev/null || echo 0
 }
 
+# Baixa para um arquivo e só então roda: com o download direto no sh, a falha da rede passaria calada. Três tentativas.
+instalar_mise() {
+  ARQ=$(mktemp); N=1
+  until curl -fsSL -m 60 -o "$ARQ" https://mise.run 2>>"$LOG"; do
+    [ $N -lt 3 ] || { rm -f "$ARQ"; falha "não consegui baixar o mise (https://mise.run), que instala o Node." "Confira a internet desta máquina. O erro está em $LOG."; }
+    N=$((N + 1)); ok "a rede falhou; tentando de novo ($N de 3)"; sleep 3
+  done
+  sh "$ARQ" >>"$LOG" 2>&1 || { rm -f "$ARQ"; falha "o instalador do mise falhou." "Veja o que ele disse em $LOG, ou instale à mão: https://mise.jdx.dev"; }
+  rm -f "$ARQ"
+}
+
 # ---------------------------------------------------------------------------------------------
 passo "Conferindo a máquina"
 [ "$(uname -s)" = "Linux" ] || falha "por enquanto o instalador é só para Linux." "macOS e Windows ainda não são atendidos. Veja o roteiro: https://github.com/fmirandatech/atlas-sre/blob/main/README.pt-BR.md#roteiro"
@@ -48,9 +59,9 @@ passo "Node 24 (pelo mise, só para o seu usuário)"
 export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
 if ! command -v mise >/dev/null 2>&1; then
   ok "instalando o mise em ~/.local/bin"
-  curl -fsSL https://mise.run | sh >/dev/null 2>&1 || falha "não consegui instalar o mise." "Veja https://mise.jdx.dev para instalar à mão."
+  instalar_mise
 fi
-mise install -q node@24 >/dev/null 2>&1 || falha "não consegui instalar o Node 24 pelo mise."
+mise install -q node@24 >"$LOG" 2>&1 || falha "não consegui instalar o Node 24 pelo mise." "Veja o que ele disse em $LOG. Se foi a rede, é só rodar de novo."
 NODE="$(mise where node@24)/bin/node"
 NPM="$(mise where node@24)/bin/npm"
 export NPM_CONFIG_UPDATE_NOTIFIER=false   # o aviso de versão nova do npm não é do instalador

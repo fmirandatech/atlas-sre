@@ -56,6 +56,14 @@ export function noFim(c: { scrollTop: number; scrollHeight: number; clientHeight
   return c.scrollHeight - c.scrollTop - c.clientHeight <= folga;
 }
 
+/**
+ * A conversa continua presa ao fim depois deste evento de rolagem? Só subir solta: com duas mensagens juntas, o
+ * evento da primeira chega quando a segunda já cresceu a página, e estar longe do fim não quer dizer que a pessoa saiu dele.
+ */
+export function acompanhaConversa(antes: boolean, topoAntes: number, c: { scrollTop: number; scrollHeight: number; clientHeight: number }): boolean {
+  return noFim(c) || (antes && c.scrollTop >= topoAntes);
+}
+
 export interface Retangulo { left: number; top: number; width: number; height: number }
 
 /**

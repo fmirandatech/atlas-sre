@@ -72,3 +72,26 @@ test("pacotes_ligados: só os que têm credencial e serviço ligado; nunca o adm
   const saida = execFileSync("sh", ["-euc", `CFG=${casa}\n${falso}\n${funcao}\npacotes_ligados`], { encoding: "utf8" });
   assert.deepEqual(saida.trim().split(/\s+/), ["atlas", "loja"]);
 });
+
+// "curl | sh" esconde a falha do curl: o sh recebe nada, sai com sucesso, e o erro aparecia depois, como se fosse do Node.
+test("instalar_mise: tenta de novo quando a rede falha; se não baixar, diz que foi o download; não roda arquivo pela metade", () => {
+  const sh = ler("instalar.sh"), ini = sh.indexOf("instalar_mise() {");
+  assert.ok(ini > 0);
+  assert.doesNotMatch(sh, /curl[^\n]*\|\s*sh\b/);
+  const funcao = sh.slice(ini, sh.indexOf("\n}\n", ini) + 3);
+  const rodar = (curl: string) => {
+    const casa = mkdtempSync(join(tmpdir(), "atlas-mise-"));
+    const script = `LOG=${casa}/log\nfalha() { echo "FALHA: $1 | $2"; exit 1; }\nok() { :; }\nsleep() { :; }\ncurl() { echo x >> ${casa}/tentativas; ${curl}; }\n${funcao}\ninstalar_mise && echo INSTALOU`;
+    let saida = ""; try { saida = execFileSync("sh", ["-euc", script], { encoding: "utf8", env: { ...process.env, TMPDIR: casa } }); } catch (e: any) { saida = String(e.stdout); }
+    return { saida, tentativas: readFileSync(join(casa, "tentativas"), "utf8").trim().split("\n").length };
+  };
+  // curl -o <arquivo>: o arquivo é o argumento depois de -o.
+  const grava = (texto: string) => `while [ "$1" != -o ]; do shift; done; printf '%s\\n' '${texto}' > "$2"`;
+  const semRede = rodar("return 7");
+  assert.equal(semRede.tentativas, 3);
+  assert.match(semRede.saida, /FALHA: não consegui baixar o mise.*\| .*internet/);
+  const volta = rodar(`[ "$(wc -l < "\${TMPDIR}/tentativas")" -ge 2 ] || return 7; ${grava("exit 0")}`);
+  assert.equal(volta.tentativas, 2);
+  assert.match(volta.saida, /INSTALOU/);
+  assert.match(rodar(grava("exit 3")).saida, /FALHA: o instalador do mise falhou/);
+});

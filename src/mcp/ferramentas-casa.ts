@@ -11,7 +11,7 @@ import { registrarPacote, ativarPacote, estadoDaAtivacao } from "../core/registr
 import { sugerirPacote } from "../core/sugestao.ts";
 import { catalogo, adicionarDoCatalogo, gravarAgente, validarAgente, tripulacaoDoPapel, idsDaTripulacao } from "../core/tripulacao.ts";
 import { editarPacoteYaml, mcpDesligados, gravarDesligados, mcpLiberados, gravarLiberados, BOARDS } from "../core/pacote-yaml.ts";
-import { lerRegistro, validarPastaDoPacote } from "../registro.ts";
+import { lerRegistro, novoPacote, validarPastaDoPacote } from "../registro.ts";
 import { PAINEIS, PAPEIS, PADRAO } from "../../ui/src/paineis.ts";
 
 export interface DepsCasa {
@@ -67,7 +67,7 @@ export function acoesDaCasa(d: DepsCasa): Record<string, (a: any) => Promise<str
       const motivo = validarPastaDoPacote(p, lerRegistro(d.registro), { home: d.home, raizAtlas: d.raizAtlas });
       if (motivo) return `Não dá: ${motivo}.`;
       const s = sugerirPacote(p), n = String(nome ?? "").trim() || s.nome;
-      const r = await d.confirmar(`Criar o pacote ${n} em ${p}?`, `O Atlas cria o pacote "${n}" para a pasta ${p}: um banco e serviços próprios, e o arquivo .atlas/pacote.yaml na pasta (se ainda não existir). Abre em ${d.origem}/<id>/.`);
+      const r = await d.confirmar(`Criar o pacote ${n} em ${p}?`, `O Atlas cria o pacote "${n}" para a pasta ${p}: um banco e serviços próprios, e o arquivo .atlas/pacote.yaml na pasta (se ainda não existir). Abre em ${d.origem}/${novoPacote(lerRegistro(d.registro), { nome: n, pasta: p }, d.portaLivre).id}/.`);
       if (!r.aprovada) return negado(r);
       const novo = registrarPacote({ registro: d.registro, home: d.home, raizAtlas: d.raizAtlas, pasta: p, nome: n, portaLivre: d.portaLivre });
       await ativarPacote(novo.id, d.systemctl);
