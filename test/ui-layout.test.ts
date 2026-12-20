@@ -127,3 +127,11 @@ test("popover alto num celular deitado: fica embaixo do botão e encolhe, em vez
   const q = clampPopover({ left: 10, top: 300, width: 200, height: 900 }, { width: 800, height: 400 });
   assert.equal(q.top, 8);
 });
+
+test("noFim: perto do fim acompanha a conversa; quem subiu para ler não é puxado", async () => {
+  const { noFim } = await import("../ui/src/layout-logica.ts");
+  assert.equal(noFim({ scrollTop: 265, scrollHeight: 833, clientHeight: 568 }), true);
+  assert.equal(noFim({ scrollTop: 230, scrollHeight: 833, clientHeight: 568 }), true);
+  assert.equal(noFim({ scrollTop: 99, scrollHeight: 833, clientHeight: 568 }), false);
+  assert.equal(noFim({ scrollTop: 0, scrollHeight: 500, clientHeight: 568 }), true);
+});

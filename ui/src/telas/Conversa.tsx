@@ -16,6 +16,7 @@ import { useAnexos, AnexosEnviados, ACEITOS } from "../anexos.tsx";
 import { montarConversa, deveEnviar, tetoDaCaixa, estaCompondo, type ItemConversa } from "../conversa-logica.ts";
 import { useArroba } from "../arroba-caixa.tsx";
 import { rolador } from "../rolagem.ts";
+import { noFim } from "../layout-logica.ts";
 import { useAvatares } from "../Tripulacao.tsx";
 import { CopiaDaMissao } from "../Entregas.tsx";
 import { AUTONOMIAS } from "../../../src/core/autonomia.ts";
@@ -83,7 +84,7 @@ export function Conversa({ d, eventos, recarregar }: { d: any; eventos: Evento[]
   const avatar = useAvatares();
   // O @ da caixa: sugestões de caminho (a pasta do pacote; no pacote Atlas, as pastas do HOME).
   const arroba = useArroba(caixa, texto, setTexto);
-  const fim = useRef<HTMLDivElement>(null);
+  const fio = useRef<HTMLDivElement>(null);
 
   useAtividade(id, (a) => setAtividade({ fase: a.fase, ferramenta: a.ferramenta, texto: a.fase === "falando" ? a.texto : undefined }));
   useEffect(() => { if (!viva) setAtividade(null); }, [viva]);
@@ -96,16 +97,24 @@ export function Conversa({ d, eventos, recarregar }: { d: any; eventos: Evento[]
   const pendentes: any[] = (d.aprovacoes ?? []).filter((a: any) => a.estado === "pendente" && a.ferramenta !== "plano");
   const naConversa = new Set(itens.filter((i) => i.tipo === "permissao").map((i) => i.aprovacao));
 
-  // Abre no fim da conversa, como o terminal; depois, rola quando chega coisa nova (se você já estava perto do fim).
-  const abriu = useRef(false);
+  // Abre no fim da conversa, como o terminal, e acompanha enquanto você estiver no fim. Vai até o fim da rolagem,
+  // não até a última linha: a caixa de texto fica presa embaixo e cobriria os botões do pedido e a resposta.
+  const abriu = useRef(false), acompanha = useRef(true);
+  const irAoFim = () => { const c = rolador(); acompanha.current = true; c.scrollTo({ top: c.scrollHeight, behavior: "instant" }); };
   useEffect(() => {
-    const el = fim.current; if (!el || !itens.length) return;
-    // A Ponte volta ao topo quando troca de tela (efeito do pai, que roda depois): rola depois dele, e de novo quando o markdown assentar.
-    if (!abriu.current) { abriu.current = true; for (const ms of [120, 600]) setTimeout(() => fim.current?.scrollIntoView({ block: "end" }), ms); return; }
-    const c = rolador();
-    const perto = c.scrollHeight - c.scrollTop - c.clientHeight < 400;
-    if (perto) el.scrollIntoView({ block: "end" });
-  }, [itens.length, atividade?.texto, pendentes.length]);
+    // A Ponte volta ao topo quando troca de tela (efeito do pai, que roda depois): rola depois dele.
+    if (abriu.current || !itens.length) return;
+    abriu.current = true;
+    setTimeout(irAoFim, 120);
+  }, [itens.length]);
+  useEffect(() => {
+    const aoRolar = () => { acompanha.current = noFim(rolador()); };
+    document.addEventListener("scroll", aoRolar, { capture: true, passive: true });
+    // Qualquer crescimento conta: mensagem nova, cartão, texto ao vivo, markdown que assentou depois.
+    const obs = new ResizeObserver(() => { if (abriu.current && acompanha.current) irAoFim(); });
+    if (fio.current) obs.observe(fio.current);
+    return () => { document.removeEventListener("scroll", aoRolar, { capture: true }); obs.disconnect(); };
+  }, []);
 
   const enviar = async () => {
     if (ax.enviando) { setMsg("Espere os anexos terminarem de subir."); return; }
@@ -199,7 +208,7 @@ export function Conversa({ d, eventos, recarregar }: { d: any; eventos: Evento[]
       </header>
       <CopiaDaMissao missao={{ id: Number(id), ramo: d.ramo, pasta_trabalho: d.pasta_trabalho, estado: d.estado }} />
 
-      <div className="cv-fio">
+      <div className="cv-fio" ref={fio}>
         {itens.map((i) => {
           if (i.tipo === "operador") return (
             <div key={i.chave} className="cv-msg cv-eu"><div className="cv-balao"><Md texto={i.texto ?? ""} />{i.anexos?.length ? <AnexosEnviados anexos={i.anexos} /> : null}</div></div>
@@ -226,7 +235,6 @@ export function Conversa({ d, eventos, recarregar }: { d: any; eventos: Evento[]
         )}
         {!viva && chave && blocoJira && <div className="cv-acao"><ComentarioParaPostar missaoId={id} chave={chave} inicial={blocoJira} /></div>}
         {!viva && d.entrega?.tipo === "diagnostico" && chave && <div className="cv-acao"><DespacharExecucao missao={d} chave={chave} /></div>}
-        <div ref={fim} />
       </div>
 
       <div className="cv-rodape">

@@ -90,7 +90,7 @@ function RegistrarPasta({ aoAtivar }: { aoAtivar: (id: string, desde: string) =>
       {registrado && (
         <div className="cartao-confirmacao">
           <p><b>Pacote {registrado.nome} registrado.</b> Ao ativar, o Atlas vai:</p>
-          <ol className="pequeno">{passosDaAtivacao(registrado).map((t) => <li key={t}>{t}</li>)}</ol>
+          <ol className="pequeno">{passosDaAtivacao(registrado, enderecoDe(registrado.id, registrado.url)).map((t) => <li key={t}>{t}</li>)}</ol>
           <button className="pilula" style={{ ["--cor" as any]: COR.saude }} disabled={ocupado} onClick={ativar}>ativar</button>
         </div>
       )}
