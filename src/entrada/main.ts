@@ -10,13 +10,17 @@ import * as c from "./contas.ts";
 import { abrirBanco } from "./banco.ts";
 import { segredoDoPacote } from "./segredo.ts";
 import { encerrarNosSinais } from "../encerrar.ts";
-import { criarEntrada, origensExtras, type Armazem } from "./server.ts";
+import { criarEntrada, enderecosDaEntrada, origensExtras, type Armazem } from "./server.ts";
+import { createServer } from "node:http";
 
 const ORIGEM = (process.env.ATLAS_ENTRADA_ORIGEM || "http://localhost:8780").replace(/\/+$/, "");
 const ENDERECO = process.env.ATLAS_ENTRADA_ENDERECO || "127.0.0.1";
 const PORTA = Number(process.env.ATLAS_ENTRADA_PORTA || 8780);
-const PROXY = process.env.ATLAS_ENTRADA_PROXY_CONFIAVEL === "1";
+const PROXY = process.env.ATLAS_ENTRADA_PROXY_CONFIAVEL ?? "";   // "1", endereços ou faixas do proxy (issue #19)
 const EXTRAS = origensExtras(process.env.ATLAS_ENTRADA_ORIGENS_EXTRAS);
+
+const avisoProxy = c.avisoDoProxy(ENDERECO, PROXY);
+if (avisoProxy) console.warn(avisoProxy);
 
 const { q, fechar } = await abrirBanco();
 
@@ -29,7 +33,7 @@ const registro = () => {
 for (const p of registro()) if (p.atras_da_entrada) segredoDoPacote(p.id, true);
 
 if (!(await c.haContas(q))) {
-  const pelaTela = ["127.0.0.1", "::1", "localhost"].includes(ENDERECO) && !PROXY && !ORIGEM.startsWith("https://");
+  const pelaTela = ["127.0.0.1", "::1", "localhost"].includes(ENDERECO) && !c.proxiesConfiaveis(PROXY) && !ORIGEM.startsWith("https://");
   console.log(pelaTela
     ? `primeiro acesso: abra ${ORIGEM}/ e defina o nome e a senha do administrador`
     : "primeiro acesso: defina o administrador no servidor com ./criar-admin.sh, na pasta do Atlas (a tela não cria administrador fora da máquina)");
@@ -66,5 +70,9 @@ const server = criarEntrada({ onboarding, temaDasPaginas, terminais,
   armazem, registro, origem: ORIGEM, proxyConfiavel: PROXY, endereco: ENDERECO, porta: PORTA, extras: EXTRAS,
   segredo: (id) => { const p = registro().find((r) => r.id === id); return p?.atras_da_entrada ? segredoDoPacote(id, true) : segredoDoPacote(id, false); },
 });
-server.listen(PORTA, ENDERECO, () => console.log(`atlas-entrada em http://${ENDERECO}:${PORTA} (origem pública ${ORIGEM})`));
-encerrarNosSinais(server, fechar);
+// Um servidor por endereço (ex.: 127.0.0.1 para o próprio Atlas e o IP da rede para o proxy), todos com o mesmo atendimento.
+const enderecos = enderecosDaEntrada(ENDERECO);
+const atender = server.listeners("request")[0] as Parameters<typeof createServer>[0];
+const servidores = enderecos.map((_, i) => (i === 0 ? server : createServer(atender)));
+servidores.forEach((s, i) => s.listen(PORTA, enderecos[i], () => console.log(`atlas-entrada em http://${enderecos[i].includes(":") ? `[${enderecos[i]}]` : enderecos[i]}:${PORTA} (origem pública ${ORIGEM})`)));
+encerrarNosSinais(server, async () => { for (const s of servidores.slice(1)) { s.close(); s.closeAllConnections(); } await fechar(); });
