@@ -20,7 +20,7 @@
 - [ ] No secret, token, host name or private data in the code, the tests or the screenshots
 - [ ] Text shown on screen goes through the vocabulary catalog and explains itself
 - [ ] Documentation updated, if the change affects how Atlas is installed or used
-- [ ] User-facing text exists in both en-US and pt-BR
+- [ ] Docs and website text exist in both en-US and pt-BR (screen text: pt-BR through the vocabulary catalog until i18n exists)
 - [ ] No change to an invariant (or it was discussed in an issue first)
 - [ ] AI used? If yes, say which tool and how much below, and confirm you can explain every line (see AI_POLICY.md)
 

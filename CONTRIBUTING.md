@@ -8,7 +8,7 @@ Thanks for wanting to help. Bug reports, ideas, themes, agents for the catalog, 
 
 Atlas is officially bilingual, **en-US and pt-BR**.
 
-- **Bilingual:** the interface, system messages, documentation, website, videos and public communication. This holds even if you are writing in Portuguese yourself: user-facing text ships in both languages.
+- **Bilingual:** the interface, system messages, documentation, website, videos and public communication. This holds even if you are writing in Portuguese yourself. Documentation and website text ship in both languages. The interface and system messages are on their way there: until the interface has i18n, screen text goes in pt-BR through the vocabulary catalog.
 - **English only:** commits, pull requests, issues, code reviews, code comments and technical text.
 - **Portuguese is accepted** in an issue or pull request when its title starts with `[pt-BR]`. A maintainer may answer in English or help translate.
 - Existing pt-BR identifiers (for example `src/entrada` and `pacotes`) stay as they are. Existing pt-BR code comments move to English when you touch that code.
