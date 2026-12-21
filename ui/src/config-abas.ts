@@ -17,6 +17,7 @@ export function abasVisiveis(o: { recursos: string[]; admin: boolean; entrada: b
   return [
     ...ABAS.filter((a) => (!a.doPacote || doPacote) && (!["pacotes", "integracoes"].includes(a.id) || o.admin)),
     ...(o.entrada && o.admin ? [{ id: "contas", nome: "Contas" }] : []),
+    ...(o.entrada ? [{ id: "terminais", get nome() { return t("terminais.aba"); } }] : []),
   ];
 }
 
