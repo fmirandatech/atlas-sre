@@ -7,7 +7,7 @@ Atlas gives AI agents real tools on the machine where it runs, so security repor
 **Please do not open a public issue.** Report it privately through one of these:
 
 - GitHub's private vulnerability reporting, in the **Security** tab of this repository ("Report a vulnerability");
-- e-mail: felipe@mirandatech.dev.br
+- e-mail: atlas@postbridges.io
 
 Include what you can of:
 
