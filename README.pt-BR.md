@@ -190,10 +190,11 @@ ATLAS_PACOTES= npm test
 npm run ui:build
 ```
 
-O código, os comentários e a documentação estão em português do Brasil. Issues e pull requests são bem-vindos em inglês ou em português.
+A documentação está em inglês e em português do Brasil. Issues, pull requests e comentários de código são em inglês; português é bem-vindo quando o título começa com `[pt-BR]`. Veja o [CONTRIBUTING.pt-BR.md](CONTRIBUTING.pt-BR.md).
 
 ## Comunidade
 
+- **Comunidade:** [Latente](https://latente.aivertice.ai/), para conversar com outros usuários
 - **Dúvidas e ideias:** [Discussions](https://github.com/fmirandatech/atlas-sre/discussions)
 - **Bugs:** [Issues](https://github.com/fmirandatech/atlas-sre/issues)
 - **Conduta:** [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)

@@ -88,6 +88,7 @@ New here? Look for issues labeled [`good first issue`](https://github.com/fmiran
 ## Getting help
 
 - **Questions and "how do I":** GitHub Discussions, not issues.
+- **Chat with other users:** the [Latente](https://latente.aivertice.ai/) community.
 - **A bug or an idea:** open an issue with the matching template.
 - **A vulnerability:** do not open a public issue. Follow [SECURITY.md](SECURITY.md).
 
