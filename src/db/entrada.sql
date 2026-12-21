@@ -48,3 +48,30 @@ CREATE TABLE IF NOT EXISTS entrada.preferencias (
 ALTER TABLE entrada.preferencias ADD COLUMN IF NOT EXISTS pacotes jsonb NOT NULL DEFAULT '{}'::jsonb;
 -- O tema que a conta escolheu (plano 12): um id de tema, o mesmo em todos os pacotes; NULL = o padrão da instalação.
 ALTER TABLE entrada.preferencias ADD COLUMN IF NOT EXISTS tema text CHECK (tema IS NULL OR (length(tema) <= 40 AND tema ~ '^[a-z0-9]+(-[a-z0-9]+)*$'));
+
+-- Terminais conectados (a LLM do terminal opera o Atlas com a conta da pessoa): só o SHA-256 da chave.
+-- A chave vale até ser revogada ou ficar 90 dias sem uso; trocar a senha ou desativar a conta revoga todas.
+CREATE TABLE IF NOT EXISTS entrada.terminais (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  hash        bytea NOT NULL UNIQUE,
+  conta       text NOT NULL REFERENCES entrada.contas(nome) ON DELETE CASCADE ON UPDATE CASCADE,
+  nome        text NOT NULL,
+  criado_em   timestamptz NOT NULL DEFAULT now(),
+  usado_em    timestamptz NOT NULL DEFAULT now(),
+  revogado_em timestamptz
+);
+CREATE INDEX IF NOT EXISTS terminais_conta_idx ON entrada.terminais (conta);
+
+-- Conectar: o programa pede um código, a pessoa digita o código na tela já logada, e o programa troca o
+-- segredo de troca pela chave, uma vez só. Vale 10 minutos.
+CREATE TABLE IF NOT EXISTS entrada.conexoes (
+  codigo        text PRIMARY KEY,
+  troca_hash    bytea NOT NULL UNIQUE,
+  nome          text NOT NULL,
+  ip            text,
+  criada_em     timestamptz NOT NULL DEFAULT now(),
+  expira_em     timestamptz NOT NULL,
+  conta         text REFERENCES entrada.contas(nome) ON DELETE CASCADE ON UPDATE CASCADE,
+  confirmada_em timestamptz,
+  entregue      boolean NOT NULL DEFAULT false
+);
