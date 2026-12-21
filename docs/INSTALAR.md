@@ -135,13 +135,13 @@ Depois rode `systemctl --user restart atlas-entrada`. Os pacotes que já estavam
 
 Nesse caso o administrador é definido no servidor, com `./criar-admin.sh`, na pasta do Atlas (ele pergunta o nome e a senha). A tela de primeiro acesso só existe com a entrada fechada na própria máquina, para ninguém chegar antes de você.
 
-**Com o proxy em outra máquina** (um Traefik ou um Caddy de outro servidor, que fala com a entrada pela rede): a entrada precisa escutar no IP da rede, e então ela só pode acreditar no que vem do proxy. No `entrada.env`:
+**Com o proxy em outra máquina** (um Traefik ou um Caddy de outro servidor, que fala com a entrada pela rede): a entrada precisa escutar também no IP da rede, e então ela só pode acreditar no que vem do proxy. No `entrada.env`:
 ```
 ATLAS_ENTRADA_ORIGEM=https://<o nome que o proxy atende>
-ATLAS_ENTRADA_ENDERECO=<o IP desta máquina na rede do proxy>
+ATLAS_ENTRADA_ENDERECO=127.0.0.1,<o IP desta máquina na rede do proxy>
 ATLAS_ENTRADA_PROXY_CONFIAVEL=<o endereço de onde o proxy se conecta>
 ```
-Prefira o IP da rede a `0.0.0.0`: com `0.0.0.0`, a entrada também atende numa VPN ou nos contêineres desta máquina. Libere a porta no firewall só para o proxy.
+O `127.0.0.1` continua na lista porque o próprio Atlas fala com a entrada por ele: o Copiloto, o comando `atlas` nesta máquina e um Caddy local. Prefira essa lista a `0.0.0.0`: com `0.0.0.0`, a entrada também atende numa VPN ou nos contêineres desta máquina. Libere a porta no firewall só para o proxy.
 
 **O que `ATLAS_ENTRADA_PROXY_CONFIAVEL` aceita.** Os cabeçalhos `X-Forwarded-For` e `X-Forwarded-Proto` dizem de onde veio o pedido e se ele chegou em `https`. A entrada só acredita neles quando a conexão vem de um proxy desta lista; de qualquer outro endereço, valem o endereço e o protocolo da própria conexão. Do `X-Forwarded-For` vale o último endereço, que é o que o proxy acrescentou.
 - `1`: o proxy está nesta máquina (o Caddy dos exemplos acima).

@@ -70,6 +70,8 @@ test("proxiesConfiaveis: um valor que não é endereço nem faixa impede a parti
 test("avisoDoProxy: entrada aberta à rede confiando só na própria máquina avisa para pôr o endereço do proxy", () => {
   assert.match(avisoDoProxy("192.0.2.28", "1") ?? "", /ATLAS_ENTRADA_PROXY_CONFIAVEL=<endereço do proxy>/);
   assert.equal(avisoDoProxy("127.0.0.1", "1"), null);
+  assert.equal(avisoDoProxy("127.0.0.1,::1", "1"), null);
+  assert.match(avisoDoProxy("127.0.0.1,192.0.2.28", "1") ?? "", /192\.0\.2\.28/);
   assert.equal(avisoDoProxy("192.0.2.28", "192.0.2.10"), null);
   assert.equal(avisoDoProxy("192.0.2.28", undefined), null);
 });

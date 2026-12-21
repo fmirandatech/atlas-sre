@@ -6,7 +6,7 @@ import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import type { AddressInfo } from "node:net";
-import { criarEntrada, type Armazem } from "../src/entrada/server.ts";
+import { criarEntrada, enderecosDaEntrada, origensDaEntrada, type Armazem } from "../src/entrada/server.ts";
 import type { Conta } from "../src/entrada/contas.ts";
 
 const SEG = "ab".repeat(32);
@@ -315,4 +315,24 @@ test("proxy por endereço (issue #19): de quem não é o proxy, X-Forwarded-For 
 
 test("ATLAS_ENTRADA_PROXY_CONFIAVEL com valor inválido impede a partida", () => {
   assert.throws(() => criarEntrada({ armazem, registro: () => [], segredo: () => SEG, origem: ORIGEM, proxyConfiavel: "sim" as any, endereco: "127.0.0.1" }), /ATLAS_ENTRADA_PROXY_CONFIAVEL/);
+});
+
+test("enderecosDaEntrada: a própria máquina por padrão; uma lista escuta em cada endereço; 0.0.0.0 só sozinho", () => {
+  assert.deepEqual(enderecosDaEntrada(undefined), ["127.0.0.1"]);
+  assert.deepEqual(enderecosDaEntrada(""), ["127.0.0.1"]);
+  assert.deepEqual(enderecosDaEntrada("0.0.0.0"), ["0.0.0.0"]);
+  assert.deepEqual(enderecosDaEntrada(" 127.0.0.1 , 192.0.2.28,127.0.0.1 "), ["127.0.0.1", "192.0.2.28"]);
+  assert.deepEqual(enderecosDaEntrada("localhost,2001:db8::28"), ["localhost", "2001:db8::28"]);
+  for (const v of ["abc", "192.0.2.300", "0.0.0.0,127.0.0.1", "::,192.0.2.28", "127.0.0.1,,"]) {
+    assert.throws(() => enderecosDaEntrada(v), /ATLAS_ENTRADA_ENDERECO/, v);
+  }
+});
+
+test("entrada em dois endereços (a máquina e a rede): pede origem https e aceita a escrita da própria máquina", () => {
+  assert.throws(() => criarEntrada({ armazem, registro: () => [], segredo: () => SEG, origem: "http://atlas.exemplo", proxyConfiavel: "192.0.2.10", endereco: "127.0.0.1,192.0.2.28" }), /https/);
+  const s = criarEntrada({ armazem, registro: () => [], segredo: () => SEG, origem: "https://atlas.exemplo", proxyConfiavel: "192.0.2.10", endereco: "127.0.0.1,192.0.2.28" });
+  s.close();
+  const o = origensDaEntrada("https://atlas.exemplo", "127.0.0.1,192.0.2.28", 8780);
+  assert.ok(o.has("https://atlas.exemplo") && o.has("http://localhost:8780") && o.has("http://127.0.0.1:8780"));
+  assert.ok(!origensDaEntrada("https://atlas.exemplo", "192.0.2.28", 8780).has("http://localhost:8780"));
 });

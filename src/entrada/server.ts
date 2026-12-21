@@ -4,6 +4,7 @@
  * e a base do caminho (X-Atlas-Base). Os X-Atlas-* e o cookie do navegador nunca passam adiante.
  * Não executa nada: só autentica, autoriza o pacote e repassa.
  */
+import { isIP } from "node:net";
 import { createServer, request, type IncomingMessage, type ServerResponse, type Server } from "node:http";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -80,7 +81,7 @@ export interface DepsEntrada {
   origem: string;            // ATLAS_ENTRADA_ORIGEM, ex.: https://atlas.empresa.com
   /** ATLAS_ENTRADA_PROXY_CONFIAVEL: o texto da variável ("1", endereços, faixas), true para "1", ou o teste já pronto. */
   proxyConfiavel: string | boolean | ConfiaEm;
-  endereco: string;          // onde escuta (só para validar a combinação com a origem)
+  endereco: string;          // ATLAS_ENTRADA_ENDERECO: onde escuta, um ou mais endereços (para validar a combinação com a origem)
   /** Primeiro acesso guiado (plano 7): rotas e o passo que falta. */
   onboarding?: { atender: (req: IncomingMessage, res: ServerResponse, url: URL, conta: Conta, json: any, lerJson: any) => Promise<boolean>; destino: (conta: Conta) => string | null };
   porta?: number;            // porta onde escuta (para aceitar localhost e 127.0.0.1)
@@ -99,11 +100,28 @@ const SALTO = new Set(["connection", "keep-alive", "proxy-connection", "transfer
 const ENDERECO_DESCONHECIDO = "esta página foi aberta por um endereço que o Atlas não conhece, e por isso ele não aceita mudanças vindas dela. Abra pelo endereço configurado ou, se este também é seu, acrescente-o em ~/.config/atlas/entrada.env (ATLAS_ENTRADA_ORIGENS_EXTRAS) e rode: systemctl --user restart atlas-entrada";
 
 const local = (e: string) => e === "127.0.0.1" || e === "::1" || e === "localhost";
+const TODAS = new Set(["0.0.0.0", "::"]);
+
+/**
+ * Onde a entrada escuta (ATLAS_ENTRADA_ENDERECO): por padrão, só na própria máquina. Uma lista separada por
+ * vírgula escuta em cada endereço, como 127.0.0.1,192.0.2.28: a própria máquina para o Atlas falar com a entrada
+ * (o Copiloto, o comando atlas, um Caddy local) e o IP da rede para um proxy de outra máquina. 0.0.0.0 ou ::
+ * (todas as interfaces) só sozinhos. Um valor que não é endereço lança o erro: a entrada não sobe. Pura.
+ */
+export function enderecosDaEntrada(texto: string | undefined): string[] {
+  const itens = String(texto ?? "").trim() ? String(texto).split(",").map((x) => x.trim()) : ["127.0.0.1"];
+  for (const e of itens) {
+    if (e !== "localhost" && !isIP(e)) throw new Error(`ATLAS_ENTRADA_ENDERECO: "${e}" não é um endereço. Use 127.0.0.1, o IP da rede, ou os dois separados por vírgula (127.0.0.1,192.0.2.28).`);
+  }
+  const unicos = [...new Set(itens)];
+  if (unicos.length > 1 && unicos.some((e) => TODAS.has(e))) throw new Error(`ATLAS_ENTRADA_ENDERECO: ${unicos.find((e) => TODAS.has(e))} já escuta em todas as interfaces e não se combina com outro endereço.`);
+  return unicos;
+}
 
 /** Origens aceitas para escrita: a pública e, com a entrada só na máquina, as duas formas de loopback. Pura. */
 export function origensDaEntrada(origem: string, endereco: string, porta: number, extras: string[] = []): Set<string> {
   const s = new Set([origem, ...extras]);
-  if (local(endereco)) { s.add(`http://localhost:${porta}`); s.add(`http://127.0.0.1:${porta}`); }
+  if (enderecosDaEntrada(endereco).some(local)) { s.add(`http://localhost:${porta}`); s.add(`http://127.0.0.1:${porta}`); }
   return s;
 }
 
@@ -176,7 +194,8 @@ function icone(res: ServerResponse) {
 }
 
 export function criarEntrada(d: DepsEntrada): Server {
-  if (!local(d.endereco) && !d.origem.startsWith("https://")) {
+  const soNaMaquina = enderecosDaEntrada(d.endereco).every(local);
+  if (!soNaMaquina && !d.origem.startsWith("https://")) {
     throw new Error(`a entrada só escuta fora da máquina (${d.endereco}) com ATLAS_ENTRADA_ORIGEM em https; hoje ela é ${d.origem || "(vazia)"}. Ponha um proxy com TLS na frente (o Caddy do deploy) e defina a origem https.`);
   }
   // Os X-Forwarded-* só valem vindos do proxy (issue #19); um valor que não é endereço nem faixa para a partida.
@@ -187,7 +206,7 @@ export function criarEntrada(d: DepsEntrada): Server {
   const seguro = d.origem.startsWith("https://");
   // Primeiro acesso pela tela só com a entrada fechada na máquina (sem proxy, sem https): só quem já está
   // na máquina chega à tela. Na VPS, o administrador é definido pelo terminal (./criar-admin.sh).
-  const pelaTela = local(d.endereco) && !confia && !seguro;
+  const pelaTela = soNaMaquina && !confia && !seguro;
   const seguroNo = (req: IncomingMessage) => cookieSeguro(d.origem, doProxy(req), req.headers["x-forwarded-proto"]);
   const cookie = (id: string, longa: boolean, req: IncomingMessage) => `atlas_sessao=${id}; Path=/; HttpOnly; SameSite=Strict${seguroNo(req) ? "; Secure" : ""}${longa ? "; Max-Age=2592000" : ""}`;
   const origens = origensDaEntrada(d.origem, d.endereco, d.porta ?? 0, d.extras ?? []);
