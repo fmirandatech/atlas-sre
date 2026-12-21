@@ -285,7 +285,9 @@ export async function recuperarAoIniciar(): Promise<void> {
   // Plano pronto não tem processo vivo: só espera o clique do operador, sobrevive ao reinício.
   const orfas = await q<any>(`SELECT id FROM atlas.missoes WHERE estado IN ('rodando','aguardando') AND fase IS DISTINCT FROM 'plano-pronto'`);
   for (const o of orfas) await mudarEstado(o.id, "falhou", { terminada_em: new Date(), erro: "o atlas-core reiniciou durante a missão" });
-  await q(`UPDATE atlas.aprovacoes SET estado='expirada', decidida_em=now() WHERE estado='pendente' AND ferramenta <> 'plano'`);
+  // O plano e o cartão de um pedido do terminal não dependem de processo vivo: esperam a pessoa (pedidos-banco.ts).
+  await q(`UPDATE atlas.aprovacoes a SET estado='expirada', decidida_em=now() WHERE estado='pendente' AND ferramenta <> 'plano'
+             AND NOT EXISTS (SELECT 1 FROM atlas.pedidos p WHERE p.aprovacao_id=a.id)`);
 }
 
 /** Decisão do operador sobre o plano: aprovar (executa na mesma sessão), refazer, ou recusar. */
