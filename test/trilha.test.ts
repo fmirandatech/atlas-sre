@@ -48,3 +48,13 @@ test("data do banco (Date) vira ISO na trilha", () => {
   const [i] = montarTrilha([{ id: 1, missao_id: 1, em: new Date("2026-12-17T10:00:00Z"), tipo: "intervencao", agente: "operador", dados: { texto: "x" } }]);
   assert.equal(i.em, "2026-12-17T10:00:00.000Z");
 });
+
+test("pedido entre pacotes aparece na trilha dos dois lados, com a conta de quem aprovou", () => {
+  const [enviado, recebido] = montarTrilha([
+    ev(1, "pedido", "atlas-mcp", { sentido: "enviado", pacote: "loja", pacote_nome: "Loja", agente: "revisor", agente_nome: "Revisor", modo: "plano", modo_nome: "planeja", missao: 7, link: "http://localhost:8780/loja/#missao-7", aprovacao: 12 }, { conta: "ana" }),
+    ev(2, "pedido", null, { sentido: "recebido", origem: { tipo: "outro-pacote", pacote: "atlas", pacote_nome: "Atlas", missao: 3 }, agente: "revisor", agente_nome: "Revisor", modo: "plano", modo_nome: "planeja", aprovacao: 12 }, { conta: "ana" }),
+  ]);
+  assert.equal(enviado.tipo, "pedido"); assert.equal(enviado.conta, "ana");
+  assert.equal(enviado.detalhe, "abriu a missão 7 no pacote Loja (loja), para Revisor (@revisor), no modo: planeja; aprovação 12");
+  assert.equal(recebido.detalhe, "aberta a pedido do pacote Atlas (atlas), missão 3, para Revisor (@revisor), no modo: planeja; aprovação 12");
+});

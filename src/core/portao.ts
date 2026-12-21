@@ -90,14 +90,14 @@ export const PRAZO_APROVACAO_MS = 30 * 60 * 1000;
 
 export async function aguardarDecisao(
   q: <T = any>(sql: string, p?: any[]) => Promise<T[]>,
-  pedido: { missaoId: number | null; ferramenta: string; resumo: string; comando?: string; host?: string; classe?: string; categoria?: string },
+  pedido: { missaoId: number | null; ferramenta: string; resumo: string; comando?: string; host?: string; classe?: string; categoria?: string; pedido?: object },
   aoPedir?: (id: number) => void,
   prazoMs = PRAZO_APROVACAO_MS,
 ): Promise<{ aprovada: boolean; observacao: string | null; id: number }> {
   const [{ id }] = await q<any>(
-    `INSERT INTO atlas.aprovacoes (missao_id, ferramenta, resumo, comando, host, classe, categoria)
-     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
-    [pedido.missaoId, pedido.ferramenta, pedido.resumo, pedido.comando ?? null, pedido.host ?? null, pedido.classe ?? null, pedido.categoria ?? null]);
+    `INSERT INTO atlas.aprovacoes (missao_id, ferramenta, resumo, comando, host, classe, categoria, pedido)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+    [pedido.missaoId, pedido.ferramenta, pedido.resumo, pedido.comando ?? null, pedido.host ?? null, pedido.classe ?? null, pedido.categoria ?? null, pedido.pedido ? JSON.stringify(pedido.pedido) : null]);
   aoPedir?.(id);
   const fim = Date.now() + prazoMs;
   while (Date.now() < fim) {

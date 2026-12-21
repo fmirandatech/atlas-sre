@@ -39,9 +39,9 @@ async function evento(tipo: "aprovacao" | "estado", dados: Record<string, unknow
 }
 
 /** Pede ao operador e espera. A missão fica "aguardando você" enquanto isso. */
-async function pedirAoOperador(p: { ferramenta: string; resumo: string; comando?: string; host?: string; classe?: string; categoria?: string }) {
+async function pedirAoOperador({ pedido, ...p }: { ferramenta: string; resumo: string; comando?: string; host?: string; classe?: string; categoria?: string; pedido?: object }) {
   if (MISSAO) await q(`UPDATE atlas.missoes SET estado='aguardando' WHERE id=$1 AND estado='rodando'`, [MISSAO]);
-  const r = await aguardarDecisao(q, { missaoId: MISSAO, ...p },
+  const r = await aguardarDecisao(q, { missaoId: MISSAO, ...p, pedido },
     (id) => void evento("aprovacao", { id, estado: "pendente", ...p }));
   await evento("aprovacao", { id: r.id, estado: r.aprovada ? "aprovada" : "negada", observacao: r.observacao, resumo: p.resumo });
   if (MISSAO) await q(`UPDATE atlas.missoes SET estado='rodando' WHERE id=$1 AND estado='aguardando'`, [MISSAO]);
@@ -255,7 +255,45 @@ if (INSTANCIA?.id === "atlas") {
   const { homedir } = await import("node:os");
   const { execFile } = await import("node:child_process");
   const { CAMINHO_REGISTRO } = await import("../registro.ts");
+  const { CATEGORIA_PEDIDO } = await import("../core/pedidos.ts");
+  const { comConta } = await import("../core/conta-atual.ts");
+  // Quem conversa: a conta do último evento com conta desta missão (a fala ou a decisão de uma pessoa).
+  const contaDaConversa = async (): Promise<string | null> =>
+    (MISSAO ? await q<any>(`SELECT conta FROM atlas.eventos WHERE missao_id=$1 AND conta IS NOT NULL ORDER BY id DESC LIMIT 1`, [MISSAO]) : [])[0]?.conta ?? null;
+  const pelaEntrada = async (rota: string, corpo: object): Promise<{ status: number; corpo: any }> => {
+    const { segredoDoPacote } = await import("../entrada/segredo.ts");
+    try {
+      const r = await fetch(`http://127.0.0.1:${Number(process.env.ATLAS_ENTRADA_PORTA || 8780)}${rota}`, { method: "POST", signal: AbortSignal.timeout(40_000),
+        headers: { "content-type": "application/json", "x-atlas-entrada": segredoDoPacote("atlas", false) ?? "" }, body: JSON.stringify(corpo) });
+      return { status: r.status, corpo: await r.json().catch(() => null) };
+    } catch { return { status: 502, corpo: { erro: "a entrada do Atlas não respondeu", tentar: true } }; }
+  };
   const casa = acoesDaCasa({
+    missao: MISSAO ? {
+      conferir: async (b) => {
+        const conta = await contaDaConversa();
+        return conta ? pelaEntrada("/entrada/interno/entregas/conferir", { conta, ...b }) : { status: 403, corpo: { erro: "não sei quem está conversando comigo (a missão não tem conta)" } };
+      },
+      aprovadaSemEntrega: async (p) => {
+        const [a] = await q<any>(
+          `SELECT a.id FROM atlas.aprovacoes a WHERE a.missao_id=$1 AND a.categoria=$2 AND a.estado='aprovada' AND a.conta IS NOT NULL
+              AND a.decidida_em > now() - interval '29 minutes' AND a.pedido=$3::jsonb
+              AND NOT EXISTS (SELECT 1 FROM atlas.eventos e WHERE e.missao_id=a.missao_id AND e.tipo='pedido' AND e.dados->>'aprovacao'=a.id::text)
+            ORDER BY a.id DESC LIMIT 1`, [MISSAO, CATEGORIA_PEDIDO, JSON.stringify(p)]);
+        return a ? Number(a.id) : null;
+      },
+      confirmar: async (resumo, p) => {
+        const r = await pedirAoOperador({ ferramenta: "atlas_abrir_missao", resumo, comando: p.pedido, categoria: CATEGORIA_PEDIDO, classe: "local", pedido: p });
+        return { aprovada: r.aprovada, observacao: r.observacao, id: Number(r.id) };
+      },
+      entregar: (aprovacao) => pelaEntrada("/entrada/interno/entregas", { aprovacao }),
+      registrar: async (aprovacao, p, r) => {
+        const [a] = await q<any>(`SELECT conta FROM atlas.aprovacoes WHERE id=$1`, [aprovacao]);
+        const { pedido: _texto, ...resto } = p;   // o texto inteiro já está no cartão, nesta mesma trilha
+        await comConta(a?.conta ?? null, () => registrarEvento(q, MISSAO, "pedido", { sentido: "enviado", ...resto, missao: r.id, link: r.link, aprovacao }, "atlas-mcp"));
+      },
+      esperar: (ms) => new Promise((ok) => setTimeout(ok, ms)), agora: Date.now,
+    } : undefined,
     home: homedir(), cfg: process.env.ATLAS_SEGREDOS_DIR || `${homedir()}/.config/atlas`, registro: CAMINHO_REGISTRO, raizAtlas: config.root, origem: config.entrada.origem,
     systemctl: (a) => new Promise((ok, falhou) => execFile("systemctl", ["--user", ...a], { timeout: 15000 }, (e, so) => e ? falhou(e) : ok(String(so)))),
     confirmar: async (resumo, detalhe) => {
@@ -271,15 +309,14 @@ if (INSTANCIA?.id === "atlas") {
       if (!r.ok) throw new Error(`a entrada recusou (${r.status})`);
     },
     lerPonte: async (pacote) => {
-      // Quem conversa: a conta do último evento com conta desta missão (a fala ou a decisão de uma pessoa).
-      const [ev] = MISSAO ? await q<any>(`SELECT conta FROM atlas.eventos WHERE missao_id=$1 AND conta IS NOT NULL ORDER BY id DESC LIMIT 1`, [MISSAO]) : [];
-      if (!ev?.conta) return null;
+      const conta = await contaDaConversa();
+      if (!conta) return null;
       const { segredoDoPacote } = await import("../entrada/segredo.ts");
       const porta = Number(process.env.ATLAS_ENTRADA_PORTA || 8780);
-      const qs = new URLSearchParams({ conta: ev.conta, ...(pacote ? { pacote } : {}) });
+      const qs = new URLSearchParams({ conta, ...(pacote ? { pacote } : {}) });
       const r = await fetch(`http://127.0.0.1:${porta}/entrada/interno/eu?${qs}`, { headers: { "x-atlas-entrada": segredoDoPacote("atlas", false) ?? "" } });
       if (!r.ok) throw new Error(`a entrada recusou (${r.status})`);
-      return { conta: ev.conta, ...(await r.json()) };
+      return { conta, ...(await r.json()) };
     },
   });
   const rodar = (n: string) => async (a: any) => { try { return ok(await casa[n](a ?? {})); } catch (e: any) { return erro(`Não deu: ${e?.message ?? e}`); } };
@@ -317,6 +354,11 @@ if (INSTANCIA?.id === "atlas") {
       pacote: z.string().optional().describe("id do pacote (veja atlas_pacotes)"),
     }, rodar("atlas_minha_ponte")),
     tool("atlas_montar_tripulacao", `Põe agentes do catálogo na equipe de agentes de um pacote. Pede a confirmação de ${OP}.`, { pacote: z.string().describe("id do pacote"), agentes: z.array(z.string()).describe("ids do catálogo") }, rodar("atlas_montar_tripulacao")),
+    tool("atlas_abrir_missao", `Abre uma missão para um agente de um pacote, quando a pessoa pedir. ${OP} vê num cartão o pacote, o agente, o modo e o texto completo do pedido, e só abre se aprovar. Você recebe o número e o link; o andamento e o resultado ficam na tela daquele pacote, e você não os lê daqui.`, {
+      pacote: z.string().describe("id do pacote (veja atlas_pacotes)"), agente: z.string().describe("id de um agente daquele pacote (veja atlas_minha_ponte com o pacote)"),
+      pedido: z.string().describe("o pedido completo, como a pessoa escreveria: o agente só recebe este texto, sem esta conversa (até 8000 caracteres)"),
+      modo: z.enum(["leitura", "plano", "propoe", "aceita-edicoes", "auto"]).optional().describe("padrão: propoe (pergunta antes de mudar). O modo máximo do agente continua valendo"),
+    }, rodar("atlas_abrir_missao")),
     tool("atlas_criar_agente", `Cria um agente novo na equipe de agentes de um pacote. Pede a confirmação de ${OP}.`, {
       pacote: z.string(), id: z.string().describe("minúsculas e hífen, para a @menção"), nome: z.string(), cargo: z.string().optional(), descricao: z.string().optional(),
       cor: z.string().optional().describe("#rrggbb"), autonomia_max: z.enum(["leitura", "plano", "propoe", "aceita-edicoes", "auto", "livre"]).optional(), instrucoes: z.string().describe("como ele trabalha"),

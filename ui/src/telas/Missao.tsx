@@ -25,6 +25,7 @@ import { conversaDepoisDaEntrega, NOTA_FOLLOWUP } from "../progresso-logica.ts";
 import { EtiquetaEntrega, chamadoDaMissao, pedidoDeExecucao } from "../entrega.tsx";
 import { Despachar } from "./Missoes.tsx";
 import { AUTONOMIAS, ROTULO_ESFORCO } from "../../../src/core/autonomia.ts";
+import { textoEntrePacotes } from "../../../src/core/trilha.ts";
 
 /** Atalho para a nota da missão no Diário de bordo (se o pacote registrou uma). */
 export function NoDiario({ id }: { id: number }) {
@@ -186,6 +187,22 @@ export function AssumirNoTerminal({ missao }: { missao: any }) {
   );
 }
 
+/** O cartão de uma missão em outro pacote: tudo o que vai ser entregue, e o texto inteiro (longo, rola). */
+function PedidoEmPacote({ p }: { p: any }) {
+  return (
+    <div className="pedido-em-pacote">
+      <div>{t("missao.pedido-em-pacote.titulo", { pacote: p.pacote_nome })}</div>
+      <dl>
+        <dt>{t("missao.pedido-em-pacote.pacote")}</dt><dd>{p.pacote_nome} <span className="fraco">({p.pacote})</span></dd>
+        <dt>{t("missao.pedido-em-pacote.agente")}</dt><dd>{p.agente_nome} <span className="fraco">(@{p.agente})</span></dd>
+        <dt>{t("missao.pedido-em-pacote.modo")}</dt><dd>{p.modo_nome}</dd>
+      </dl>
+      <pre className="cmd" tabIndex={0} aria-label={t("missao.pedido-em-pacote.texto")}>{p.pedido}</pre>
+      <div className="pequeno fraco">{t("missao.pedido-em-pacote.efeito")}</div>
+    </div>
+  );
+}
+
 export function Aprovacao({ a, aoDecidir }: { a: any; aoDecidir?: () => void }) {
   const [obs, setObs] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -197,6 +214,8 @@ export function Aprovacao({ a, aoDecidir }: { a: any; aoDecidir?: () => void }) 
   const prod = a.classe === "prod" || a.classe === "fora do inventário";
   const harness = a.categoria === "harness";
   const sempre = opcaoSempre(a);
+  // Pedido a outro pacote: uma ressalva escrita ao aprovar não chegaria ao agente de lá. Com texto, só se nega.
+  const soNega = !!a.pedido && !!obs.trim();
   if (a.ferramenta === "plano") return (
     <div className="aprovacao" style={{ marginBottom: 8 }}>
       <h4>Plano para aprovar{a.missao_titulo ? ` · missão ${a.missao_id}: ${a.missao_titulo}` : ""}</h4>
@@ -207,23 +226,24 @@ export function Aprovacao({ a, aoDecidir }: { a: any; aoDecidir?: () => void }) 
   return (
     <div className="aprovacao" style={{ marginBottom: 8 }}>
       <h4>{harness ? "O agente pede permissão" : "Pedido de aprovação"}{a.missao_titulo ? ` · missão ${a.missao_id}: ${a.missao_titulo}` : ""}</h4>
-      <div>{a.resumo}</div>
-      {a.comando && (a.categoria === "harness" && /^(Edit|MultiEdit|Write)$/.test(a.ferramenta)
+      {a.pedido ? <PedidoEmPacote p={a.pedido} /> : <div>{a.resumo}</div>}
+      {a.comando && !a.pedido && (a.categoria === "harness" && /^(Edit|MultiEdit|Write)$/.test(a.ferramenta)
         ? <pre className="cmd diferenca">{String(a.comando).split("\n").map((l: string, i: number) => <span key={i} className={l.startsWith("+") && !l.startsWith("+++") ? "mais" : l.startsWith("-") && !l.startsWith("---") ? "menos" : l.startsWith("@@") ? "trecho" : undefined}>{l}{"\n"}</span>)}</pre>
         : <pre className="cmd">{a.host && a.ferramenta === "ssh_comando" ? `ssh ${a.host}  ` : ""}{a.comando}</pre>)}
       <div className="pequeno" style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "4px 0 8px" }}>
         {a.host && <span className="etiqueta" title={harness ? "o agente quer acessar fora da pasta do pacote" : undefined}>{harness ? `fora da pasta: ${a.host}` : a.host}</span>}
-        {!harness && <span className="etiqueta" style={{ ["--cor" as any]: prod ? COR.alerta : COR.saude }}>{prod ? "produção" : a.classe ?? "-"}</span>}
+        {!harness && !a.pedido && <span className="etiqueta" style={{ ["--cor" as any]: prod ? COR.alerta : COR.saude }}>{prod ? "produção" : a.classe ?? "-"}</span>}
         <span className="fraco">pedido {desde(a.pedida_em)}</span>
       </div>
       {/* No celular, a observação e os botões ocupam a largura inteira, um por linha (aprovacao-botoes em missoes.css). */}
       <div className="aprovacao-botoes">
-        <input value={obs} onChange={(e) => setObs(e.target.value)} placeholder="observação (opcional)" aria-label="observação" />
-        <button className="pilula" style={{ ["--cor" as any]: "var(--ok)" }} disabled={enviando} onClick={() => decidir("aprovar")}>{harness ? "permitir uma vez" : "aprovar"}</button>
+        <input value={obs} onChange={(e) => setObs(e.target.value)} placeholder={a.pedido ? t("missao.pedido-em-pacote.motivo") : "observação (opcional)"} aria-label={a.pedido ? "motivo" : "observação"} />
+        <button className="pilula" style={{ ["--cor" as any]: "var(--ok)" }} disabled={enviando || soNega} onClick={() => decidir("aprovar")}>{harness ? "permitir uma vez" : "aprovar"}</button>
         {sempre && <button className="pilula" style={{ ["--cor" as any]: COR.saude }} disabled={enviando} onClick={() => decidir("sempre")}
           aria-describedby={`sempre-${a.id}`}>{sempre.botao}</button>}
         <button className="pilula" style={{ ["--cor" as any]: COR.alerta }} disabled={enviando} onClick={() => decidir("negar")}>negar</button>
       </div>
+      {soNega && <div className="pequeno" role="status">{t("missao.pedido-em-pacote.com-motivo")}</div>}
       {sempre && <div id={`sempre-${a.id}`} className="pequeno fraco explica-sempre">
         "{sempre.botao[0].toUpperCase() + sempre.botao.slice(1)}" <b>{sempre.efeito}</b>. {sempre.alcance}
       </div>}
@@ -261,6 +281,7 @@ function linhaEvento(e: Evento) {
     case "intervencao": return <>{quemAgiu(e, QUEM.operador, QUEM.eu)}: {String(d.texto ?? "").replace(NOTA_FOLLOWUP, "")}{d.anexos?.length ? <AnexosEnviados anexos={d.anexos} /> : null}</>;
     case "aprovacao": return d.automatica ? <>Portão: aprovado automaticamente ({d.regra}) · {d.resumo}</>
       : <>{HARNESS.has(d.ferramenta) || /^aprovada-sempre$/.test(d.estado) ? "Permissão" : "Portão"}: {ROTULO_APROVACAO[d.estado] ?? d.estado}{e.agente === "operador" ? ` por ${quemAgiu(e, QUEM.operador, QUEM.eu) === "Você" ? "você" : quemAgiu(e, QUEM.operador, QUEM.eu)}` : ""}{d.resumo ? ` · ${d.resumo}` : ""}{d.observacao ? ` (${d.observacao})` : ""}</>;
+    case "pedido": return <>{textoEntrePacotes(d)}</>;
     case "estado": return <>{d.de ? `${ROTULO_ESTADO_MISSAO[d.de] ?? d.de} → ` : ""}{ROTULO_ESTADO_MISSAO[d.para] ?? d.para}{d.motivo ? ` · ${d.motivo}` : ""}</>;
     case "custo": return <span className="fraco">{d.custo_usd != null ? `US$ ${Number(d.custo_usd).toFixed(3)}` : `${d.tokens ?? "?"} tokens`} · {d.turnos ?? "?"} turnos</span>;
     default: return <>{JSON.stringify(d).slice(0, 300)}</>;

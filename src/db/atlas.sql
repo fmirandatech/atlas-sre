@@ -570,3 +570,10 @@ CREATE TABLE IF NOT EXISTS atlas.iniciativas_dispensadas (
 -- outros modos que a tela oferece. A lista segue AUTONOMIAS (src/core/autonomia.ts); um teste compara as duas.
 ALTER TABLE atlas.missoes DROP CONSTRAINT IF EXISTS missoes_autonomia_check;
 ALTER TABLE atlas.missoes ADD CONSTRAINT missoes_autonomia_check CHECK (autonomia IN ('leitura','plano','propoe','auto-nao-prod','aceita-edicoes','auto','livre','executa-nao-prod'));
+
+-- ---------------------------------------------------------------------------
+-- Pedido de missão entre pacotes (src/core/pedidos.ts). Na origem, o cartão guarda o pedido exato que a pessoa
+-- aprovou; no destino, a chave (<pacote de origem>:<aprovação>) impede abrir a mesma missão duas vezes.
+ALTER TABLE atlas.aprovacoes ADD COLUMN IF NOT EXISTS pedido jsonb;
+ALTER TABLE atlas.missoes ADD COLUMN IF NOT EXISTS pedido_chave text;
+CREATE UNIQUE INDEX IF NOT EXISTS missoes_pedido_chave_idx ON atlas.missoes (pedido_chave);

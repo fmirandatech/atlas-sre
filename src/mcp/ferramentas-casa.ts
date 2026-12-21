@@ -12,9 +12,24 @@ import { sugerirPacote } from "../core/sugestao.ts";
 import { catalogo, adicionarDoCatalogo, gravarAgente, validarAgente, tripulacaoDoPapel, idsDaTripulacao } from "../core/tripulacao.ts";
 import { editarPacoteYaml, mcpDesligados, gravarDesligados, mcpLiberados, gravarLiberados, BOARDS } from "../core/pacote-yaml.ts";
 import { lerRegistro, novoPacote, validarPastaDoPacote } from "../registro.ts";
+import type { PedidoDeMissao } from "../core/pedidos.ts";
 import { PAINEIS, PAPEIS, PADRAO } from "../../ui/src/paineis.ts";
 
+type RespostaDaEntrada = { status: number; corpo: any };
+/** Abrir missão em outro pacote: o cartão próprio, a entrega pela entrada e o registro na trilha desta missão. */
+export interface DepsMissao {
+  conferir: (b: { pacote: string; agente: string; modo?: string; pedido: string }) => Promise<RespostaDaEntrada>;
+  /** Um pedido igual que a pessoa aprovou há pouco nesta conversa e que não chegou a ser entregue. */
+  aprovadaSemEntrega: (p: PedidoDeMissao) => Promise<number | null>;
+  confirmar: (resumo: string, p: PedidoDeMissao) => Promise<{ aprovada: boolean; observacao?: string | null; id: number }>;
+  entregar: (aprovacao: number) => Promise<RespostaDaEntrada>;
+  registrar: (aprovacao: number, p: PedidoDeMissao, r: { id: number; pacote_nome: string; link: string }) => Promise<void>;
+  esperar: (ms: number) => Promise<void>;
+  agora: () => number;
+}
+
 export interface DepsCasa {
+  missao?: DepsMissao;
   home: string; cfg: string; registro: string; raizAtlas: string; origem: string;
   systemctl: (a: string[]) => Promise<string>;
   confirmar: (resumo: string, detalhe: string) => Promise<{ aprovada: boolean; observacao?: string | null; conta?: string | null }>;
@@ -212,6 +227,27 @@ export function acoesDaCasa(d: DepsCasa): Record<string, (a: any) => Promise<str
       if (!r.aprovada) return negado(r);
       const feitos = adicionarDoCatalogo(p.pasta, ids);
       return feitos.length ? `Na equipe de agentes de ${p.nome}: ${feitos.join(", ")}. Eles aparecem no topo da tela inicial de ${d.origem}/${p.id}/.` : "Nenhum agente novo (já estavam na equipe ou não existem no catálogo).";
+    },
+    async atlas_abrir_missao({ pacote: id, agente, pedido, modo } = {} as any) {
+      const m = d.missao;
+      if (!m) return "Não consigo abrir missão nesta instalação (sem a entrada). A pessoa pode abrir pela tela do pacote.";
+      const c = await m.conferir({ pacote: String(id ?? ""), agente: String(agente ?? ""), ...(modo ? { modo: String(modo) } : {}), pedido: String(pedido ?? "") });
+      if (c.status !== 200) return `Não dá: ${c.corpo?.erro ?? "a entrada do Atlas não respondeu"}.`;
+      const p = c.corpo as PedidoDeMissao;
+      let aprovacao = await m.aprovadaSemEntrega(p);
+      if (!aprovacao) {
+        const r = await m.confirmar(`Abrir uma missão no pacote ${p.pacote_nome} (${p.pacote}) para ${p.agente_nome} (@${p.agente})?`, p);
+        if (!r.aprovada) return negado(r);
+        aprovacao = r.id;
+      }
+      // O destino pode estar reiniciando: repetir com a mesma aprovação nunca abre duas missões.
+      const fim = m.agora() + 60_000;
+      let e = await m.entregar(aprovacao);
+      while (e.corpo?.tentar && m.agora() < fim) { await m.esperar(5000); e = await m.entregar(aprovacao); }
+      if (e.corpo?.tentar) return `A pessoa aprovou, mas ${e.corpo.erro}. Nada foi aberto que eu saiba. Chame de novo com os mesmos dados em até 30 minutos: vale a mesma aprovação, sem outro cartão.`;
+      if (e.status !== 201) return `A pessoa aprovou, mas não deu para abrir: ${e.corpo?.erro ?? "a entrada do Atlas não respondeu"}.`;
+      await m.registrar(aprovacao, p, e.corpo);
+      return `Missão ${e.corpo.id} aberta em ${e.corpo.pacote_nome}: ${e.corpo.link}. Passe o link à pessoa: o andamento e o resultado ficam na tela daquele pacote, e você não os lê daqui.`;
     },
     async atlas_criar_agente(a) {
       const p = pacote(String(a?.pacote ?? ""));
