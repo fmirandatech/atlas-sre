@@ -43,6 +43,7 @@ const armazem: Armazem = {
   async conferirLogin(nome, senha) { const c = contas[nome]; return c && c.senha === senha ? c : null; },
   async abrirSessao(nome) { const id = "S".repeat(42) + sessoes.size; sessoes.set(id, nome); return id; },
   async fecharSessao(id) { sessoes.delete(id); },
+  async contaAtiva(nome) { return contas[nome] ?? null; },
   async haContas() { return true; },
   async criarPrimeiroAdmin() { throw new Error("já existe uma conta: o primeiro acesso está encerrado"); },
   async listarContas() { return Object.values(contas); },
@@ -273,4 +274,16 @@ test("revisão: o core cai no meio da transmissão e a entrada fecha a conexão 
 
 test("as páginas da entrada usam a letra do tema também nos botões e campos", async () => {
   assert.match((await pedir("/entrada/login.css")).corpo, /button, input, select, textarea \{ font-family: inherit; \}/);
+});
+
+test("entregas entre pacotes: só com o segredo do pacote Atlas, nunca com a sessão de uma pessoa", async () => {
+  const id = await armazem.abrirSessao("adm", false);
+  for (const rota of ["/entrada/interno/entregas", "/entrada/interno/entregas/conferir"]) {
+    const ir = (h: Record<string, string>, corpo = "{}") => pedir(rota, { metodo: "POST", cookie: id, cabecalhos: { "content-type": "application/json", origin: ORIGEM, ...h }, corpo });
+    assert.equal((await ir({})).status, 401);
+    assert.equal((await ir({ "x-atlas-entrada": "errado" })).status, 403);
+    const certo = await ir({ "x-atlas-entrada": SEG });   // corpo vazio: passa do segredo e para na conferência
+    assert.deepEqual([certo.status, JSON.parse(certo.corpo).erro], rota.endsWith("conferir") ? [403, "esta conta não existe ou está desativada"] : [400, "diga o número da aprovação"]);
+  }
+  assert.equal((await pedir("/a/core/interno/pedidos", { metodo: "POST", cookie: id, cabecalhos: { origin: ORIGEM }, corpo: "{}" })).status, 404);
 });

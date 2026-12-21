@@ -50,3 +50,8 @@ test("confere: segredo errado, ausente ou de outro tamanho dá false sem lançar
   assert.equal(confere("ab", s), false);
   assert.equal(confere("cd".repeat(32), s), false);
 });
+
+test("rotear: as rotas internas do core não são do navegador, nem do admin", () => {
+  for (const c of ["/a/core/interno", "/a/core/interno/pedidos", "/a/core/interno/pedidos?x=1"]) assert.equal(rotear(c, admin, regs), null, c);
+  assert.equal(rotear("/a/core/internos", admin, regs)?.tipo, "core");
+});

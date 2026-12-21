@@ -18,6 +18,10 @@ export function armazemDoBanco(q: Q, c: typeof Contas): Armazem {
       const ok = await c.conferirSenha(senha, conta?.hash ?? await falso());
       return conta && conta.ativa && ok ? { nome: conta.nome, papel: conta.papel, pacotes: conta.pacotes, ativa: true } : null;
     },
+    async contaAtiva(nome) {
+      const conta = await c.contaPorNome(q, nome);
+      return conta?.ativa ? { nome: conta.nome, papel: conta.papel, pacotes: conta.pacotes, ativa: true } : null;
+    },
     abrirSessao: (nome, longa) => c.abrirSessao(q, nome, longa),
     fecharSessao: (id) => c.fecharSessao(q, id),
     haContas: () => c.haContas(q),

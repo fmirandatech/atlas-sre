@@ -12,6 +12,7 @@ export type TipoEvento =
   | "subagente"    // um subagente do time começou ou terminou: {nome, fase}
   | "aprovacao"    // pedido ou decisão do portão: {id, estado, resumo, host?, comando?}
   | "intervencao"  // o operador falou no meio da missão: {texto}
+  | "pedido"       // pedido de missão entre pacotes: {sentido: enviado|recebido, agente, modo, aprovacao, ...}
   | "estado"       // mudança de estado da missão: {de, para, motivo?}
   | "custo"        // custo e turnos acumulados: {custo_usd, turnos}
   | "erro";        // {mensagem}

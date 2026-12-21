@@ -51,6 +51,8 @@ export interface NovaMissao {
   contexto_tipo?: string | null; contexto_ref?: string | null; origem?: string; teto_usd?: number;
   anexos?: string[];
   perfil?: string | null; esforco?: string | null;
+  /** Pedido vindo de outro pacote (pedidos.ts): a mesma chave nunca abre duas missões. */
+  pedido_chave?: string;
 }
 
 /** Já existe missão ativa sobre o mesmo item (ex.: o mesmo chamado): não abre outra. */
@@ -78,12 +80,17 @@ export async function criarMissao(n: NovaMissao): Promise<number> {
   const autonomia = limitarAutonomia(normalizarAutonomia(n.autonomia), ag.autonomiaMax);
   const modelo = modeloPara(motor, perfil);
   if (!modelo) throw new Error(`o motor ${motor} não tem modelo para o perfil ${perfil}`);
-  const [{ id }] = await q<any>(
-    `INSERT INTO atlas.missoes (titulo, pedido, agente, motor, modelo, autonomia, contexto_tipo, contexto_ref, origem, teto_usd, fase, esforco)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+  const [nova] = await q<any>(
+    `INSERT INTO atlas.missoes (titulo, pedido, agente, motor, modelo, autonomia, contexto_tipo, contexto_ref, origem, teto_usd, fase, esforco, pedido_chave)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (pedido_chave) DO NOTHING RETURNING id`,
     [(n.titulo ?? n.pedido).slice(0, 140), n.pedido, ag.id, motor, modelo, autonomia,
      n.contexto_tipo ?? null, n.contexto_ref ?? null, n.origem ?? "operador", n.teto_usd ?? atlasConfig.missoes.teto_usd,
-     autonomia === "plano" ? "plano" : null, esforco]);
+     autonomia === "plano" ? "plano" : null, esforco, n.pedido_chave ?? null]);
+  if (!nova) {
+    const [ja] = await q<any>(`SELECT id FROM atlas.missoes WHERE pedido_chave=$1`, [n.pedido_chave]);
+    return Number(ja.id);
+  }
+  const { id } = nova;
   await vincularAnexos(n.anexos ?? [], Number(id), "pedido");
   await registrarEvento(q, id, "estado", { de: null, para: "fila" });
   void processarFila();
