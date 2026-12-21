@@ -2,7 +2,7 @@
 import { Picture } from 'astro:assets';
 import Diagram from './Diagram.astro';
 import { landing, links, type Lang } from '../i18n/landing';
-import { CONTACT_EMAIL, SPONSOR_URL, CHANGELOG_URL } from '../consts';
+import { CONTACT_EMAIL, SPONSOR_URL, CHANGELOG_URL, COMMUNITY_URL, COMMUNITY_NAME } from '../consts';
 // Screenshots are read from the repository's docs/assets (single copy).
 import hero from '../../../docs/assets/hero.png';
 import central from '../../../docs/assets/central.png';
@@ -211,6 +211,7 @@ const roadmap = lang === 'en' ? links.roadmapEn : links.roadmapPt;
 		</nav>
 		<nav aria-label={t.footer.community}>
 			<p class="foot-head">{t.footer.community}</p>
+			<a href={COMMUNITY_URL}>{t.footer.communityLink}: {COMMUNITY_NAME}</a>
 			<a href={links.discussions}>{t.footer.discussions}</a>
 			<a href={links.issues}>{t.footer.issues}</a>
 			{SPONSOR_URL && <a href={SPONSOR_URL}>{t.footer.sponsor}</a>}
