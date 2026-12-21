@@ -89,7 +89,7 @@ Chegou agora? Procure as issues com o rótulo [`good first issue`](https://githu
 
 ## Como as decisões são tomadas
 
-Veja [GOVERNANCE.md](GOVERNANCE.md) e [MAINTAINERS.md](MAINTAINERS.md).
+Veja [GOVERNANCE.pt-BR.md](GOVERNANCE.pt-BR.md) e [MAINTAINERS.md](MAINTAINERS.md).
 
 ## Conduta
 
