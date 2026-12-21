@@ -3,7 +3,8 @@
 Uma ponte de comando para agentes de IA: o engenheiro é o líder técnico de uma equipe de agentes. Ele despacha missões, responde aos pedidos de permissão e tem uma trilha de tudo o que foi feito. Núcleo em TypeScript (Node, sem etapa de build), Postgres, e a interface em React com Vite. O motor das missões é o Claude Agent SDK.
 
 Idioma do projeto, em duas regras:
-- **Oficialmente bilíngue, en-US e pt-BR:** a interface, as mensagens do sistema, a documentação, o site, os vídeos e a comunicação pública. Vale mesmo quando quem pede escreve em pt-BR.
+- **Oficialmente bilíngue, en-US e pt-BR:** a documentação, o site, os vídeos e a comunicação pública. Vale mesmo quando quem pede escreve em pt-BR.
+- **A interface e as mensagens do sistema passam a ser bilíngues:** até o i18n existir, o texto de tela entra em pt-BR pelo catálogo de vocabulário (veja "Textos").
 - **Só em inglês:** commits, pull requests, issues, revisões de código, comentários no código e texto técnico. Uma issue ou PR em português é aceita quando o título começa com `[pt-BR]`.
 - Os identificadores que já estão em pt-BR (como `src/entrada` e `pacotes`) ficam. Os comentários de código existentes em pt-BR passam para o inglês quando aquele trecho for mexido.
 - Este `CLAUDE.md` continua em pt-BR por enquanto.
