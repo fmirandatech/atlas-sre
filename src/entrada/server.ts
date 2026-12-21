@@ -15,6 +15,7 @@ import { preferenciaEfetiva, type PreferenciasConta } from "./preferencias.ts";
 import { confere } from "./segredo.ts";
 import { vestirPagina, arquivoDeFonte } from "../temas/servidor.ts";
 import { textosDaEntrada, traduzirPagina } from "./vocabulario.ts";
+import { rotaDoTerminal } from "./terminal-rotas.ts";
 import { chamarCore, conferirEntrega, entregar, type DepsEntrega } from "./entregas.ts";
 import type { Tema } from "../temas/tema.ts";
 
@@ -59,7 +60,20 @@ export function validarPreferencias(b: any): { funcao?: string | null; ponte?: s
   return out;
 }
 
+/** Terminais conectados à conta (src/entrada/terminais.ts), já ligados ao banco. */
+export interface DepsTerminais {
+  criarConexao(nome: unknown, ip: string): Promise<{ codigo: string; troca: string; expira_em: string }>;
+  verConexao(codigo: unknown): Promise<{ nome: string; ip: string | null; criada_em: string } | null>;
+  confirmarConexao(conta: string, codigo: unknown): Promise<string | null>;
+  trocar(troca: unknown): Promise<{ estado: "esperando" | "pronta" | "invalida"; chave?: string; conta?: string }>;
+  contaDaChave(chave: unknown): Promise<{ conta: Conta; terminal: string } | null>;
+  listarTerminais(conta: string): Promise<{ id: number; nome: string; criado_em: string; usado_em: string }[]>;
+  revogarTerminal(conta: string, id: number): Promise<boolean>;
+  revogarChave(chave: unknown): Promise<boolean>;
+}
+
 export interface DepsEntrada {
+  terminais?: DepsTerminais;
   armazem: Armazem;
   registro: () => PacoteDoRegistro[];
   segredo: (id: string) => string | null;
@@ -174,6 +188,48 @@ export function criarEntrada(d: DepsEntrada): Server {
   const origens = origensDaEntrada(d.origem, d.endereco, d.porta ?? 0, d.extras ?? []);
   const escritaOk = (req: IncomingMessage) => ["GET", "HEAD"].includes(req.method ?? "GET") || origens.has(String(req.headers.origin ?? ""));
 
+  // O terminal: pedir conexão e bater o código têm limite próprio (um código tem 6 caracteres; a chave, 256 bits).
+  const conexoesPorIp = new Tentativas(), codigosErrados = new Tentativas();
+
+  /** /entrada/terminal/*: o programa atlas. Nunca olha o cookie; o que vale é a chave. */
+  async function terminal(req: IncomingMessage, res: ServerResponse, url: URL, ip: string): Promise<void> {
+    const t = d.terminais, r = url.pathname, m = req.method ?? "GET";
+    if (!t) return json(res, 404, { erro: "este Atlas não conecta terminais" });
+    if (m === "POST" && r === "/entrada/terminal/conexoes") {
+      if (conexoesPorIp.bloqueado(`ip:${ip}`)) return json(res, 429, { erro: "muitos pedidos de conexão; espere 15 minutos" });
+      conexoesPorIp.registrarErro(`ip:${ip}`);
+      const c = await t.criarConexao((await lerJson(req)).nome, ip);
+      await d.armazem.evento("terminal-pedido", null, ip, {});
+      return json(res, 200, { ...c, endereco: `${d.origem}/entrada/conectar` });
+    }
+    if (m === "POST" && r === "/entrada/terminal/conexoes/troca") {
+      const x = await t.trocar((await lerJson(req)).troca);
+      if (x.estado === "esperando") return json(res, 202, { esperando: true });
+      if (x.estado !== "pronta") return json(res, 410, { erro: "este pedido de conexão venceu ou já foi usado; rode atlas conectar de novo" });
+      await d.armazem.evento("terminal-conectado", x.conta ?? null, ip, {});
+      return json(res, 200, { chave: x.chave, conta: x.conta });
+    }
+    const auth = String(req.headers.authorization ?? "");
+    const quem = auth.startsWith("Bearer ") ? await t.contaDaChave(auth.slice(7)) : null;
+    if (!quem) return json(res, 401, { erro: "chave do terminal ausente, revogada ou vencida; rode atlas conectar" });
+    if (m === "POST" && r === "/entrada/terminal/desconectar") {
+      await t.revogarChave(auth.slice(7));
+      await d.armazem.evento("terminal-desconectado", quem.conta.nome, ip, { nome: quem.terminal });
+      return json(res, 200, { ok: true });
+    }
+    const rota = rotaDoTerminal(m, r);
+    if (!rota) return json(res, 404, { erro: "não encontrado" });
+    if (rota.tipo === "eu") return json(res, 200, { conta: quem.conta.nome, terminal: quem.terminal });
+    if (rota.tipo === "pacotes") return json(res, 200, { pacotes: d.registro().filter((p) => podeVer(quem.conta, p.id)).map((p) => ({ id: p.id, nome: p.nome })) });
+    const p = d.registro().find((x) => x.id === rota.pacote);
+    if (!p || !podeVer(quem.conta, p.id)) return json(res, 404, { erro: "esse pacote não existe ou a sua conta não tem acesso a ele" });
+    if (!p.atras_da_entrada) return json(res, 409, { erro: "este pacote ainda não atende pela entrada do Atlas" });
+    const corpo = m === "POST" ? await lerJson(req) : undefined;
+    const x = await entregas.core(p, m, rota.caminho + url.search, corpo, quem.conta.nome, { "x-atlas-terminal": encodeURIComponent(quem.terminal) });
+    if (x.status === 0) return json(res, 502, { erro: "o pacote não respondeu; veja se o atlas-core dele está no ar" });
+    return json(res, x.status, x.corpo);
+  }
+
   const entregas: DepsEntrega = { registro: d.registro, origem: d.origem, conta: (n) => d.armazem.contaAtiva(n), core: chamarCore(d.segredo) };
 
   async function entradaPropria(req: IncomingMessage, res: ServerResponse, url: URL, conta: Conta | null, ip: string): Promise<void> {
@@ -181,7 +237,7 @@ export function criarEntrada(d: DepsEntrada): Server {
     if (m === "GET" && (r === "/entrada/login" || r === "/entrada/login.html")) return pagina(res, "login.html", d.temaDasPaginas);
     if (m === "GET" && r === "/entrada/icone.svg") return icone(res);
     if (m === "GET" && r.startsWith("/entrada/fonte/")) return fonte(res, r.slice(15));
-    if (m === "GET" && (r === "/entrada/login.css" || r === "/entrada/login.js" || r === "/entrada/boas-vindas.js")) return pagina(res, r.slice(9));
+    if (m === "GET" && (r === "/entrada/login.css" || r === "/entrada/login.js" || r === "/entrada/boas-vindas.js" || r === "/entrada/conectar.js")) return pagina(res, r.slice(9));
     if (m === "GET" && r === "/entrada/boas-vindas") { if (!conta) { res.writeHead(302, { location: "/entrada/login?volta=%2Fentrada%2Fboas-vindas", ...SEGURANCA }).end(); return; } return pagina(res, "boas-vindas.html", d.temaDasPaginas); }
     // O Imediato monta a Ponte de quem confirmou: só com o segredo do pacote Atlas (chamada interna, sem sessão).
     if (m === "POST" && r === "/entrada/interno/preferencias") {
@@ -214,6 +270,10 @@ export function criarEntrada(d: DepsEntrada): Server {
       const b = await lerJson(req);
       const e = r.endsWith("/conferir") ? await conferirEntrega(entregas, b) : await entregar(entregas, "atlas", b?.aprovacao);
       return json(res, e.status, e.corpo);
+    }
+    if (m === "GET" && r === "/entrada/conectar") {
+      if (!conta) { res.writeHead(302, { location: "/entrada/login?volta=%2Fentrada%2Fconectar", ...SEGURANCA }).end(); return; }
+      return pagina(res, "conectar.html", d.temaDasPaginas);
     }
     if (m === "GET" && r === "/entrada/estado") return json(res, 200, { primeiro_acesso: !(await d.armazem.haContas()), pela_tela: pelaTela, conectado: !!conta });
     if (m !== "GET" && !escritaOk(req)) return json(res, 403, { erro: ENDERECO_DESCONHECIDO });
@@ -257,6 +317,26 @@ export function criarEntrada(d: DepsEntrada): Server {
       if (pac && (!ID_PACOTE.test(pac) || !podeVer(conta, pac))) return json(res, 403, { erro: "este pacote não é da sua conta" });
       const pr = await d.armazem.lerPreferencias(conta.nome).catch(() => ({ funcao: null, ponte: null, pacotes: {} }));
       return json(res, 200, { nome: conta.nome, papel: conta.papel, ...preferenciaEfetiva(pr, pac), tema: pr.tema ?? null });
+    }
+    if (m === "GET" && r === "/entrada/conectar/ver" && d.terminais) {
+      if (codigosErrados.bloqueado(`conta:${conta.nome}`)) return json(res, 429, { erro: "muitos códigos errados; espere 15 minutos" });
+      const v = await d.terminais.verConexao(url.searchParams.get("codigo"));
+      if (!v) { codigosErrados.registrarErro(`conta:${conta.nome}`); return json(res, 400, { erro: "código errado, vencido ou já usado; peça outro com atlas conectar" }); }
+      return json(res, 200, { ...v, conta: conta.nome, ip_deste_navegador: ip });
+    }
+    if (m === "POST" && r === "/entrada/conectar" && d.terminais) {
+      if (codigosErrados.bloqueado(`conta:${conta.nome}`)) return json(res, 429, { erro: "muitos códigos errados; espere 15 minutos" });
+      const nome = await d.terminais.confirmarConexao(conta.nome, (await lerJson(req)).codigo);
+      if (!nome) { codigosErrados.registrarErro(`conta:${conta.nome}`); return json(res, 400, { erro: "código errado, vencido ou já usado; peça outro com atlas conectar" }); }
+      await d.armazem.evento("terminal-confirmado", conta.nome, ip, { nome });
+      return json(res, 200, { nome });
+    }
+    if (m === "GET" && r === "/entrada/terminais" && d.terminais) return json(res, 200, { terminais: await d.terminais.listarTerminais(conta.nome) });
+    const rv = /^\/entrada\/terminais\/(\d{1,15})\/revogar$/.exec(r);
+    if (m === "POST" && rv && d.terminais) {
+      if (!(await d.terminais.revogarTerminal(conta.nome, Number(rv[1])))) return json(res, 404, { erro: "esse terminal não é da sua conta ou já foi desconectado" });
+      await d.armazem.evento("terminal-revogado", conta.nome, ip, { id: Number(rv[1]) });
+      return json(res, 200, { ok: true });
     }
     if (m === "POST" && r === "/entrada/preferencias") {
       const v = validarPreferencias(await lerJson(req)); if (typeof v === "string") return json(res, 400, { erro: v });
@@ -304,7 +384,7 @@ export function criarEntrada(d: DepsEntrada): Server {
     const id = pacote.id;
     const h: Record<string, any> = {};
     for (const [k, v] of Object.entries(req.headers)) {
-      if (SALTO.has(k) || k === "cookie" || k === "host" || k.startsWith("x-atlas-") || k === "x-forwarded-for") continue;
+      if (SALTO.has(k) || k === "cookie" || k === "authorization" || k === "host" || k.startsWith("x-atlas-") || k === "x-forwarded-for") continue;
       h[k] = v;
     }
     const segredo = d.segredo(id);
@@ -338,6 +418,7 @@ export function criarEntrada(d: DepsEntrada): Server {
       const url = new URL(bruto, "http://entrada");
       if (req.method === "GET" && url.pathname === "/favicon.ico") return icone(res);
       const ip = ipDoPedido(req, d.proxyConfiavel);
+      if (url.pathname.startsWith("/entrada/terminal/")) return await terminal(req, res, url, ip);
       const conta = await d.armazem.sessaoValida(cookieDaSessao(req));
       if (url.pathname.startsWith("/entrada/") || url.pathname === "/entrada") return await entradaPropria(req, res, url, conta, ip);
       const querPagina = req.method === "GET" && String(req.headers.accept ?? "").includes("text/html");

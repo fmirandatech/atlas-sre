@@ -76,6 +76,11 @@ export interface Atividade { missao_id: number; agente: string | null; fase: "pe
 const ouvintesAtividade = new Set<{ missao: number | null; f: (a: Atividade) => void }>();
 const ouvintes = new Set<Ouvinte>();
 const ouvintesConexao = new Set<(c: boolean) => void>();
+const ouvintesAviso = new Set<(d: { resumo: string; terminal: string; conta: string }) => void>();
+/** Pedidos de aprovação sem missão (de um terminal): a casca toca o aviso. */
+export function ouvirAvisos(f: (d: { resumo: string; terminal: string; conta: string }) => void): () => void {
+  abrirFonte(); ouvintesAviso.add(f); return () => { ouvintesAviso.delete(f); };
+}
 let fonte: EventSource | null = null;
 let conectadoAgora = false;
 let tentativas = 0;
@@ -93,6 +98,7 @@ function abrirFonte() {
     const a: Atividade = JSON.parse((m as MessageEvent).data);
     ouvintesAtividade.forEach((o) => { if (o.missao === null || Number(a.missao_id) === o.missao) o.f(a); });
   });
+  f.addEventListener("aviso", (m) => { const d = JSON.parse((m as MessageEvent).data); ouvintesAviso.forEach((o) => o(d)); });
   f.addEventListener("evento", (m) => {
     const e: Evento = JSON.parse((m as MessageEvent).data);
     ouvintes.forEach((o) => { if (o.missao === null || Number(e.missao_id) === o.missao) o.f(e); });

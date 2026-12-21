@@ -12,7 +12,7 @@ import { chaveDoPedido, type OrigemDoPedido, type PedidoDeMissao } from "../core
 
 export interface Resposta { status: number; corpo: unknown }
 /** Chama o core de um pacote com o segredo dele. status 0: não respondeu. */
-export type ChamarCore = (p: PacoteDoRegistro, metodo: string, caminho: string, corpo: unknown, conta: string | null) => Promise<{ status: number; corpo: any }>;
+export type ChamarCore = (p: PacoteDoRegistro, metodo: string, caminho: string, corpo: unknown, conta: string | null, extra?: Record<string, string>) => Promise<{ status: number; corpo: any }>;
 export interface DepsEntrega {
   registro: () => PacoteDoRegistro[];
   origem: string;
@@ -25,11 +25,11 @@ const recusa = (status: number, erro: string, extra: object = {}): Resposta => (
 const FORA_DO_AR = "o pacote de destino não respondeu";
 
 export function chamarCore(segredo: (id: string) => string | null, prazoMs = 15_000): ChamarCore {
-  return (p, metodo, caminho, corpo, conta) => new Promise((ok) => {
+  return (p, metodo, caminho, corpo, conta, extra = {}) => new Promise((ok) => {
     const s = segredo(p.id);
     if (!s) return ok({ status: 0, corpo: null });
     const r = request({ host: "127.0.0.1", port: p.porta_core, method: metodo, path: caminho, timeout: prazoMs,
-      headers: { "content-type": "application/json", host: `127.0.0.1:${p.porta_core}`, "x-atlas-entrada": s, ...(conta ? { "x-atlas-conta": conta } : {}) } }, (res) => {
+      headers: { "content-type": "application/json", host: `127.0.0.1:${p.porta_core}`, "x-atlas-entrada": s, ...(conta ? { "x-atlas-conta": conta } : {}), ...extra } }, (res) => {
       let t = "";
       res.setEncoding("utf8");
       res.on("data", (c) => (t += c));

@@ -34,7 +34,7 @@ import { ouvirAtividade } from "./atividade.ts";
 import { receberAnexo, conferirAnexos, AnexoInvalido, MAX_BYTES } from "./anexos.ts";
 import { decidirPlano } from "./missoes.ts";
 import { agentes, criarMissao, MissaoDuplicada, intervir, interromper, mudarModo, continuar, processarFila, recuperarAoIniciar, estaAtiva, MOTORES } from "./missoes.ts";
-import { assumir, configAssumir, rotuloDoModo } from "./assumir.ts";
+import { assumir, configAssumir, rotuloDoModo, argvComPacote, cmdComPacote } from "./assumir.ts";
 import { estadoDasEstacoes, controlar, logDaEstacao, ESTACOES } from "./estacoes.ts";
 import { atlasConfig } from "./configuracao.ts";
 import { resumoDosPacotes, doPacote } from "./pacote.ts";
@@ -84,6 +84,14 @@ ouvirAtividade((a) => {
 // ---- servidor -----------------------------------------------------------------------------
 await migrate();
 await recuperarAoIniciar();
+// Pedidos do terminal: conclui os decididos enquanto o core estava fora, e expira os sem resposta em 24 horas.
+const { CATEGORIA_PEDIDO } = await import("./pedidos.ts");
+const depsConcluir = { agentes, criarMissao, mandarMensagem: async (id: number, texto: string) => (await intervir(id, texto)) || (await continuar(id, texto)) };
+{
+  const pb = await import("./pedidos-banco.ts");
+  await pb.retomarPedidos(q, depsConcluir).catch((e) => console.error(`pedidos do terminal: ${e.message}`));
+  setInterval(() => void pb.expirarPedidos(q, depsConcluir).catch(() => {}), 60_000).unref();
+}
 await escutarEventos();
 
 // Rotas declaradas pelos pacotes ("METODO /caminho/:param"), compiladas uma vez.
@@ -123,11 +131,25 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
     // Pedido de missão entre pacotes: só a entrada, com o segredo, mesmo num pacote que ainda atende sem ela.
     if (caminho.startsWith("/interno/")) {
       if (!chamadaDaEntrada(req.headers, segredoDaEntrada())) return json(res, 403, { erro: "só para a entrada do Atlas" });
+      if (caminho.startsWith("/interno/terminal/")) {
+        const pb = await import("./pedidos-banco.ts");
+        const { terminalInterno } = await import("./terminal-rotas.ts");
+        let terminal = "terminal";
+        try { terminal = decodeURIComponent(String(req.headers["x-atlas-terminal"] ?? "terminal")).slice(0, 60); } catch { /* nome ilegível */ }
+        const r = await terminalInterno({
+          pacote: { id: INSTANCIA?.id ?? "atlas", nome: INSTANCIA?.nome ?? "Atlas" }, origem: config.entrada.origem,
+          agentes, missoes: () => pb.missoesParaOTerminal(q), missao: (n) => pb.missaoParaOTerminal(q, n),
+          criarPedido: (p) => pb.criarPedido(q, p), pedido: (n, conta) => pb.lerPedido(q, n, conta),
+          avisar: (a) => { for (const o of ouvintes) if (o.missao === null) o.res.write(`event: aviso\ndata: ${JSON.stringify(a)}\n\n`); },
+          registrarTrilha: (x) => pb.registrarTrilhaDoTerminal(q, x),
+        }, req.method ?? "GET", caminho, req.method === "POST" ? await corpo(req) : {}, { conta: contaAtual() ?? "", terminal });
+        return r ? json(res, r.status, r.corpo) : json(res, 404, { erro: "não encontrado" });
+      }
       const { pedidoInterno } = await import("./pedidos-rotas.ts");
       const r = await pedidoInterno({
         agentes, criarMissao,
         missaoDaChave: async (c) => Number((await q<any>(`SELECT id FROM atlas.missoes WHERE pedido_chave=$1`, [c]))[0]?.id) || null,
-        aprovacao: async (id) => (await q<any>(`SELECT categoria, estado, conta, decidida_em, missao_id, pedido FROM atlas.aprovacoes WHERE id=$1`, [id]))[0],
+        aprovacao: async (id) => (await q<any>(`SELECT ferramenta, categoria, estado, conta, decidida_em, missao_id, pedido FROM atlas.aprovacoes WHERE id=$1`, [id]))[0],
         anotarPedido: async (id, dados) => {
           await q(`INSERT INTO atlas.eventos (missao_id, tipo, dados, conta) SELECT $1::bigint, 'pedido', $2::jsonb, $3
                     WHERE NOT EXISTS (SELECT 1 FROM atlas.eventos WHERE missao_id=$1::bigint AND tipo='pedido' AND dados->>'sentido'='recebido')`, [id, JSON.stringify(dados), contaAtual()]);
@@ -193,6 +215,11 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
       const tipo = url.searchParams.get("tipo"), agente = url.searchParams.get("agente"), busca = (url.searchParams.get("busca") ?? "").toLowerCase();
       let itens = montarTrilha(evs).filter((i) => (!tipo || i.tipo === tipo) && (!agente || i.agente === agente)
         && (!busca || `${i.detalhe} ${i.ferramenta} ${i.resultado?.resumo ?? ""}`.toLowerCase().includes(busca)));
+      // As chamadas do terminal (sem missão) entram na mesma linha do tempo.
+      const { itemDoTerminal } = await import("./trilha.ts");
+      const doTerminal = (await q<any>(`SELECT id, em, conta, terminal, ferramenta, resumo, erro FROM atlas.trilha_terminal WHERE em > now() - make_interval(days => $1) ORDER BY id`, [dias]))
+        .map(itemDoTerminal).filter((i) => (!tipo || i.tipo === tipo) && (!agente || i.agente === agente) && (!busca || i.detalhe.toLowerCase().includes(busca)));
+      itens = [...itens, ...doTerminal].sort((x, y) => x.em.localeCompare(y.em));
       itens = itens.slice(-2000).reverse();
       const formato = url.searchParams.get("formato");
       const nome = `trilha-${INSTANCIA?.id ?? "atlas"}-${new Date().toISOString().slice(0, 10)}`;
@@ -339,9 +366,9 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
         const { cwdDaMissao } = await import("./trabalho.ts");
         const naCopia = cwdDaMissao(pastaDaTripulacao(), m.pasta_trabalho) ?? undefined;
         const r = await assumir({
-          cmd: motor.comandoTerminal(m.sessao, naCopia), cwd: naCopia ?? motor.herdr?.cwd ?? config.root, sessao: m.sessao,
+          cmd: cmdComPacote(motor.comandoTerminal(m.sessao, naCopia), INSTANCIA?.id), cwd: naCopia ?? motor.herdr?.cwd ?? config.root, sessao: m.sessao,
           titulo: `missão ${m.id}${m.contexto_ref ? ` · ${m.contexto_ref}` : ""}`,
-          argv: motor.herdr ? [motor.herdr.kind, ...motor.herdr.args(m.sessao)] : ["bash", "-lc", motor.comandoTerminal(m.sessao)],
+          argv: argvComPacote(motor.herdr ? [motor.herdr.kind, ...motor.herdr.args(m.sessao)] : ["bash", "-lc", cmdComPacote(motor.comandoTerminal(m.sessao), INSTANCIA?.id)], motor.herdr ? INSTANCIA?.id : null),
         });
         return json(res, 200, { ok: true, ...r });
       } catch (e: any) {
@@ -367,7 +394,7 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
         const motor = MOTORES[m.motor];
         return json(res, 200, {
           ...m, eventos, aprovacoes, anexos, execucoes, ativa: estaAtiva(id), capacidades: motor?.capacidades,
-          terminal: m.sessao && motor?.comandoTerminal ? motor.comandoTerminal(m.sessao, (await import("./trabalho.ts")).cwdDaMissao(pastaDaTripulacao(), m.pasta_trabalho) ?? undefined) : null,
+          terminal: m.sessao && motor?.comandoTerminal ? cmdComPacote(motor.comandoTerminal(m.sessao, (await import("./trabalho.ts")).cwdDaMissao(pastaDaTripulacao(), m.pasta_trabalho) ?? undefined), INSTANCIA?.id) : null,
           assumir: m.sessao && motor?.comandoTerminal ? { modo: configAssumir().modo, rotulo: rotuloDoModo() } : null,
         });
       }
@@ -405,6 +432,8 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
       if (!a) return json(res, 409, { erro: "pedido já decidido, expirado, ou é um plano (aprove o plano na tela da missão)" });
       // O pedido do harness registra a própria decisão (permissao.ts); aqui só os do portão do Atlas.
       if (a.missao_id && a.categoria !== "harness") await registrarEvento(q, a.missao_id, "aprovacao", { id: Number(ma[1]), estado, observacao: b.observacao ?? null }, "operador");
+      // Pedido do terminal: aprovado, o próprio core abre a missão ou entrega a mensagem.
+      if (a.categoria === CATEGORIA_PEDIDO) void (await import("./pedidos-banco.ts")).concluirPedido(q, depsConcluir, Number(ma[1])).catch((e) => console.error(`pedido do terminal: ${e.message}`));
       return json(res, 200, { ok: true });
     }
 

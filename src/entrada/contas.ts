@@ -91,7 +91,10 @@ export async function alterarConta(q: Q, nome: string, m: { papel?: "admin" | "o
   const r = await q(`UPDATE entrada.contas SET papel=COALESCE($2,papel), pacotes=COALESCE($3,pacotes), ativa=COALESCE($4,ativa), hash=COALESCE($5,hash) WHERE nome=$1 RETURNING nome`,
     [nome, m.papel ?? null, m.pacotes ?? null, m.ativa ?? null, m.senha !== undefined ? await hashSenha(m.senha) : null]);
   if (!r.length) throw new Error("conta não encontrada");
-  if (m.senha !== undefined || m.ativa === false) await fecharSessoesDe(q, nome);
+  if (m.senha !== undefined || m.ativa === false) {
+    await fecharSessoesDe(q, nome);
+    await q(`UPDATE entrada.terminais SET revogado_em=now() WHERE conta=$1 AND revogado_em IS NULL`, [nome]);   // os terminais também
+  }
 }
 
 export async function abrirSessao(q: Q, conta: string, longa: boolean): Promise<string> {

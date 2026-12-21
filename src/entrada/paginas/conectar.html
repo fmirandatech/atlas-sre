@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlas SRE: conectar um terminal</title>
+<link rel="icon" href="/entrada/icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/entrada/login.css">
+<script type="module" src="/entrada/conectar.js"></script>
+</head>
+<body>
+<main>
+  <h1>Atlas</h1>
+  <form id="codigo">
+    <h2>Conectar um terminal</h2>
+    <p>O programa atlas mostrou um código no terminal. Com ele conectado, uma LLM no terminal vê os seus pacotes, acompanha missões e pede para abrir ou responder uma. Tudo o que muda alguma coisa ainda pede a sua aprovação num cartão no Atlas.</p>
+    <p>Só use um código que você mesmo pediu, agora, num terminal seu. Se alguém lhe passou um código, não continue.</p>
+    <label>Código <input name="codigo" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ex.: 7KQ-M2P" maxlength="9"></label>
+    <button>Continuar</button>
+  </form>
+  <form id="confirmar" hidden>
+    <h2>Confira antes de conectar</h2>
+    <dl>
+      <dt>Terminal</dt><dd id="nome"></dd>
+      <dt>Pedido de</dt><dd id="ip"></dd>
+      <dt>Pedido em</dt><dd id="quando"></dd>
+      <dt>Vai agir como</dt><dd id="conta"></dd>
+    </dl>
+    <p id="ip-diferente" hidden>O pedido veio de um endereço diferente deste navegador. Se o terminal é outra máquina sua, tudo bem. Se não reconhece, cancele.</p>
+    <button>Conectar este terminal</button> <button type="button" id="cancelar">Cancelar</button>
+  </form>
+  <p id="pronto" hidden></p>
+  <p id="msg" role="alert"></p>
+</main>
+</body>
+</html>

@@ -12,12 +12,12 @@ import { definirChamados } from "./chamados.ts";
 import { definirRegrasDeNome } from "./nomes.ts";
 import { usePacotes, SeletorPacote, Sino } from "./pacotes.tsx";
 import { Tripulacao } from "./Tripulacao.tsx";
-import { avisoDoEvento, notificar, tituloComPendentes, pedirNotificacaoNoPrimeiroClique } from "./avisos.ts";
+import { avisoDoEvento, avisoDoPedido, notificar, tituloComPendentes, pedirNotificacaoNoPrimeiroClique } from "./avisos.ts";
 import { Trilha } from "./telas/Trilha.tsx";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import "./estilo.css";
-import { core, web, webSe, sobre as pedirSobre, useDados, useTransmissao, type Evento } from "./api.ts";
+import { core, web, webSe, sobre as pedirSobre, useDados, useTransmissao, ouvirAvisos, type Evento } from "./api.ts";
 import { COR, hora, dataDeBordo } from "./pecas.tsx";
 import { bipe, somLigado, definirSom, aoMudarSom, definirSomDoTema } from "./som.ts";
 import { registrarTemas, iniciarTema, aoDefinirSomDoTema, useTema, temaAtual, TEMA_INICIAL } from "./tema.ts";
@@ -276,6 +276,7 @@ function App() {
     if (aviso) { bipe("atencao"); notificar(aviso); apr.recarregar(); }
   });
   useEffect(() => { pedirNotificacaoNoPrimeiroClique(); }, []);
+  useEffect(() => ouvirAvisos((d) => { bipe("atencao"); notificar(avisoDoPedido(d)); apr.recarregar(); }), []);
 
   const est = useDados(() => core("/estacoes"), 30000);
   const mis = useDados(() => core("/missoes"), 15000);

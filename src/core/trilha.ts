@@ -5,7 +5,7 @@
  */
 import { textoDoPedido } from "./harness.ts";
 
-export type TipoTrilha = "comando" | "edicao" | "leitura" | "busca" | "web" | "ferramenta" | "permissao" | "operador" | "subagente" | "pedido";
+export type TipoTrilha = "terminal" | "comando" | "edicao" | "leitura" | "busca" | "web" | "ferramenta" | "permissao" | "operador" | "subagente" | "pedido";
 export interface ItemTrilha {
   id: number; em: string; missao_id: number; agente: string | null; conta: string | null;
   tipo: TipoTrilha; ferramenta: string; detalhe: string; diferenca?: string;
@@ -25,9 +25,16 @@ function classificar(nome: string, e: any): { tipo: TipoTrilha; detalhe: string;
 export function textoEntrePacotes(d: any): string {
   const para = `para ${d.agente_nome ?? d.agente} (@${d.agente}), no modo: ${d.modo_nome ?? d.modo}; aprovação ${d.aprovacao}`;
   const o = d.origem ?? {};
+  if (d.sentido !== "enviado" && o.tipo === "terminal") return `aberta a pedido do terminal ${o.terminal} (conta ${o.conta}), ${para}`;
   return d.sentido === "enviado"
     ? `abriu a missão ${d.missao} no pacote ${d.pacote_nome ?? d.pacote} (${d.pacote}), ${para}`
     : `aberta a pedido do pacote ${o.pacote_nome ?? o.pacote} (${o.pacote})${o.missao ? `, missão ${o.missao}` : ""}, ${para}`;
+}
+
+/** Uma chamada do programa atlas a este pacote (atlas.trilha_terminal), como linha da trilha. Pura. */
+export function itemDoTerminal(r: { id: number | string; em: Date | string; conta: string; terminal: string; ferramenta: string; resumo: string; erro: boolean }): ItemTrilha {
+  return { id: -Number(r.id), em: r.em instanceof Date ? r.em.toISOString() : String(r.em), missao_id: null as any, agente: r.terminal, conta: r.conta,
+    tipo: "terminal", ferramenta: r.ferramenta, detalhe: `${r.ferramenta}: ${r.resumo}`, ...(r.erro ? { resultado: { resumo: r.resumo, erro: true } } : {}) };
 }
 
 export function montarTrilha(eventos: any[]): ItemTrilha[] {

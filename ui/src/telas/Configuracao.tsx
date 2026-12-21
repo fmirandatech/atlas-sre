@@ -12,6 +12,7 @@ import { t } from "../vocabulario.ts";
 import { AbaSquads, AbaRepositorios } from "./CfgEsteira.tsx";
 import { AbaPacotes } from "./AbaPacotes.tsx";
 import { AbaContas } from "./AbaContas.tsx";
+import { AbaTerminais } from "./AbaTerminais.tsx";
 import { AbaIntegracoes } from "./AbaIntegracoes.tsx";
 import { lerNomeHost, descreverNome, temConvencao } from "../nome-host.ts";
 import { SeletorTema } from "./SeletorTema.tsx";
@@ -703,6 +704,7 @@ export function Configuracao({ filtroCluster, aba: abaInicial }: { filtroCluster
         {aba === "repositorios" && <AbaRepositorios />}
         {aba === "pacotes" && admin && <AbaPacotes />}
         {aba === "contas" && admin && <AbaContas />}
+        {aba === "terminais" && <AbaTerminais />}
         {aba === "integracoes" && admin && <AbaIntegracoes />}
         {aba === "atlas" && <AbaAtlas />}
         {aba === "estacoes" && <AbaEstacoes />}

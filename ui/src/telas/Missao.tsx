@@ -189,16 +189,18 @@ export function AssumirNoTerminal({ missao }: { missao: any }) {
 
 /** O cartão de uma missão em outro pacote: tudo o que vai ser entregue, e o texto inteiro (longo, rola). */
 function PedidoEmPacote({ p }: { p: any }) {
+  const mensagem = p.tipo === "mensagem";
   return (
     <div className="pedido-em-pacote">
-      <div>{t("missao.pedido-em-pacote.titulo", { pacote: p.pacote_nome })}</div>
+      <div>{mensagem ? t("missao.pedido-em-mensagem.titulo", { missao: p.missao }) : t("missao.pedido-em-pacote.titulo", { pacote: p.pacote_nome })}</div>
       <dl>
         <dt>{t("missao.pedido-em-pacote.pacote")}</dt><dd>{p.pacote_nome} <span className="fraco">({p.pacote})</span></dd>
-        <dt>{t("missao.pedido-em-pacote.agente")}</dt><dd>{p.agente_nome} <span className="fraco">(@{p.agente})</span></dd>
-        <dt>{t("missao.pedido-em-pacote.modo")}</dt><dd>{p.modo_nome}</dd>
+        {mensagem ? <><dt>{t("missao.pedido-em-pacote.missao")}</dt><dd><a href={`#missao-${p.missao}`}>{p.missao}</a> <span className="fraco">{p.missao_titulo}</span></dd></>
+          : <><dt>{t("missao.pedido-em-pacote.agente")}</dt><dd>{p.agente_nome} <span className="fraco">(@{p.agente})</span></dd>
+            <dt>{t("missao.pedido-em-pacote.modo")}</dt><dd>{p.modo_nome}</dd></>}
       </dl>
       <pre className="cmd" tabIndex={0} aria-label={t("missao.pedido-em-pacote.texto")}>{p.pedido}</pre>
-      <div className="pequeno fraco">{t("missao.pedido-em-pacote.efeito")}</div>
+      <div className="pequeno fraco">{p.terminal ? t("missao.pedido-em-pacote.terminal", { terminal: p.terminal, conta: p.conta ?? "?" }) : t("missao.pedido-em-pacote.efeito")}</div>
     </div>
   );
 }

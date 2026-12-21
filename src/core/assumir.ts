@@ -57,6 +57,18 @@ export function validarAssumir(b: any): ConfigAssumir {
   return { modo, terminal, tmux_sessao, comando };
 }
 
+/**
+ * A sessão assumida continua sendo a conversa de uma missão deste pacote, e o Atlas pode retomá-la depois. Com
+ * ATLAS_SESSAO_PACOTE, o programa atlas (src/cli/ferramentas.ts) só deixa ela ler o próprio pacote. Puras.
+ */
+const idDoPacote = (p: string) => { if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(p)) throw new Error(`id de pacote inválido: ${p}`); return p; };
+export function argvComPacote(argv: string[], pacote: string | null | undefined): string[] {
+  return pacote ? ["env", `ATLAS_SESSAO_PACOTE=${idDoPacote(pacote)}`, ...argv] : argv;
+}
+export function cmdComPacote(cmd: string, pacote: string | null | undefined): string {
+  return pacote ? cmd.replace(/(^|&& )claude /, `$1ATLAS_SESSAO_PACOTE=${idDoPacote(pacote)} claude `) : cmd;
+}
+
 /** Comando personalizado com os marcadores trocados (cada valor entre aspas simples). Pura, testada. */
 export function montarPersonalizado(modelo: string, s: Sessao): string {
   return modelo.replace(/\{(cmd|cwd|titulo|sessao)\}/g, (_, k: keyof Sessao) => aspas(k === "cmd" ? comShell(s.cmd) : String(s[k])));
