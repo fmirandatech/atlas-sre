@@ -155,9 +155,13 @@ esperar_provisionamento() {  # $1 = id do pacote
 # não é sobrescrito: aí o comando vira atlas-sre. Imprime o caminho criado.
 instalar_programa() {
   prog="$3/atlas"
-  if [ -e "$prog" ] && ! grep -q "atlas-sre: programa do terminal" "$prog" 2>/dev/null; then prog="$3/atlas-sre"; fi
+  outro=$(command -v atlas 2>/dev/null || true)
+  # outro atlas no PATH, fora daqui (uma ferramenta de banco de dados usa esse nome), ou o daqui que não é nosso
+  if { [ -n "$outro" ] && [ "$outro" != "$prog" ]; } || [ -L "$prog" ] || { [ -e "$prog" ] && ! grep -q "atlas-sre: programa do terminal" "$prog" 2>/dev/null; }; then prog="$3/atlas-sre"; fi
+  if [ -L "$prog" ] || { [ -e "$prog" ] && ! grep -q "atlas-sre: programa do terminal" "$prog" 2>/dev/null; }; then echo "já existe $prog, que não é do Atlas" >&2; return 1; fi
   mkdir -p "$3"
-  printf '#!/bin/sh\n# atlas-sre: programa do terminal (gerado pelo instalar.sh)\nexec "%s" "%s/src/cli/atlas.ts" "$@"\n' "$1" "$2" > "$prog"
+  aspas() { printf "'%s'" "$(printf %s "$1" | sed "s/'/'\\\\''/g")"; }
+  printf '#!/bin/sh\n# atlas-sre: programa do terminal (gerado pelo instalar.sh)\nexec %s %s "$@"\n' "$(aspas "$1")" "$(aspas "$2/src/cli/atlas.ts")" > "$prog"
   chmod 755 "$prog"
   echo "$prog"
 }

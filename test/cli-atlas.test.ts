@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { validarEndereco, gravarConfig, lerConfig, pacoteDaPasta, recusarDentroDeMissao } from "../src/cli/atlas-lib.ts";
+import { validarEndereco, gravarConfig, lerConfig, pacoteDaPasta, recusarDentroDeMissao, nomeNoClaude } from "../src/cli/atlas-lib.ts";
 
 test("endereço: https em qualquer lugar; http só na própria máquina", () => {
   assert.equal(validarEndereco("https://atlas.exemplo/"), "https://atlas.exemplo");
@@ -37,4 +37,11 @@ test("o pacote da pasta atual, pelo registro: a pasta dele ou uma de dentro", ()
 test("dentro de uma missão, o programa não roda: lá o caminho é o MCP da missão", () => {
   assert.match(recusarDentroDeMissao({ ATLAS_MISSAO_ID: "12" }) ?? "", /missão/);
   assert.equal(recusarDentroDeMissao({}), null);
+});
+
+test("registrar no Claude Code nunca apaga outro servidor chamado atlas: aí o nosso vira atlas-sre", () => {
+  const nosso = "/opt/node /home/x/atlas-sre/src/cli/atlas.ts mcp";
+  assert.deepEqual(nomeNoClaude(null, nosso), { nome: "atlas", trocar: false });
+  assert.deepEqual(nomeNoClaude(`atlas:\n  Scope: User config\n  Type: stdio\n  Command: /opt/node\n  Args: /home/x/atlas-sre/src/cli/atlas.ts mcp\n`, nosso), { nome: "atlas", trocar: true });
+  assert.deepEqual(nomeNoClaude(`atlas:\n  Scope: User config\n  Type: stdio\n  Command: atlas\n  Args: tool mcp\n`, nosso), { nome: "atlas-sre", trocar: false });
 });

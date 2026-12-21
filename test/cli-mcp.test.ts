@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ferramentasDoTerminal, type Cliente } from "../src/cli/ferramentas.ts";
 
-function montar(o: { sessao?: string; pasta?: string | null; estados?: string[]; status?: number } = {}) {
+function montar(o: { sessao?: string; pasta?: string | null; estados?: string[]; status?: number; semProgresso?: boolean } = {}) {
   const chamadas: any[] = [], estados = [...(o.estados ?? ["pendente", "aberta"])], progresso: string[] = [];
   const cliente: Cliente = async (metodo, rota, corpo) => {
     chamadas.push([metodo, rota, corpo]);
@@ -13,7 +13,7 @@ function montar(o: { sessao?: string; pasta?: string | null; estados?: string[];
     if (rota.includes("/missoes/9")) return { status: 200, corpo: { id: 9, estado: "concluida", resultado: "pronto", link: "l" } };
     return { status: 200, corpo: { ok: rota } };
   };
-  const f = ferramentasDoTerminal(cliente, { sessaoPacote: o.sessao ?? null, pastaAtual: o.pasta ?? null, esperar: async () => {}, progresso: (m) => progresso.push(m), prazoMs: 60, intervaloMs: 1, agora: (() => { let t = 0; return () => (t += 1); })() });
+  const f = ferramentasDoTerminal(cliente, { sessaoPacote: o.sessao ?? null, pastaAtual: o.pasta ?? null, esperar: async () => {}, progresso: o.semProgresso ? null : (m) => progresso.push(m), prazoMs: 60, intervaloMs: 1, agora: (() => { let t = 0; return () => (t += 1); })() });
   return { f, chamadas, progresso };
 }
 
@@ -57,4 +57,20 @@ test("sessão assumida de uma missão: lê só o próprio pacote; em outro, abre
   const r = await f.atlas_abrir_missao({ pacote: "loja", agente: "r", pedido: "x" });
   assert.match(r, /Missão 9 aberta em loja: https:\/\/atlas\.exemplo\/loja\/#missao-9\. /);
   assert.doesNotMatch(r, /pronto/);
+});
+
+test("cliente sem progresso (desiste em 60 s): devolve o número do pedido na hora, sem esperar", async () => {
+  const { f, chamadas } = montar({ semProgresso: true });
+  const r = await f.atlas_abrir_missao({ pacote: "loja", agente: "r", pedido: "x" });
+  assert.match(r, /pedido 3/); assert.match(r, /atlas_pedido/);
+  assert.equal(chamadas.length, 1);
+});
+
+test("sessão assumida: o pedido em outro pacote mostra só o estado e o link, e o erro de lá não vem inteiro", async () => {
+  const { f } = montar({ sessao: "atlas", estados: ["falhou"] });
+  const r = await f.atlas_pedido({ pacote: "loja", pedido: 3 });
+  assert.doesNotMatch(r, /motivo|não deu:/i);
+  const e = await montar({ sessao: "atlas", status: 400 }).f.atlas_abrir_missao({ pacote: "loja", agente: "r", pedido: "x" });
+  assert.doesNotMatch(e, /agente/);
+  assert.match(e, /loja/);
 });

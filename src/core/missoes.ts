@@ -7,6 +7,7 @@
  */
 import { contaAtual, semConta } from "./conta-atual.ts";
 import { protegerRodada, guardarInterrompida } from "./missao-protegida.ts";
+import { cmdComPacote } from "./assumir.ts";
 import { modoDoHarness, aceitaEdicoes } from "./harness.ts";
 import { pedirPermissaoAoOperador } from "./permissao.ts";
 import { limitarAutonomia, tripulacaoDaPasta } from "./tripulacao.ts";
@@ -228,7 +229,7 @@ async function rodarInterno(mBruto: any, retomar: { sessao: string; texto: strin
     } catch (e: any) { console.error(`entrega da missão ${m.id}: ${e.message}`); }
     // Registro do pacote (ex.: nota no Obsidian), em segundo plano.
     const [fim] = await q<any>(`SELECT * FROM atlas.missoes WHERE id=$1`, [m.id]);
-    if (fim) void doPacote.aoTerminarMissao({ ...fim, comando_retomar: fim.sessao ? MOTORES[fim.motor]?.comandoTerminal?.(fim.sessao) ?? null : null });
+    if (fim) void doPacote.aoTerminarMissao({ ...fim, comando_retomar: fim.sessao && MOTORES[fim.motor]?.comandoTerminal ? cmdComPacote(MOTORES[fim.motor].comandoTerminal!(fim.sessao), INSTANCIA?.id) : null });
   }
   void processarFila();
 }
@@ -302,7 +303,7 @@ export async function decidirPlano(id: number, decisao: "aprovar" | "refazer" | 
     await mudarEstado(id, "concluida", { fase: "plano-recusado", terminada_em: new Date() });
     await q(`UPDATE atlas.missoes SET entrega=$2 WHERE id=$1`, [id, calcularEntrega("concluida", [], 1)]);
     const [fim] = await q<any>(`SELECT * FROM atlas.missoes WHERE id=$1`, [id]);
-    void doPacote.aoTerminarMissao({ ...fim, comando_retomar: fim.sessao ? MOTORES[fim.motor]?.comandoTerminal?.(fim.sessao) ?? null : null });
+    void doPacote.aoTerminarMissao({ ...fim, comando_retomar: fim.sessao && MOTORES[fim.motor]?.comandoTerminal ? cmdComPacote(MOTORES[fim.motor].comandoTerminal!(fim.sessao), INSTANCIA?.id) : null });
     return { ok: true };
   }
   if (!m.sessao || !MOTORES[m.motor].capacidades.retomarNoTerminal) return { ok: false, erro: "este motor não continua a sessão; inicie uma missão nova com o plano" };

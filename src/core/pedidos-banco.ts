@@ -18,6 +18,12 @@ export interface DepsConcluir {
 export const PRAZO_CARTAO = "24 hours";
 
 export async function criarPedido(q: Q, p: { tipo: "abrir" | "mensagem"; conta: string; terminal: string; missao: number | null; resumo: string; cartao: CartaoDoTerminal }): Promise<{ id: number; aprovacao: number }> {
+  // O mesmo pedido de novo (a CLI desistiu de esperar e repetiu) enquanto o cartão espera: vale o cartão que já existe.
+  const [ja] = await q<any>(
+    `SELECT p.id, p.aprovacao_id FROM atlas.pedidos p JOIN atlas.aprovacoes a ON a.id=p.aprovacao_id
+      WHERE p.conta_pediu=$1 AND p.cartao=$2::jsonb AND p.estado='pendente' AND a.estado='pendente' AND p.criado_em > now() - interval '30 minutes'
+      ORDER BY p.id DESC LIMIT 1`, [p.conta, JSON.stringify(p.cartao)]);
+  if (ja) return { id: Number(ja.id), aprovacao: Number(ja.aprovacao_id) };
   const [a] = await q<any>(
     `INSERT INTO atlas.aprovacoes (missao_id, ferramenta, resumo, comando, classe, categoria, pedido) VALUES ($1,'terminal',$2,$3,'local',$4,$5) RETURNING id`,
     [p.missao, p.resumo, p.cartao.pedido, CATEGORIA_PEDIDO, JSON.stringify(p.cartao)]);

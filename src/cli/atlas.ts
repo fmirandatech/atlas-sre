@@ -12,7 +12,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { hostname } from "node:os";
 import { rmSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
-import { caminhoDaConfig, gravarConfig, lerConfig, pacoteDaPasta, recusarDentroDeMissao, validarEndereco, type ConfigTerminal } from "./atlas-lib.ts";
+import { caminhoDaConfig, gravarConfig, lerConfig, nomeNoClaude, pacoteDaPasta, recusarDentroDeMissao, validarEndereco, type ConfigTerminal } from "./atlas-lib.ts";
 
 const ARQ = caminhoDaConfig();
 const sair = (msg: string, codigo = 1): never => { (codigo ? console.error : console.log)(msg); process.exit(codigo); };
@@ -33,6 +33,8 @@ const comandoMcp = () => [process.execPath, import.meta.filename, "mcp"];
 
 async function conectar(args: string[]) {
   const endereco = (() => { try { return validarEndereco(args.find((a) => !a.startsWith("--"))); } catch (e: any) { return sair(e.message); } })();
+  const antiga = lerConfig(ARQ);
+  if (antiga) { await chamar(antiga, "POST", "/entrada/terminal/desconectar", {}); console.log("A conexão anterior deste terminal foi desligada."); }
   const cx = await chamar({ endereco }, "POST", "/entrada/terminal/conexoes", { nome: hostname() });
   if (cx.status !== 200) sair(`Não deu para pedir a conexão: ${cx.corpo?.erro ?? `o Atlas respondeu ${cx.status}`}.`);
   console.log(`\nAbra ${cx.corpo.endereco} (com o login da sua conta) e digite o código:\n\n    ${cx.corpo.codigo}\n\nO código vale 10 minutos. Confira na tela o nome deste terminal (${hostname()}) antes de confirmar.\nEsperando...`);
@@ -40,7 +42,7 @@ async function conectar(args: string[]) {
   while (Date.now() < fim) {
     await new Promise((r) => setTimeout(r, 2000));
     const t = await chamar({ endereco }, "POST", "/entrada/terminal/conexoes/troca", { troca: cx.corpo.troca });
-    if (t.status === 202) continue;
+    if (t.status === 202 || t.status === 0) continue;   // 0: a rede piscou; tenta de novo até o prazo
     if (t.status !== 200) sair(`Não conectou: ${t.corpo?.erro ?? `o Atlas respondeu ${t.status}`}.`);
     gravarConfig(ARQ, { endereco, chave: t.corpo.chave, conta: t.corpo.conta, nome: hostname() });
     console.log(`\n✓ Conectado à conta ${t.corpo.conta}. A chave ficou em ${ARQ}, só para o seu usuário.`);
@@ -59,12 +61,16 @@ async function registrar(args: string[]) {
     rl.close();
   }
   if (sim && temClaude) {
-    spawnSync("claude", ["mcp", "remove", "--scope", "user", "atlas"], { stdio: "ignore" });
+    const get = spawnSync("claude", ["mcp", "get", "atlas"], { encoding: "utf8" });
+    const r = nomeNoClaude(get.status === 0 ? `${get.stdout}` : null, cmd.join(" "));
+    if (r.nome !== "atlas") console.log('Já existe no Claude Code outro servidor MCP chamado "atlas", que não é este programa: ele fica como está, e o Atlas entra como "atlas-sre".');
+    if (r.trocar) spawnSync("claude", ["mcp", "remove", "--scope", "user", "atlas"], { stdio: "ignore" });
+    if (r.nome === "atlas-sre") spawnSync("claude", ["mcp", "remove", "--scope", "user", "atlas-sre"], { stdio: "ignore" });
     try {
-      execFileSync("claude", ["mcp", "add", "--scope", "user", "atlas", "--", ...cmd], { stdio: "ignore" });
-      console.log("✓ Pronto: as próximas sessões do Claude Code já abrem com as ferramentas do Atlas (mcp__atlas__*).");
+      execFileSync("claude", ["mcp", "add", "--scope", "user", r.nome, "--", ...cmd], { stdio: "ignore" });
+      console.log(`✓ Pronto: as próximas sessões do Claude Code já abrem com as ferramentas do Atlas (mcp__${r.nome}__*).`);
       return;
-    } catch { console.log("Não consegui registrar no Claude Code."); }
+    } catch { console.log("Não foi possível registrar no Claude Code."); }
   }
   console.log(`\nPara registrar numa CLI de IA, use um servidor MCP por stdio chamado "atlas" com este comando:\n\n    ${cmd.join(" ")}\n\nNo Claude Code: claude mcp add --scope user atlas -- ${cmd.join(" ")}`);
 }
@@ -100,7 +106,7 @@ async function mcp() {
     atlas_ler_missao: { descricao: "Uma missão: o pedido, o estado, o resultado, os últimos textos do agente e o que espera alguém.", esquema: { pacote, missao: z.number().int() } },
     atlas_abrir_missao: { descricao: "Abre uma missão para um agente de um pacote. A pessoa aprova num cartão no Atlas, com o texto completo; esta ferramenta espera até 10 minutos. O agente só recebe o texto do pedido.", esquema: {
       pacote, agente: z.string().describe("id do agente (veja atlas_agentes)"), pedido: z.string().describe("o pedido completo, com o contexto que o agente precisa (até 8000 caracteres)"),
-      modo: z.enum(["leitura", "plano", "propoe", "aceita-edicoes", "auto"]).optional().describe("padrão: propoe (pergunta antes de mudar). O modo máximo do agente continua valendo") } },
+      modo: z.enum(["leitura", "plano", "propoe", "aceita-edicoes", "auto"]).optional().describe("leitura: só planeja, não muda nada; plano: planeja, a pessoa aprova, depois executa; propoe (padrão): pergunta antes de mudar; aceita-edicoes: aceita edições e comandos de arquivo e pergunta o resto; auto: o modelo decide o que perguntar. O modo máximo do agente continua valendo") } },
     atlas_responder_missao: { descricao: "Manda uma mensagem a uma missão (rodando ou encerrada, se o motor continua). A pessoa aprova num cartão na missão; esta ferramenta espera até 10 minutos.", esquema: {
       pacote, missao: z.number().int(), mensagem: z.string().describe("o texto exato que o agente vai receber") } },
     atlas_pedido: { descricao: "Em que pé está um pedido que esperava o cartão: aberta, entregue, negada, expirada ou falhou.", esquema: { pacote, pedido: z.number().int() } },
@@ -109,15 +115,16 @@ async function mcp() {
     servidor.registerTool(nome, { description: d.descricao, inputSchema: d.esquema }, async (args: any, extra: any) => {
       const c = lerConfig(ARQ);
       if (!c) return { content: [{ type: "text" as const, text: "Este terminal não está conectado ao Atlas. Peça à pessoa para rodar atlas conectar." }], isError: true };
-      const token = extra?._meta?.progressToken;
+      const token = extra?._meta?.progressToken, sinal: AbortSignal | undefined = extra?.signal;
       let n = 0;
       const f = ferramentasDoTerminal((m, rota, corpo) => chamar(c, m, rota, corpo), {
         sessaoPacote: process.env.ATLAS_SESSAO_PACOTE || null, pastaAtual,
-        esperar: (ms) => new Promise((r) => setTimeout(r, ms)),
-        progresso: (mensagem) => { if (token !== undefined) void extra.sendNotification({ method: "notifications/progress", params: { progressToken: token, progress: ++n, message: mensagem } }).catch(() => {}); },
+        esperar: (ms) => new Promise((r, falhou) => { const t = setTimeout(r, ms); sinal?.addEventListener("abort", () => { clearTimeout(t); falhou(new Error("a chamada foi cancelada")); }, { once: true }); }),
+        // Sem progressToken, o cliente pode desistir em 60 s: aí a ferramenta devolve o número do pedido na hora.
+        progresso: token === undefined ? null : (mensagem) => { void extra.sendNotification({ method: "notifications/progress", params: { progressToken: token, progress: ++n, message: mensagem } }).catch(() => {}); },
       });
       try { return { content: [{ type: "text" as const, text: await f[nome](args ?? {}) }] }; }
-      catch (e: any) { return { content: [{ type: "text" as const, text: `Não deu: ${e?.message ?? e}` }], isError: true }; }
+      catch (e: any) { return { content: [{ type: "text" as const, text: `Não foi possível: ${e?.message ?? e}` }], isError: true }; }
     });
   }
   await servidor.connect(new StdioServerTransport());
