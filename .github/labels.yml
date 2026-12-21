@@ -1,0 +1,60 @@
+# Proposed labels for the repository. This file only describes them: nothing
+# reads it automatically. The owner creates the labels (for example with a
+# label-sync tool or `gh label create`) when ready.
+- name: good first issue
+  color: 7057ff
+  description: Small and well described, a good place to start
+- name: help wanted
+  color: 008672
+  description: Outside help is welcome on this one
+- name: bug
+  color: d73a4a
+  description: Something does not work as it should
+- name: idea
+  color: a2eeef
+  description: A suggested feature or improvement
+- name: docs
+  color: 0075ca
+  description: Documentation, guides and translations
+- name: needs-triage
+  color: fbca04
+  description: Not looked at by a maintainer yet
+- name: security
+  color: b60205
+  description: Security related (vulnerabilities go through SECURITY.md, not here)
+- name: pt-BR
+  color: 009b3a
+  description: Written in Portuguese, or about the pt-BR translation
+- name: ui
+  color: 5319e7
+  description: The web interface
+- name: core
+  color: 1d76db
+  description: Missions, permission cards, crew and trail
+- name: entrada
+  color: 0e8a16
+  description: The single entrance, login and accounts
+- name: mcp
+  color: c5def5
+  description: The Atlas MCP server and its tools
+- name: themes
+  color: f9d0c4
+  description: Themes and the vocabulary catalog
+- name: packages
+  color: bfdadc
+  description: Environment packages and isolation
+- name: catalog
+  color: fef2c0
+  description: Ready-made agents in the catalog
+- name: installer
+  color: d4c5f9
+  description: Installation, systemd units and deploy examples
+- name: blocked
+  color: 000000
+  description: Waiting on something else
+- name: wontfix
+  color: ffffff
+  description: Out of scope or declined, with the reason explained
+- name: duplicate
+  color: cfd3d7
+  description: Already reported elsewhere

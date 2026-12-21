@@ -182,7 +182,7 @@ Planejado ou pela metade. Nada aqui tem data prometida.
 
 ## Como contribuir
 
-Contribuições são bem-vindas: relatos de bug, ideias, temas, agentes para o catálogo e código. O [CONTRIBUTING.md](CONTRIBUTING.md) (em inglês) explica como rodar os testes e o que importa para o projeto. A versão curta:
+Contribuições são bem-vindas: relatos de bug, ideias, temas, agentes para o catálogo e código. O [CONTRIBUTING.pt-BR.md](CONTRIBUTING.pt-BR.md) explica como rodar os testes e o que importa para o projeto. A versão curta:
 
 ```bash
 npm ci
