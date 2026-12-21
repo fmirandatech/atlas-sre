@@ -1,3 +1,5 @@
+<!-- Write in English. A pull request in Portuguese is accepted if the title starts with [pt-BR]. Commit format: type(area): what changed -->
+
 ## What changed
 
 <!-- One or two sentences. -->
@@ -18,3 +20,5 @@
 - [ ] No secret, token, host name or private data in the code, the tests or the screenshots
 - [ ] Text shown on screen goes through the vocabulary catalog and explains itself
 - [ ] Documentation updated, if the change affects how Atlas is installed or used
+- [ ] User-facing text exists in both en-US and pt-BR
+- [ ] No change to an invariant (or it was discussed in an issue first)

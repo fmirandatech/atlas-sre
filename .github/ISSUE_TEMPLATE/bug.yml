@@ -1,11 +1,11 @@
 name: Bug report
 description: Something does not work the way it should.
-labels: [bug]
+labels: [bug, needs-triage]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. You can write in English or Portuguese.
+        Thanks for reporting. Please write in English. If you prefer Portuguese, start the title with `[pt-BR]`.
         **Security problem?** Do not report it here. Follow SECURITY.md.
         Before posting logs or screenshots, remove tokens, passwords, host names and anything private.
   - type: textarea
