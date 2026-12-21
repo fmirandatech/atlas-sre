@@ -55,7 +55,14 @@ const { lerTemaDaInstalacao } = await import("../config.ts");
 // Só o tema da instalação: embutido não lê pasta nenhuma; tema do usuário lê só a pasta dele, com cache.
 const temaDasPaginas = () => temaDaInstalacao(lerTemaDaInstalacao());
 
-const server = criarEntrada({ onboarding, temaDasPaginas,
+const t = await import("./terminais.ts");
+const terminais = {
+  criarConexao: (nome: unknown, ip: string) => t.criarConexao(q, nome, ip), confirmarConexao: (conta: string, codigo: unknown) => t.confirmarConexao(q, conta, codigo),
+  trocar: (troca: unknown) => t.trocar(q, troca), contaDaChave: (chave: unknown) => t.contaDaChave(q, chave),
+  listarTerminais: (conta: string) => t.listarTerminais(q, conta), revogarTerminal: (conta: string, id: number) => t.revogarTerminal(q, conta, id),
+};
+
+const server = criarEntrada({ onboarding, temaDasPaginas, terminais,
   armazem, registro, origem: ORIGEM, proxyConfiavel: PROXY, endereco: ENDERECO, porta: PORTA, extras: EXTRAS,
   segredo: (id) => { const p = registro().find((r) => r.id === id); return p?.atras_da_entrada ? segredoDoPacote(id, true) : segredoDoPacote(id, false); },
 });
