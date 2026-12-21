@@ -14,7 +14,7 @@ One Markdown file per agent, in `.atlas/agentes/<id>.md` in the project folder, 
 
 An agent from the catalog, for example, starts like this (field names are in Portuguese: `cargo` is the job title, `cor` the color, `papeis` the roles it is suggested for, `autonomia_max` the maximum mode):
 
-```markdown
+```yaml
 ---
 name: Revisor
 description: "Revisa merge requests e pull requests do projeto e dá um parecer com evidência."
@@ -47,6 +47,4 @@ The files are in `catalogo/agentes/` in the repository.
 ## Assembling a crew
 The Copilot, the agent of the Atlas package, offers to assemble a crew when it creates a package. Every change it proposes waits for your confirmation on screen.
 
-:::caution[TODO: screenshot]
-Missing: a package's **Equipe** (crew) screen, with the agents, their job titles and the maximum mode of each (test VM, made-up data).
-:::
+<figure class="soon"><span>Screenshot coming soon:</span> the crew screen (Equipe) of a package, with each agent’s job title and maximum mode.</figure>

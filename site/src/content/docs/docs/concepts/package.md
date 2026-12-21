@@ -36,9 +36,7 @@ Package isolation means separate processes, databases, credentials and working f
 ## Accounts
 The administrator sees every package; an operator account only sees the packages granted to it.
 
-:::caution[TODO: screenshot]
-Missing: the **Configuração › Pacotes** (Settings › Packages) screen, with two or three made-up packages and the state of each one's services (test VM, made-up data).
-:::
+<figure class="soon"><span>Screenshot coming soon:</span> Configuração › Pacotes (settings, packages), with the services of each package.</figure>
 
 ## Extending a package with code
 For operations environments (inventory, sensors, read tools and actions with safeguards) there is an older, code-based format. See [Extend a package with code](/docs/guides/extend-a-package/).

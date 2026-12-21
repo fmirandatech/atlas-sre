@@ -14,7 +14,7 @@ Um arquivo Markdown por agente, em `.atlas/agentes/<id>.md` na pasta do projeto,
 
 Um agente do catálogo, por exemplo, começa assim:
 
-```markdown
+```yaml
 ---
 name: Revisor
 description: "Revisa merge requests e pull requests do projeto e dá um parecer com evidência."
@@ -47,6 +47,4 @@ Os arquivos estão em `catalogo/agentes/` no repositório.
 ## Montar a equipe
 O Copiloto, o agente do pacote Atlas, oferece montar uma equipe quando cria um pacote. Toda mudança que ele propõe espera a sua confirmação na tela.
 
-:::caution[TODO: captura de tela]
-Falta a tela **Equipe** de um pacote, com os agentes, os cargos e o modo máximo de cada um (VM de teste, dados inventados).
-:::
+<figure class="soon"><span>Captura de tela em breve:</span> a tela Equipe de um pacote, com o cargo e o modo máximo de cada agente.</figure>
