@@ -99,6 +99,12 @@ export async function revogarTerminal(q: Q, conta: string, id: number): Promise<
   return (await q(`UPDATE entrada.terminais SET revogado_em=now() WHERE id=$1 AND conta=$2 AND revogado_em IS NULL RETURNING id`, [id, conta])).length > 0;
 }
 
+/** O próprio terminal se desconecta (atlas desconectar). */
+export async function revogarChave(q: Q, chave: unknown): Promise<boolean> {
+  const h = hashDaChave(chave);
+  return !!h && (await q(`UPDATE entrada.terminais SET revogado_em=now() WHERE hash=$1 AND revogado_em IS NULL RETURNING id`, [h])).length > 0;
+}
+
 export async function revogarTerminaisDe(q: Q, conta: string): Promise<void> {
   await q(`UPDATE entrada.terminais SET revogado_em=now() WHERE conta=$1 AND revogado_em IS NULL`, [conta]);
 }

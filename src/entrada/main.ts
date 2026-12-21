@@ -59,7 +59,7 @@ const t = await import("./terminais.ts");
 const terminais = {
   criarConexao: (nome: unknown, ip: string) => t.criarConexao(q, nome, ip), confirmarConexao: (conta: string, codigo: unknown) => t.confirmarConexao(q, conta, codigo),
   verConexao: (codigo: unknown) => t.verConexao(q, codigo), trocar: (troca: unknown) => t.trocar(q, troca), contaDaChave: (chave: unknown) => t.contaDaChave(q, chave),
-  listarTerminais: (conta: string) => t.listarTerminais(q, conta), revogarTerminal: (conta: string, id: number) => t.revogarTerminal(q, conta, id),
+  listarTerminais: (conta: string) => t.listarTerminais(q, conta), revogarTerminal: (conta: string, id: number) => t.revogarTerminal(q, conta, id), revogarChave: (chave: unknown) => t.revogarChave(q, chave),
 };
 
 const server = criarEntrada({ onboarding, temaDasPaginas, terminais,

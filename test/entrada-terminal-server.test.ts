@@ -9,6 +9,7 @@ import type { AddressInfo } from "node:net";
 import { criarEntrada, type Armazem } from "../src/entrada/server.ts";
 import { rotaDoTerminal } from "../src/entrada/terminal-rotas.ts";
 
+let desconectada = false;
 const SEG = "cd".repeat(32), ORIGEM = "http://localhost:1", CHAVE = "atl_" + "k".repeat(43);
 const contas: any = { ana: { nome: "ana", papel: "operador", pacotes: ["a"], ativa: true } };
 let entrada: Server, core: Server, base = "", recebidos: any[] = [];
@@ -19,9 +20,10 @@ const terminais = {
   async verConexao(codigo: string) { const c = conexoes.get(codigo); return c && !c.conta ? { nome: c.nome, ip: "192.0.2.9", criada_em: "agora" } : null; },
   async confirmarConexao(conta: string, codigo: string) { const c = conexoes.get(codigo); if (!c || c.conta) return null; c.conta = conta; return c.nome; },
   async trocar(troca: string) { const c = [...conexoes.values()].find((x) => x.troca === troca); if (!c) return { estado: "invalida" as const }; if (!c.conta) return { estado: "esperando" as const }; if (c.entregue) return { estado: "invalida" as const }; c.entregue = true; return { estado: "pronta" as const, chave: CHAVE, conta: c.conta }; },
-  async contaDaChave(chave: string) { return chave === CHAVE ? { conta: contas.ana, terminal: "notebook" } : null; },
+  async contaDaChave(chave: string) { return chave === CHAVE && !desconectada ? { conta: contas.ana, terminal: "notebook" } : null; },
   async listarTerminais() { return [{ id: 1, nome: "notebook", criado_em: "x", usado_em: "y" }]; },
   async revogarTerminal(_c: string, id: number) { return id === 1; },
+  async revogarChave(chave: string) { if (chave === CHAVE) desconectada = true; return chave === CHAVE; },
 };
 const sessoes = new Map([["S".repeat(43), "ana"]]);
 const armazem = { async sessaoValida(id: string) { const n = sessoes.get(id); return n ? contas[n] : null; }, async evento() {}, async contaAtiva(n: string) { return contas[n] ?? null; },
@@ -119,4 +121,10 @@ test("terminais conectados: cada conta vê e revoga os seus, pela tela", async (
   assert.equal((await pedir("/entrada/terminais", { cookie: true })).c.terminais.length, 1);
   assert.equal((await pedir("/entrada/terminais/1/revogar", { metodo: "POST", cookie: true, h: { origin: ORIGEM }, corpo: {} })).s, 200);
   assert.equal((await pedir("/entrada/terminais/9/revogar", { metodo: "POST", cookie: true, h: { origin: ORIGEM }, corpo: {} })).s, 404);
+});
+
+test("o terminal se desconecta sozinho: a chave dele deixa de valer", async () => {
+  assert.equal((await pedir("/entrada/terminal/desconectar", { metodo: "POST", h: comChave, corpo: {} })).s, 200);
+  assert.equal((await pedir("/entrada/terminal/pacotes", { h: comChave })).s, 401);
+  desconectada = false;
 });

@@ -95,3 +95,23 @@ test("instalar_mise: tenta de novo quando a rede falha; se não baixar, diz que 
   assert.match(volta.saida, /INSTALOU/);
   assert.match(rodar(grava("exit 3")).saida, /FALHA: o instalador do mise falhou/);
 });
+
+test("instalar.sh: cria o comando atlas em ~/.local/bin, sem sobrescrever outro programa com o mesmo nome", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { mkdtempSync, readFileSync, writeFileSync, statSync, mkdirSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const funcao = ler("instalar.sh").match(/^instalar_programa\(\) \{[\s\S]*?^\}$/m)?.[0];
+  assert.ok(funcao, "a função instalar_programa existe");
+  const rodar = (bin: string) => execFileSync("sh", ["-c", `${funcao}\ninstalar_programa /opt/node "/raiz com espaço" "${bin}"`], { encoding: "utf8" }).trim();
+  const vazio = join(mkdtempSync(join(tmpdir(), "inst-")), "bin");
+  assert.equal(rodar(vazio), `${vazio}/atlas`);
+  const prog = readFileSync(join(vazio, "atlas"), "utf8");
+  assert.match(prog, /exec "\/opt\/node" "\/raiz com espaço\/src\/cli\/atlas\.ts" "\$@"/);
+  assert.equal(statSync(join(vazio, "atlas")).mode & 0o777, 0o755);
+  assert.equal(rodar(vazio), `${vazio}/atlas`);   // o nosso é atualizado
+  const outro = join(mkdtempSync(join(tmpdir(), "inst-")), "bin"); mkdirSync(outro);
+  writeFileSync(join(outro, "atlas"), "#!/bin/sh\necho outro programa\n");
+  assert.equal(rodar(outro), `${outro}/atlas-sre`);
+  assert.equal(readFileSync(join(outro, "atlas"), "utf8"), "#!/bin/sh\necho outro programa\n");
+});
