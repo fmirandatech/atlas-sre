@@ -84,3 +84,42 @@ test("mensagem: entregue com a conta de quem aprovou; se a missão passou para l
   const tr = await q<any>(`SELECT conta, ferramenta, resumo FROM atlas.trilha_terminal WHERE ferramenta='decisão' AND resumo LIKE $1`, [`pedido ${m.id}:%`]);
   assert.deepEqual(tr.map((x) => [x.conta, x.resumo]), [["bia", `pedido ${m.id}: entregue, missão ${alvo}`]]);
 });
+
+test("retomada de uma mensagem que ficou pela metade não a reenvia: marca falhou para a pessoa conferir", { skip: pular }, async () => {
+  const { pb, d, mensagens } = await montar();
+  const { criarMissao } = await import("../src/core/missoes.ts");
+  const alvo = Number(await criarMissao({ pedido: "alvo 2", agente: "atlas", autonomia: "propoe" }));
+  const m = await pb.criarPedido(q, { tipo: "mensagem", conta: "ana", terminal: "notebook", missao: alvo, resumo: "Mandar?", cartao: { ...cartao, tipo: "mensagem", missao: alvo, pedido: `meio ${Date.now()}` } });
+  await decidir(m.aprovacao, "aprovada");
+  await q(`UPDATE atlas.pedidos SET estado='assumido' WHERE id=$1`, [m.id]);   // o core caiu entre assumir e entregar
+  await pb.retomarPedidos(q, d);
+  assert.equal(mensagens.length, 0);
+  const p = await pb.lerPedido(q, m.id, "ana");
+  assert.equal(p?.estado, "falhou"); assert.match(p!.motivo!, /reiniciou/);
+});
+
+test("negar e expirar ao mesmo tempo deixam uma linha só na trilha", { skip: pular }, async () => {
+  const { pb, d } = await montar();
+  const n = await pb.criarPedido(q, { tipo: "abrir", conta: "ana", terminal: "notebook", missao: null, resumo: "Abrir?", cartao: { ...cartao, pedido: `corrida ${Date.now()}` } });
+  await decidir(n.aprovacao, "negada");
+  await Promise.all([pb.concluirPedido(q, d, n.aprovacao), pb.concluirPedido(q, d, n.aprovacao), pb.expirarPedidos(q, d)]);
+  assert.equal((await q(`SELECT 1 FROM atlas.trilha_terminal WHERE ferramenta='decisão' AND resumo LIKE $1`, [`pedido ${n.id}:%`])).length, 1);
+});
+
+test("o registro de onde veio o pedido não duplica com entregas ao mesmo tempo", { skip: pular }, async () => {
+  const { pb } = await montar();
+  const { criarMissao } = await import("../src/core/missoes.ts");
+  const id = Number(await criarMissao({ pedido: "dup", agente: "atlas", autonomia: "propoe" }));
+  const dados = { sentido: "recebido", origem: { tipo: "outro-pacote", pacote: "atlas", pacote_nome: "Atlas", missao: 1 }, agente: "atlas", modo: "propoe", aprovacao: 5 };
+  await Promise.all([1, 2, 3, 4].map(() => pb.anotarRecebido(q, id, dados, "ana")));
+  assert.equal((await q(`SELECT 1 FROM atlas.eventos WHERE missao_id=$1 AND tipo='pedido'`, [id])).length, 1);
+});
+
+test("cartão do terminal negado na missão não deixa a entrega da missão como parcial", { skip: pular }, async () => {
+  const { pb, d } = await montar();
+  const { criarMissao, recusasDaMissao } = await import("../src/core/missoes.ts");
+  const alvo = Number(await criarMissao({ pedido: "alvo 3", agente: "atlas", autonomia: "propoe" }));
+  const m = await pb.criarPedido(q, { tipo: "mensagem", conta: "ana", terminal: "notebook", missao: alvo, resumo: "Mandar?", cartao: { ...cartao, tipo: "mensagem", missao: alvo, pedido: `nega ${Date.now()}` } });
+  await decidir(m.aprovacao, "negada"); await pb.concluirPedido(q, d, m.aprovacao);
+  assert.equal(await recusasDaMissao(alvo), 0);
+});

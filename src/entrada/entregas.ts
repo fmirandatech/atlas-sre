@@ -56,7 +56,9 @@ async function acharDestino(d: DepsEntrega, nomeConta: unknown, id: unknown): Pr
 function doDestino(r: { status: number; corpo: any }): Resposta | null {
   if (r.status >= 200 && r.status < 300 && r.corpo) return null;
   if (r.status >= 400 && r.status < 500) return recusa(r.status, r.corpo?.erro ?? "o pacote de destino recusou o pedido");
-  return recusa(502, FORA_DO_AR, { tentar: true });
+  // Só a queda (sem resposta, ou o serviço fora) pede nova tentativa; outro erro do destino é recusa, com o motivo.
+  if ([0, 502, 503, 504].includes(r.status)) return recusa(502, FORA_DO_AR, { tentar: true });
+  return recusa(502, `o pacote de destino falhou: ${r.corpo?.erro ?? r.status}`);
 }
 
 /** Antes do cartão: o destino existe para esta conta, tem o agente, e diz o modo que vai valer. */
@@ -78,7 +80,7 @@ export async function entregar(d: DepsEntrega, pacoteDeOrigem: string, aprovacao
   const a = await acharDestino(d, conta, pedido.pacote);
   if ("recusa" in a) return a.recusa;
   const origem: OrigemDoPedido = { tipo: "outro-pacote", pacote: de.id, pacote_nome: de.nome, missao };
-  const r = await d.core(a.destino, "POST", "/interno/pedidos", { chave: chaveDoPedido(de.id, aprovacao), aprovacao, origem, agente: pedido.agente, modo: pedido.modo, pedido: pedido.pedido }, conta);
+  const r = await d.core(a.destino, "POST", "/interno/pedidos", { chave: chaveDoPedido(de.id, pedido.chave ?? aprovacao), aprovacao, origem, agente: pedido.agente, modo: pedido.modo, pedido: pedido.pedido }, conta);
   const ruim = doDestino(r);
   if (ruim) return ruim;
   const id = Number(r.corpo.id);

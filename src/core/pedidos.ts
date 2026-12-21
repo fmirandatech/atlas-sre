@@ -4,7 +4,7 @@
  * A entrega em si é da entrada (src/entrada/entregas.ts); aqui ficam as regras. Puro.
  */
 import { AUTONOMIAS } from "./autonomia.ts";
-import { limitarAutonomia } from "./tripulacao.ts";
+import { limitarAutonomia, ORDEM_AUTONOMIA } from "./tripulacao.ts";
 
 /** Os modos que um pedido pode ter. O "livre" fica fora: só a pessoa o escolhe, na tela. */
 export const MODOS_DE_PEDIDO = ["leitura", "plano", "propoe", "aceita-edicoes", "auto"];
@@ -16,7 +16,7 @@ export const CATEGORIA_PEDIDO = "missao-em-pacote";
 
 export interface PedidoConferido { agente: string; agente_nome: string; modo: string; modo_nome: string; pedido: string }
 /** O que o cartão mostra, e o que é entregue depois de aprovado. */
-export interface PedidoDeMissao extends PedidoConferido { pacote: string; pacote_nome: string }
+export interface PedidoDeMissao extends PedidoConferido { pacote: string; pacote_nome: string; chave?: string }
 /** De onde veio o pedido, para a trilha do destino. O Mensageiro (issue #15) entra aqui com o tipo dele. */
 export type OrigemDoPedido = { tipo: "outro-pacote"; pacote: string; pacote_nome: string; missao: number | null } | { tipo: "terminal"; terminal: string; conta: string };
 
@@ -40,21 +40,30 @@ export function conferirTexto(v: unknown): { ok: true; texto: string } | Erro {
   return { ok: true, texto };
 }
 
-export function conferirPedido(b: { agente?: unknown; modo?: unknown; pedido?: unknown }, agentes: { id: string; nome: string; autonomiaMax?: string }[]): ({ ok: true } & PedidoConferido) | Erro {
+/** Com `jaLimitado` (na entrega), o modo é o que o cartão já mostrou, limitado pelo teto: pode ser um que não se pede
+ * (auto-nao-prod), mas nunca "livre". */
+export function conferirPedido(b: { agente?: unknown; modo?: unknown; pedido?: unknown }, agentes: { id: string; nome: string; autonomiaMax?: string }[], o: { jaLimitado?: boolean } = {}): ({ ok: true } & PedidoConferido) | Erro {
   const t = conferirTexto(b?.pedido);
   if (!t.ok) return t;
   const pedido = t.texto;
   const modo = String(b?.modo || "propoe");
   if (modo === "livre") return nao('o modo "livre" não pode ser pedido por aqui: só a pessoa o escolhe, na tela da missão');
-  if (!MODOS_DE_PEDIDO.includes(modo)) return nao(`modo desconhecido; use ${MODOS_DE_PEDIDO.join(", ")}`);
+  if (!(o.jaLimitado ? ORDEM_AUTONOMIA : MODOS_DE_PEDIDO).includes(modo)) return nao(`modo desconhecido; use ${MODOS_DE_PEDIDO.join(", ")}`);
   const ag = agentes.find((a) => a.id === String(b?.agente ?? "").trim().replace(/^@/, ""));
   if (!ag) return nao(`o pacote não tem esse agente. Os que ele tem: ${agentes.map((a) => `@${a.id} (${a.nome})`).join(", ") || "nenhum ainda"}`);
   const vale = limitarAutonomia(modo, ag.autonomiaMax);
   return { ok: true, agente: ag.id, agente_nome: ag.nome, modo: vale, modo_nome: AUTONOMIAS[vale] ?? vale, pedido };
 }
 
-/** Uma aprovação abre no máximo uma missão: a chave é única no destino. */
-export const chaveDoPedido = (origem: string, aprovacao: number) => `${origem}:${aprovacao}`;
+/** Uma aprovação abre no máximo uma missão: a chave é única no destino. O identificador gravado no cartão não se repete
+ * se o pacote de origem for reinstalado (o número da aprovação, sim); o cartão antigo, sem ele, usa o número. */
+export const chaveDoPedido = (origem: string, cartao: string | number) => `${origem}:${cartao}`;
+
+/** Aprovar com um motivo escrito: no cartão de missão em pacote, a ressalva não chegaria ao agente, então só negar. */
+export function decisaoRecusada(categoria: string | null | undefined, decisao: string, observacao: unknown): string | null {
+  return categoria === CATEGORIA_PEDIDO && decisao !== "negar" && String(observacao ?? "").trim()
+    ? "este cartão abre exatamente o pedido mostrado: uma ressalva não chegaria ao agente. Para mudar algo, negue com o motivo" : null;
+}
 
 /** O cartão lido do banco da origem pode ser entregue agora? */
 export function aprovacaoEntregavel(a: { ferramenta?: string | null; categoria?: string | null; estado?: string; conta?: string | null; decidida_em?: Date | string | null; pedido?: PedidoDeMissao | null } | undefined, agora = new Date()):

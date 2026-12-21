@@ -94,6 +94,7 @@ export async function alterarConta(q: Q, nome: string, m: { papel?: "admin" | "o
   if (m.senha !== undefined || m.ativa === false) {
     await fecharSessoesDe(q, nome);
     await q(`UPDATE entrada.terminais SET revogado_em=now() WHERE conta=$1 AND revogado_em IS NULL`, [nome]);   // os terminais também
+    await q(`DELETE FROM entrada.conexoes WHERE conta=$1 AND NOT entregue`, [nome]);   // e a conexão confirmada que ainda não virou chave
   }
 }
 

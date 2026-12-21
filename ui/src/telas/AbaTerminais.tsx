@@ -21,7 +21,7 @@ export function AbaTerminais() {
   const desconectar = async (x: { id: number; nome: string }) => {
     if (!window.confirm(t("terminais.confirmar", { nome: x.nome }))) return;
     setMsg("");
-    try { await entrada(`/entrada/terminais/${x.id}/revogar`, {}); setMsg(`"${x.nome}" desconectado: a chave dele não vale mais.`); setVersao((v) => v + 1); }
+    try { await entrada(`/entrada/terminais/${x.id}/revogar`, {}); setMsg(t("terminais.desconectado", { nome: x.nome })); setVersao((v) => v + 1); }
     catch (e: any) { setMsg(e.message); }
   };
   return (

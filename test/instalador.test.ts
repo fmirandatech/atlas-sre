@@ -125,3 +125,9 @@ test("instalar.sh: cria o comando atlas em ~/.local/bin, sem sobrescrever outro 
   assert.equal(rodar(comLink), `${comLink}/atlas-sre`);
   assert.equal(existsSync(join(comLink, "alvo-que-nao-existe")), false);
 });
+
+test("instalar.sh: não conseguir criar o comando atlas é aviso, não derruba a instalação", () => {
+  const linha = ler("instalar.sh").split("\n").find((l) => l.includes("$(instalar_programa"))!;
+  assert.ok(linha, "a chamada existe");
+  assert.doesNotMatch(linha, /\|\| falha /);
+});
