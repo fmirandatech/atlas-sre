@@ -226,7 +226,7 @@ export function Aprovacao({ a, aoDecidir }: { a: any; aoDecidir?: () => void }) 
     </div>
   );
   return (
-    <div className="aprovacao" style={{ marginBottom: 8 }}>
+    <div className="aprovacao" data-aprovacao={a.id} style={{ marginBottom: 8 }}>
       <h4>{harness ? "O agente pede permissão" : "Pedido de aprovação"}{a.missao_titulo ? ` · missão ${a.missao_id}: ${a.missao_titulo}` : ""}</h4>
       {a.pedido ? <PedidoEmPacote p={a.pedido} /> : <div>{a.resumo}</div>}
       {a.comando && !a.pedido && (a.categoria === "harness" && /^(Edit|MultiEdit|Write)$/.test(a.ferramenta)
@@ -239,7 +239,7 @@ export function Aprovacao({ a, aoDecidir }: { a: any; aoDecidir?: () => void }) 
       </div>
       {/* No celular, a observação e os botões ocupam a largura inteira, um por linha (aprovacao-botoes em missoes.css). */}
       <div className="aprovacao-botoes">
-        <input value={obs} onChange={(e) => setObs(e.target.value)} placeholder={a.pedido ? t("missao.pedido-em-pacote.motivo") : "observação (opcional)"} aria-label={a.pedido ? "motivo" : "observação"} />
+        <input value={obs} onChange={(e) => setObs(e.target.value)} placeholder={a.pedido ? t("missao.pedido-em-pacote.motivo") : "observação (opcional)"} aria-label={a.pedido ? t("missao.pedido-em-pacote.motivo-rotulo") : "observação"} />
         <button className="pilula" style={{ ["--cor" as any]: "var(--ok)" }} disabled={enviando || soNega} onClick={() => decidir("aprovar")}>{harness ? "permitir uma vez" : "aprovar"}</button>
         {sempre && <button className="pilula" style={{ ["--cor" as any]: COR.saude }} disabled={enviando} onClick={() => decidir("sempre")}
           aria-describedby={`sempre-${a.id}`}>{sempre.botao}</button>}
@@ -283,7 +283,7 @@ function linhaEvento(e: Evento) {
     case "intervencao": return <>{quemAgiu(e, QUEM.operador, QUEM.eu)}: {String(d.texto ?? "").replace(NOTA_FOLLOWUP, "")}{d.anexos?.length ? <AnexosEnviados anexos={d.anexos} /> : null}</>;
     case "aprovacao": return d.automatica ? <>Portão: aprovado automaticamente ({d.regra}) · {d.resumo}</>
       : <>{HARNESS.has(d.ferramenta) || /^aprovada-sempre$/.test(d.estado) ? "Permissão" : "Portão"}: {ROTULO_APROVACAO[d.estado] ?? d.estado}{e.agente === "operador" ? ` por ${quemAgiu(e, QUEM.operador, QUEM.eu) === "Você" ? "você" : quemAgiu(e, QUEM.operador, QUEM.eu)}` : ""}{d.resumo ? ` · ${d.resumo}` : ""}{d.observacao ? ` (${d.observacao})` : ""}</>;
-    case "pedido": return <>{textoEntrePacotes(d)}</>;
+    case "pedido": return <>{textoEntrePacotes(d, (chave, v) => t(chave as any, v as any))}</>;
     case "estado": return <>{d.de ? `${ROTULO_ESTADO_MISSAO[d.de] ?? d.de} → ` : ""}{ROTULO_ESTADO_MISSAO[d.para] ?? d.para}{d.motivo ? ` · ${d.motivo}` : ""}</>;
     case "custo": return <span className="fraco">{d.custo_usd != null ? `US$ ${Number(d.custo_usd).toFixed(3)}` : `${d.tokens ?? "?"} tokens`} · {d.turnos ?? "?"} turnos</span>;
     default: return <>{JSON.stringify(d).slice(0, 300)}</>;

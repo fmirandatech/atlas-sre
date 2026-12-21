@@ -21,14 +21,22 @@ function classificar(nome: string, e: any): { tipo: TipoTrilha; detalhe: string;
   return { tipo: "ferramenta", detalhe: JSON.stringify(e ?? {}).slice(0, 300) };
 }
 
+/** As frases do pedido entre pacotes. Na tela, vêm do vocabulário (mesmas chaves, em ui/src/vocabulario.ts). */
+export const FRASES_PEDIDO: Record<string, string> = {
+  "trilha.pedido.enviado": "abriu a missão {missao} no pacote {pacote_nome} ({pacote}), para {agente_nome} (@{agente}), no modo: {modo}; aprovação {aprovacao}",
+  "trilha.pedido.recebido": "aberta a pedido do pacote {origem_nome} ({origem_pacote}){origem_missao}, para {agente_nome} (@{agente}), no modo: {modo}; aprovação {aprovacao}",
+  "trilha.pedido.terminal": "aberta a pedido do terminal {terminal} (conta {conta}), para {agente_nome} (@{agente}), no modo: {modo}; aprovação {aprovacao}",
+};
+type Frase = (chave: string, v: Record<string, unknown>) => string;
+const fraseDaTrilha: Frase = (chave, v) => FRASES_PEDIDO[chave].replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
+
 /** O pedido de missão entre pacotes numa frase: na origem, o que foi aberto; no destino, de onde veio. */
-export function textoEntrePacotes(d: any): string {
-  const para = `para ${d.agente_nome ?? d.agente} (@${d.agente}), no modo: ${d.modo_nome ?? d.modo}; aprovação ${d.aprovacao}`;
+export function textoEntrePacotes(d: any, frase: Frase = fraseDaTrilha): string {
   const o = d.origem ?? {};
-  if (d.sentido !== "enviado" && o.tipo === "terminal") return `aberta a pedido do terminal ${o.terminal} (conta ${o.conta}), ${para}`;
-  return d.sentido === "enviado"
-    ? `abriu a missão ${d.missao} no pacote ${d.pacote_nome ?? d.pacote} (${d.pacote}), ${para}`
-    : `aberta a pedido do pacote ${o.pacote_nome ?? o.pacote} (${o.pacote})${o.missao ? `, missão ${o.missao}` : ""}, ${para}`;
+  const v = { missao: d.missao, pacote: d.pacote, pacote_nome: d.pacote_nome ?? d.pacote, agente: d.agente, agente_nome: d.agente_nome ?? d.agente, modo: d.modo_nome ?? d.modo,
+    aprovacao: d.aprovacao, origem_pacote: o.pacote, origem_nome: o.pacote_nome ?? o.pacote, origem_missao: o.missao ? `, missão ${o.missao}` : "", terminal: o.terminal, conta: o.conta };
+  if (d.sentido === "enviado") return frase("trilha.pedido.enviado", v);
+  return frase(o.tipo === "terminal" ? "trilha.pedido.terminal" : "trilha.pedido.recebido", v);
 }
 
 /** Uma chamada do programa atlas a este pacote (atlas.trilha_terminal), como linha da trilha. Pura. */
