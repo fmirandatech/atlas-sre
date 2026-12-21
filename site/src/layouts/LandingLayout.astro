@@ -1,0 +1,117 @@
+---
+// Standalone layout for the landing page (the docs use Starlight's layout).
+// Everything that matters is in the HTML; the only script is the copy button.
+import '@fontsource-variable/manrope';
+import '@fontsource/saira-condensed/500.css';
+import '@fontsource/saira-condensed/600.css';
+import '@fontsource/jetbrains-mono/400.css';
+import '../styles/tokens.css';
+import { SITE_URL, REPO_URL, CONTACT_EMAIL } from '../consts';
+import type { Lang, LandingCopy } from '../i18n/landing';
+
+interface Props { lang: Lang; t: LandingCopy }
+const { lang, t } = Astro.props;
+
+const paths = { en: '/', 'pt-br': '/pt-br/' } as const;
+const canonical = `${SITE_URL}${paths[lang]}`;
+const ogLocale = lang === 'en' ? 'en_US' : 'pt_BR';
+
+const jsonLd = {
+	'@context': 'https://schema.org',
+	'@graph': [
+		{
+			'@type': 'SoftwareApplication',
+			'@id': `${SITE_URL}/#software`,
+			name: 'Atlas SRE',
+			alternateName: 'Atlas',
+			description: t.description,
+			url: canonical,
+			applicationCategory: 'DeveloperApplication',
+			operatingSystem: 'Linux',
+			license: 'https://www.apache.org/licenses/LICENSE-2.0',
+			codeRepository: REPO_URL,
+			isAccessibleForFree: true,
+			inLanguage: ['en', 'pt-BR'],
+			screenshot: `${SITE_URL}/og.png`,
+			offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+		},
+		{
+			'@type': 'WebSite',
+			'@id': `${SITE_URL}/#website`,
+			name: 'Atlas SRE',
+			url: `${SITE_URL}/`,
+			inLanguage: t.htmlLang,
+			publisher: { '@type': 'Organization', name: 'Atlas SRE project', email: CONTACT_EMAIL, url: REPO_URL },
+		},
+		{
+			'@type': 'FAQPage',
+			'@id': `${canonical}#faq`,
+			inLanguage: t.htmlLang,
+			mainEntity: t.faq.items.map((f) => ({
+				'@type': 'Question',
+				name: f.q,
+				acceptedAnswer: { '@type': 'Answer', text: f.a },
+			})),
+		},
+	],
+};
+---
+<!doctype html>
+<html lang={t.htmlLang} dir="ltr">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{t.title}</title>
+		<meta name="description" content={t.description} />
+		<link rel="canonical" href={canonical} />
+		<link rel="alternate" hreflang="en" href={`${SITE_URL}/`} />
+		<link rel="alternate" hreflang="pt-BR" href={`${SITE_URL}/pt-br/`} />
+		<link rel="alternate" hreflang="x-default" href={`${SITE_URL}/`} />
+		<link rel="describedby" type="text/plain" href="/llms.txt" />
+		<link rel="alternate" type="text/markdown" href={lang === 'en' ? '/docs.md' : '/pt-br/docs.md'} />
+		<link rel="sitemap" href="/sitemap-index.xml" />
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<meta name="theme-color" content="#0b0918" />
+		<meta name="color-scheme" content="dark" />
+
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="Atlas SRE" />
+		<meta property="og:title" content={t.title} />
+		<meta property="og:description" content={t.description} />
+		<meta property="og:url" content={canonical} />
+		<meta property="og:locale" content={ogLocale} />
+		<meta property="og:locale:alternate" content={lang === 'en' ? 'pt_BR' : 'en_US'} />
+		<meta property="og:image" content={`${SITE_URL}/og.png`} />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content={t.hero.shotAlt} />
+		<meta name="twitter:card" content="summary_large_image" />
+
+		<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+	</head>
+	<body>
+		<slot />
+	</body>
+</html>
+
+<style is:global>
+	*, *::before, *::after { box-sizing: border-box; }
+	html { background: var(--atlas-night); color-scheme: dark; scroll-padding-top: 5rem; }
+	body {
+		margin: 0;
+		background: var(--atlas-night);
+		color: var(--atlas-star);
+		font-family: var(--atlas-font-ui);
+		font-size: 1.0625rem;
+		line-height: 1.6;
+		-webkit-font-smoothing: antialiased;
+	}
+	img { max-width: 100%; height: auto; display: block; }
+	a { color: var(--atlas-violet); text-underline-offset: 0.2em; }
+	a:hover { color: var(--atlas-star); }
+	:focus-visible { outline: 2px solid var(--atlas-amber); outline-offset: 3px; border-radius: 4px; }
+	code, pre, kbd { font-family: var(--atlas-font-mono); }
+	@media (prefers-reduced-motion: reduce) {
+		*, *::before, *::after { animation: none !important; transition: none !important; }
+	}
+</style>

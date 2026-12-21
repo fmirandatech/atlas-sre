@@ -1,0 +1,8 @@
+---
+import LandingLayout from '../layouts/LandingLayout.astro';
+import Landing from '../components/Landing.astro';
+import { landing } from '../i18n/landing';
+---
+<LandingLayout lang="en" t={landing.en}>
+	<Landing lang="en" />
+</LandingLayout>

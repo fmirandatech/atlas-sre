@@ -1,0 +1,61 @@
+/* Starlight docs theme, aligned with the product's default look. */
+:root {
+	--sl-font: var(--atlas-font-ui);
+	--sl-font-mono: var(--atlas-font-mono);
+	--sl-content-width: 46rem;
+}
+
+:root[data-theme='dark'] {
+	--sl-color-accent-low: #2a2357;
+	--sl-color-accent: #8f7cf2;
+	--sl-color-accent-high: #d4cdff;
+	--sl-color-white: #ffffff;
+	--sl-color-gray-1: #ece9ff;
+	--sl-color-gray-2: #c6c1e4;
+	--sl-color-gray-3: #a7a2c9;
+	--sl-color-gray-4: #6f6a97;
+	--sl-color-gray-5: #2f2a55;
+	--sl-color-gray-6: #15122a;
+	--sl-color-black: #0b0918;
+}
+
+:root[data-theme='light'] {
+	--sl-color-accent-low: #e4dfff;
+	--sl-color-accent: #5a48c8;
+	--sl-color-accent-high: #2a2068;
+	--sl-color-white: #110e26;
+	--sl-color-gray-1: #1d1938;
+	--sl-color-gray-2: #2f2a55;
+	--sl-color-gray-3: #4c4778;
+	--sl-color-gray-4: #7e79a6;
+	--sl-color-gray-5: #c9c5e2;
+	--sl-color-gray-6: #eeecf8;
+	--sl-color-gray-7: #f7f6fc;
+	--sl-color-black: #ffffff;
+}
+
+.sl-markdown-content h1,
+.sl-markdown-content h2,
+.sl-markdown-content h3,
+h1#_top {
+	font-family: var(--atlas-font-display);
+	font-weight: 600;
+	letter-spacing: 0.01em;
+}
+
+.site-title {
+	font-family: var(--atlas-font-display);
+	font-weight: 600;
+	font-size: 1.35rem;
+}
+
+/* Screenshots get a thin frame, like a panel in the product. */
+.sl-markdown-content img {
+	border: 1px solid var(--sl-color-gray-5);
+	border-radius: 0.6rem;
+}
+
+.site-title img {
+	height: 1.5rem;
+	width: auto;
+}

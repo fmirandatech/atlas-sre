@@ -1,0 +1,23 @@
+/*
+ * Atlas SRE site tokens. The palette comes from the product's default theme:
+ * a deep night background, violet for the crew and missions, amber for
+ * "waiting for you", teal for running, green to approve and red to deny.
+ */
+:root {
+	--atlas-night: #0b0918;
+	--atlas-hull: #15122a;
+	--atlas-hull-2: #1d1938;
+	--atlas-seam: #2f2a55;
+	--atlas-star: #ece9ff;
+	--atlas-dim: #a7a2c9;
+	--atlas-violet: #a594f9;
+	--atlas-violet-deep: #6b5bd6;
+	--atlas-amber: #f2b84b;
+	--atlas-teal: #33d0be;
+	--atlas-green: #4fd18b;
+	--atlas-red: #ff6f6f;
+
+	--atlas-font-ui: 'Manrope Variable', system-ui, sans-serif;
+	--atlas-font-display: 'Saira Condensed', 'Manrope Variable', system-ui, sans-serif;
+	--atlas-font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
