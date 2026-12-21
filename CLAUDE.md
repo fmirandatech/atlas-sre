@@ -48,6 +48,8 @@ Uma mudança que toque uma destas regras precisa ser discutida numa issue antes.
 - segredos de qualquer tipo;
 - configuração local: `config.env`, `atlas.config.yaml`, `secrets.env`.
 
+Exceção única: o endereço público do próprio projeto, `atlas.postbridges.io`, e o e-mail de contato `atlas@postbridges.io` podem aparecer (site, docs, README, SECURITY). Qualquer outro domínio, inclusive os do lab e outros subdomínios de `postbridges.io`, continua proibido.
+
 Exemplos e testes usam dados inventados e endereços de documentação (`192.0.2.x`, `exemplo`).
 
 ## Commits
