@@ -114,7 +114,7 @@ O comando mostra um código. Abra o endereço indicado, com o login da sua conta
 - Cada chamada do terminal a um pacote entra na trilha daquele pacote, com a sua conta e o nome do terminal.
 - O endereço precisa ser `https`, ou `http` só na própria máquina.
 
-**Sessão assumida.** Quando você assume a sessão de uma missão (no terminal, no tmux ou no Herdr), ela continua sendo a conversa daquele pacote, e o Atlas pode retomá-la depois com tudo o que ela leu. Por isso, nela, as ferramentas do `atlas` só leem o próprio pacote. Em outro pacote, ela pode abrir uma missão e recebe só o número e o link. Essa marca vai no comando de assumir (`ATLAS_SESSAO_PACOTE`): quem roda `claude --resume` à mão, sem ele, fica sem essa proteção.
+**Sessão assumida.** Quando você assume a sessão de uma missão (no terminal, no tmux ou no Herdr), ela continua sendo a conversa daquele pacote, e o Atlas pode retomá-la depois com tudo o que ela leu. Por isso, nela, as ferramentas do `atlas` só leem o próprio pacote. Em outro pacote, ela pode abrir uma missão e recebe só o número e o link. Essa marca vai no comando de assumir (`ATLAS_SESSAO_PACOTE`): quem roda `claude --resume` à mão, sem ele, fica sem essa proteção, e uma aba do Herdr aberta antes desta versão também. A proteção está no programa `atlas`: a chave fica num arquivo do seu usuário, e um agente com comandos liberados no terminal consegue lê-lo. Não libere leitura de `~/.config/atlas` para os agentes.
 
 ## Acesso de outros aparelhos
 Por padrão, tudo escuta só em `127.0.0.1`. Para chegar ao Atlas de outro aparelho, ponha um proxy com TLS na frente da entrada. A entrada se recusa a escutar fora da máquina sem uma origem `https`.

@@ -40,11 +40,20 @@ test("abrir: o cartão espera sem missão; aprovado, abre uma missão só, mesmo
   assert.equal((await q<any>(`SELECT conta_aprovou FROM atlas.pedidos WHERE id=$1`, [p.id]))[0].conta_aprovou, "bia");
 });
 
+test("o mesmo pedido repetido enquanto o cartão espera não cria outro cartão", { skip: pular }, async () => {
+  const { pb } = await montar();
+  const c = { ...cartao, pedido: `repetido ${Date.now()}` };
+  const a = await pb.criarPedido(q, { tipo: "abrir", conta: "ana", terminal: "notebook", missao: null, resumo: "Abrir?", cartao: c });
+  const b = await pb.criarPedido(q, { tipo: "abrir", conta: "ana", terminal: "notebook", missao: null, resumo: "Abrir?", cartao: c });
+  assert.deepEqual(b, a);
+  const outraConta = await pb.criarPedido(q, { tipo: "abrir", conta: "bia", terminal: "notebook", missao: null, resumo: "Abrir?", cartao: { ...c, conta: "bia" } });
+  assert.notEqual(outraConta.id, a.id);
+});
+
 test("decidido com o core fora: a partida conclui; negado não abre; sem resposta em 24 horas expira", { skip: pular }, async () => {
   const { pb, d } = await montar();
-  const a = await pb.criarPedido(q, { tipo: "abrir", conta: "ana", terminal: "notebook", missao: null, resumo: "Abrir?", cartao });
-  const n = await pb.criarPedido(q, { tipo: "abrir", conta: "ana", terminal: "notebook", missao: null, resumo: "Abrir?", cartao });
-  const v = await pb.criarPedido(q, { tipo: "abrir", conta: "ana", terminal: "notebook", missao: null, resumo: "Abrir?", cartao });
+  const um = (texto: string) => pb.criarPedido(q, { tipo: "abrir", conta: "ana", terminal: "notebook", missao: null, resumo: "Abrir?", cartao: { ...cartao, pedido: `${texto} ${Date.now()}` } });
+  const a = await um("aprovado"), n = await um("negado"), v = await um("vencido");
   await decidir(a.aprovacao, "aprovada"); await decidir(n.aprovacao, "negada");
   await q(`UPDATE atlas.aprovacoes SET pedida_em = now() - interval '25 hours' WHERE id=$1`, [v.aprovacao]);
   await pb.retomarPedidos(q, d); await pb.expirarPedidos(q, d);

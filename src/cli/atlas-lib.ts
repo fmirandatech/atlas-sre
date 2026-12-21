@@ -37,6 +37,16 @@ export function pacoteDaPasta(pasta: string, registro: { id: string; pasta: stri
   return registro.filter((p) => dentro(p.pasta)).sort((a, b) => b.pasta.length - a.pasta.length)[0]?.id ?? null;
 }
 
+/**
+ * Com que nome registrar no Claude Code. Um servidor "atlas" que não é este programa (outra ferramenta usa o mesmo
+ * nome) nunca é apagado: o nosso vira "atlas-sre". `saidaDoGet` é a saída de `claude mcp get atlas` (null se não há).
+ */
+export function nomeNoClaude(saidaDoGet: string | null, nossoComando: string): { nome: "atlas" | "atlas-sre"; trocar: boolean } {
+  if (!saidaDoGet) return { nome: "atlas", trocar: false };
+  const cmd = saidaDoGet.match(/Command:\s*(.+)/)?.[1]?.trim() ?? "", args = saidaDoGet.match(/Args:\s*(.+)/)?.[1]?.trim() ?? "";
+  return `${cmd} ${args}`.trim() === nossoComando.trim() ? { nome: "atlas", trocar: true } : { nome: "atlas-sre", trocar: false };
+}
+
 export function recusarDentroDeMissao(env: Record<string, string | undefined>): string | null {
   return env.ATLAS_MISSAO_ID ? "o programa atlas não roda dentro de uma missão do Atlas: lá, o agente já tem o MCP da missão." : null;
 }
