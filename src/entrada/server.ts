@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PacoteDoRegistro } from "../registro.ts";
-import { Tentativas, ipDoPedido, type Conta } from "./contas.ts";
+import { Tentativas, ipDoPedido, proxiesConfiaveis, type ConfiaEm, type Conta } from "./contas.ts";
 import { rotear, podeVer, caminhoHostil, soAdmin } from "./rotear.ts";
 import { preferenciaEfetiva, type PreferenciasConta } from "./preferencias.ts";
 import { confere } from "./segredo.ts";
@@ -78,7 +78,8 @@ export interface DepsEntrada {
   registro: () => PacoteDoRegistro[];
   segredo: (id: string) => string | null;
   origem: string;            // ATLAS_ENTRADA_ORIGEM, ex.: https://atlas.empresa.com
-  proxyConfiavel: boolean;   // ATLAS_ENTRADA_PROXY_CONFIAVEL
+  /** ATLAS_ENTRADA_PROXY_CONFIAVEL: o texto da variável ("1", endereços, faixas), true para "1", ou o teste já pronto. */
+  proxyConfiavel: string | boolean | ConfiaEm;
   endereco: string;          // onde escuta (só para validar a combinação com a origem)
   /** Primeiro acesso guiado (plano 7): rotas e o passo que falta. */
   onboarding?: { atender: (req: IncomingMessage, res: ServerResponse, url: URL, conta: Conta, json: any, lerJson: any) => Promise<boolean>; destino: (conta: Conta) => string | null };
@@ -178,12 +179,16 @@ export function criarEntrada(d: DepsEntrada): Server {
   if (!local(d.endereco) && !d.origem.startsWith("https://")) {
     throw new Error(`a entrada só escuta fora da máquina (${d.endereco}) com ATLAS_ENTRADA_ORIGEM em https; hoje ela é ${d.origem || "(vazia)"}. Ponha um proxy com TLS na frente (o Caddy do deploy) e defina a origem https.`);
   }
+  // Os X-Forwarded-* só valem vindos do proxy (issue #19); um valor que não é endereço nem faixa para a partida.
+  const confia: ConfiaEm | null = typeof d.proxyConfiavel === "function" ? d.proxyConfiavel
+    : proxiesConfiaveis(d.proxyConfiavel === true ? "1" : d.proxyConfiavel === false ? "" : d.proxyConfiavel);
+  const doProxy = (req: IncomingMessage) => !!confia?.(req.socket?.remoteAddress);
   const tentativas = new Tentativas();
   const seguro = d.origem.startsWith("https://");
   // Primeiro acesso pela tela só com a entrada fechada na máquina (sem proxy, sem https): só quem já está
   // na máquina chega à tela. Na VPS, o administrador é definido pelo terminal (./criar-admin.sh).
-  const pelaTela = local(d.endereco) && !d.proxyConfiavel && !seguro;
-  const seguroNo = (req: IncomingMessage) => cookieSeguro(d.origem, d.proxyConfiavel, req.headers["x-forwarded-proto"]);
+  const pelaTela = local(d.endereco) && !confia && !seguro;
+  const seguroNo = (req: IncomingMessage) => cookieSeguro(d.origem, doProxy(req), req.headers["x-forwarded-proto"]);
   const cookie = (id: string, longa: boolean, req: IncomingMessage) => `atlas_sessao=${id}; Path=/; HttpOnly; SameSite=Strict${seguroNo(req) ? "; Secure" : ""}${longa ? "; Max-Age=2592000" : ""}`;
   const origens = origensDaEntrada(d.origem, d.endereco, d.porta ?? 0, d.extras ?? []);
   const escritaOk = (req: IncomingMessage) => ["GET", "HEAD"].includes(req.method ?? "GET") || origens.has(String(req.headers.origin ?? ""));
@@ -417,7 +422,7 @@ export function criarEntrada(d: DepsEntrada): Server {
       const bruto = req.url ?? "/";
       const url = new URL(bruto, "http://entrada");
       if (req.method === "GET" && url.pathname === "/favicon.ico") return icone(res);
-      const ip = ipDoPedido(req, d.proxyConfiavel);
+      const ip = ipDoPedido(req, confia);
       if (url.pathname.startsWith("/entrada/terminal/")) return await terminal(req, res, url, ip);
       const conta = await d.armazem.sessaoValida(cookieDaSessao(req));
       if (url.pathname.startsWith("/entrada/") || url.pathname === "/entrada") return await entradaPropria(req, res, url, conta, ip);
