@@ -7,6 +7,7 @@
 import { aplicarNoPacote, type PreferenciasConta } from "./preferencias.ts";
 import { scrypt, randomBytes, timingSafeEqual, createHash } from "node:crypto";
 import type { IncomingMessage } from "node:http";
+import { BlockList, isIP } from "node:net";
 
 export type Q = <T = any>(sql: string, params?: any[]) => Promise<T[]>;
 export interface Conta { nome: string; papel: "admin" | "operador"; pacotes: string[]; ativa: boolean }
@@ -52,17 +53,61 @@ export class Tentativas {
   }
 }
 
+/** Diz se uma conexão vem de um proxy confiável, pelo endereço dela. */
+export type ConfiaEm = (endereco: string | undefined) => boolean;
+
+const VAR_PROXY = "ATLAS_ENTRADA_PROXY_CONFIAVEL";
+
 /**
- * IP de quem pediu. Com um proxy confiável na frente (Caddy, Traefik), o último endereço do X-Forwarded-For:
- * é o que o proxy acrescentou. Os anteriores vêm do cliente e podem ser inventados para escapar do bloqueio
- * de tentativas. Sem proxy, ou com o último vazio, vale o endereço da conexão.
+ * Os proxies em que a entrada confia (ATLAS_ENTRADA_PROXY_CONFIAVEL, issue #19). "1" é a própria máquina
+ * (127.0.0.0/8 e ::1), onde fica o Caddy do exemplo. Uma lista de endereços ou faixas, separados por vírgula
+ * (192.0.2.10, 198.51.100.0/24), acrescenta o proxy de outra máquina. Vazio ou "0": nenhum.
+ * Os X-Forwarded-* só valem quando a conexão vem de um desses endereços; de outro, valem o endereço e o
+ * protocolo da própria conexão. Um valor que não é endereço nem faixa lança o erro: a entrada não sobe. Pura.
  */
-export function ipDoPedido(req: IncomingMessage, proxyConfiavel: boolean): string {
-  if (proxyConfiavel) {
+export function proxiesConfiaveis(texto: string | undefined): ConfiaEm | null {
+  const bruto = String(texto ?? "").trim();
+  if (bruto === "" || bruto === "0") return null;
+  const lista = new BlockList();
+  lista.addSubnet("127.0.0.0", 8, "ipv4");
+  lista.addAddress("::1", "ipv6");
+  for (const item of bruto.split(",").map((x) => x.trim())) {
+    if (item === "1") continue;
+    const [end, bits, ...resto] = item.split("/");
+    const v = isIP(end ?? "");
+    const max = v === 4 ? 32 : 128;
+    const n = bits === undefined ? max : /^\d{1,3}$/.test(bits) ? Number(bits) : -1;
+    if (!v || resto.length || n < 0 || n > max) {
+      throw new Error(`${VAR_PROXY}: "${item}" não é um endereço nem uma faixa (como 192.0.2.10 ou 192.0.2.0/24). Use 1 para o proxy na própria máquina, ou o endereço do proxy; separe vários por vírgula.`);
+    }
+    lista.addSubnet(end, n, v === 4 ? "ipv4" : "ipv6");
+  }
+  return (endereco) => {
+    const a = String(endereco ?? "");
+    const v = isIP(a);
+    return v !== 0 && lista.check(a, v === 4 ? "ipv4" : "ipv6");
+  };
+}
+
+/** A entrada aberta à rede confiando só em proxy da própria máquina: o proxy de fora vira o IP de todos. Pura. */
+export function avisoDoProxy(endereco: string, texto: string | undefined): string | null {
+  const daRede = endereco.split(",").map((x) => x.trim()).filter((x) => x && !["127.0.0.1", "::1", "localhost"].includes(x));
+  if (!daRede.length || String(texto ?? "").trim() !== "1") return null;
+  return `a entrada escuta em ${daRede.join(", ")}, mas só confia nos cabeçalhos de um proxy na própria máquina. Se o proxy fica em outra máquina, ponha em ~/.config/atlas/entrada.env ${VAR_PROXY}=<endereço do proxy>; sem isso, o bloqueio de tentativas de login conta todos os acessos como vindos do proxy.`;
+}
+
+/**
+ * IP de quem pediu. Com a conexão vinda de um proxy confiável (Caddy, Traefik), o último endereço do
+ * X-Forwarded-For: é o que o proxy acrescentou. Os anteriores vêm do cliente e podem ser inventados para escapar
+ * do bloqueio de tentativas. De outra conexão, sem proxy, ou com o último vazio, vale o endereço da conexão.
+ */
+export function ipDoPedido(req: IncomingMessage, confia: ConfiaEm | null): string {
+  const conexao = req.socket?.remoteAddress ?? "";
+  if (confia?.(conexao)) {
     const ultimo = String(req.headers["x-forwarded-for"] ?? "").split(",").at(-1)?.trim();
     if (ultimo) return ultimo;
   }
-  return req.socket?.remoteAddress ?? "";
+  return conexao;
 }
 
 const NOME = /^[a-z][a-z0-9._-]{1,39}$/;

@@ -6,7 +6,7 @@ import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import type { AddressInfo } from "node:net";
-import { criarEntrada, type Armazem } from "../src/entrada/server.ts";
+import { criarEntrada, enderecosDaEntrada, origensDaEntrada, type Armazem } from "../src/entrada/server.ts";
 import type { Conta } from "../src/entrada/contas.ts";
 
 const SEG = "ab".repeat(32);
@@ -286,4 +286,53 @@ test("entregas entre pacotes: só com o segredo do pacote Atlas, nunca com a ses
     assert.deepEqual([certo.status, JSON.parse(certo.corpo).erro], rota.endsWith("conferir") ? [403, "esta conta não existe ou está desativada"] : [400, "diga o número da aprovação"]);
   }
   assert.equal((await pedir("/a/core/interno/pedidos", { metodo: "POST", cookie: id, cabecalhos: { origin: ORIGEM }, corpo: "{}" })).status, 404);
+});
+
+test("proxy por endereço (issue #19): de quem não é o proxy, X-Forwarded-For e X-Forwarded-Proto não valem", async () => {
+  const sobe = async (proxyConfiavel: any) => {
+    const s = criarEntrada({ armazem, registro: () => [], segredo: () => SEG, origem: ORIGEM, proxyConfiavel, endereco: "127.0.0.1" });
+    await new Promise<void>((r) => s.listen(0, "127.0.0.1", r));
+    return { s, url: `http://127.0.0.1:${(s.address() as AddressInfo).port}` };
+  };
+  const login = (url: string, nome: string, senha: string, h: Record<string, string>) =>
+    fetch(`${url}/entrada/login`, { method: "POST", headers: { origin: ORIGEM, "content-type": "application/json", ...h }, body: JSON.stringify({ nome, senha }) });
+  // Seis contas diferentes (o bloqueio por conta não entra), cada tentativa com um IP inventado.
+  const tenta = async (url: string) => { let ultimo = 0; for (let i = 0; i < 6; i++) ultimo = (await login(url, `ninguem${i}`, "errada errada", { "x-forwarded-for": `198.51.100.${i}` })).status; return ultimo; };
+
+  const deFora = await sobe((a: string | undefined) => a === "192.0.2.10");   // o proxy é outro; esta conexão vem de 127.0.0.1
+  const ok = await login(deFora.url, "ana", "senha da ana 123", { "x-forwarded-proto": "https" });
+  assert.equal(ok.status, 200);
+  assert.doesNotMatch(String(ok.headers.get("set-cookie")), /Secure/, "sem vir do proxy, o https dito no cabeçalho não vale");
+  assert.equal(await tenta(deFora.url), 429, "o IP inventado não escapa do bloqueio: vale o endereço da conexão");
+  deFora.s.closeAllConnections(); deFora.s.close();
+
+  const doProxy = await sobe("1");   // a própria máquina é o proxy
+  assert.equal(await tenta(doProxy.url), 401, "do proxy, vale o último endereço que ele acrescentou");
+  const viaProxy = await login(doProxy.url, "ana", "senha da ana 123", { "x-forwarded-proto": "https" });
+  assert.match(String(viaProxy.headers.get("set-cookie")), /Secure/);
+  doProxy.s.closeAllConnections(); doProxy.s.close();
+});
+
+test("ATLAS_ENTRADA_PROXY_CONFIAVEL com valor inválido impede a partida", () => {
+  assert.throws(() => criarEntrada({ armazem, registro: () => [], segredo: () => SEG, origem: ORIGEM, proxyConfiavel: "sim" as any, endereco: "127.0.0.1" }), /ATLAS_ENTRADA_PROXY_CONFIAVEL/);
+});
+
+test("enderecosDaEntrada: a própria máquina por padrão; uma lista escuta em cada endereço; 0.0.0.0 só sozinho", () => {
+  assert.deepEqual(enderecosDaEntrada(undefined), ["127.0.0.1"]);
+  assert.deepEqual(enderecosDaEntrada(""), ["127.0.0.1"]);
+  assert.deepEqual(enderecosDaEntrada("0.0.0.0"), ["0.0.0.0"]);
+  assert.deepEqual(enderecosDaEntrada(" 127.0.0.1 , 192.0.2.28,127.0.0.1 "), ["127.0.0.1", "192.0.2.28"]);
+  assert.deepEqual(enderecosDaEntrada("localhost,2001:db8::28"), ["localhost", "2001:db8::28"]);
+  for (const v of ["abc", "192.0.2.300", "0.0.0.0,127.0.0.1", "::,192.0.2.28", "127.0.0.1,,"]) {
+    assert.throws(() => enderecosDaEntrada(v), /ATLAS_ENTRADA_ENDERECO/, v);
+  }
+});
+
+test("entrada em dois endereços (a máquina e a rede): pede origem https e aceita a escrita da própria máquina", () => {
+  assert.throws(() => criarEntrada({ armazem, registro: () => [], segredo: () => SEG, origem: "http://atlas.exemplo", proxyConfiavel: "192.0.2.10", endereco: "127.0.0.1,192.0.2.28" }), /https/);
+  const s = criarEntrada({ armazem, registro: () => [], segredo: () => SEG, origem: "https://atlas.exemplo", proxyConfiavel: "192.0.2.10", endereco: "127.0.0.1,192.0.2.28" });
+  s.close();
+  const o = origensDaEntrada("https://atlas.exemplo", "127.0.0.1,192.0.2.28", 8780);
+  assert.ok(o.has("https://atlas.exemplo") && o.has("http://localhost:8780") && o.has("http://127.0.0.1:8780"));
+  assert.ok(!origensDaEntrada("https://atlas.exemplo", "192.0.2.28", 8780).has("http://localhost:8780"));
 });
