@@ -15,8 +15,11 @@ import { criarEntrada, origensExtras, type Armazem } from "./server.ts";
 const ORIGEM = (process.env.ATLAS_ENTRADA_ORIGEM || "http://localhost:8780").replace(/\/+$/, "");
 const ENDERECO = process.env.ATLAS_ENTRADA_ENDERECO || "127.0.0.1";
 const PORTA = Number(process.env.ATLAS_ENTRADA_PORTA || 8780);
-const PROXY = process.env.ATLAS_ENTRADA_PROXY_CONFIAVEL === "1";
+const PROXY = process.env.ATLAS_ENTRADA_PROXY_CONFIAVEL ?? "";   // "1", endereços ou faixas do proxy (issue #19)
 const EXTRAS = origensExtras(process.env.ATLAS_ENTRADA_ORIGENS_EXTRAS);
+
+const avisoProxy = c.avisoDoProxy(ENDERECO, PROXY);
+if (avisoProxy) console.warn(avisoProxy);
 
 const { q, fechar } = await abrirBanco();
 
@@ -29,7 +32,7 @@ const registro = () => {
 for (const p of registro()) if (p.atras_da_entrada) segredoDoPacote(p.id, true);
 
 if (!(await c.haContas(q))) {
-  const pelaTela = ["127.0.0.1", "::1", "localhost"].includes(ENDERECO) && !PROXY && !ORIGEM.startsWith("https://");
+  const pelaTela = ["127.0.0.1", "::1", "localhost"].includes(ENDERECO) && !c.proxiesConfiaveis(PROXY) && !ORIGEM.startsWith("https://");
   console.log(pelaTela
     ? `primeiro acesso: abra ${ORIGEM}/ e defina o nome e a senha do administrador`
     : "primeiro acesso: defina o administrador no servidor com ./criar-admin.sh, na pasta do Atlas (a tela não cria administrador fora da máquina)");
