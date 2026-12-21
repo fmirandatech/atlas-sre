@@ -1,6 +1,8 @@
 # Governance
 
-Atlas is a young project with a single maintainer. This document says how decisions are made today and how that is expected to change. It is available in English only for now; a pt-BR version will follow.
+English | [Português](GOVERNANCE.pt-BR.md)
+
+Atlas is a young project with a single maintainer. This document says how decisions are made today and how that is expected to change.
 
 ## Model today: benevolent dictator
 
