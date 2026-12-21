@@ -13,8 +13,11 @@ export const DESCRIPTION = {
 		'Uma ponte de comando para os seus agentes de IA: você é o líder técnico, eles são a equipe. O Atlas SRE é uma interface web local para despachar missões a agentes do Claude Code, responder aos pedidos de permissão como cartões e guardar a trilha de tudo o que eles fizeram.',
 } as const;
 
-// TODO(owner): community and donation links are still being decided.
-// Leave them empty until there is a real destination; the UI hides empty ones.
+/** The project's community (chat, events, help). */
+export const COMMUNITY_URL = 'https://latente.aivertice.ai/';
+export const COMMUNITY_NAME = 'Latente';
+
+// TODO(owner): donation links are postponed. Empty links are hidden.
 export const SPONSOR_URL = '';
 export const CHANGELOG_URL = ''; // e.g. `${REPO_URL}/blob/main/CHANGELOG.md` once it exists
 
