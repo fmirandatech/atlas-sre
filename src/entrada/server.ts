@@ -63,6 +63,7 @@ export function validarPreferencias(b: any): { funcao?: string | null; ponte?: s
 /** Terminais conectados à conta (src/entrada/terminais.ts), já ligados ao banco. */
 export interface DepsTerminais {
   criarConexao(nome: unknown, ip: string): Promise<{ codigo: string; troca: string; expira_em: string }>;
+  verConexao(codigo: unknown): Promise<{ nome: string; ip: string | null; criada_em: string } | null>;
   confirmarConexao(conta: string, codigo: unknown): Promise<string | null>;
   trocar(troca: unknown): Promise<{ estado: "esperando" | "pronta" | "invalida"; chave?: string; conta?: string }>;
   contaDaChave(chave: unknown): Promise<{ conta: Conta; terminal: string } | null>;
@@ -311,6 +312,12 @@ export function criarEntrada(d: DepsEntrada): Server {
       const pr = await d.armazem.lerPreferencias(conta.nome).catch(() => ({ funcao: null, ponte: null, pacotes: {} }));
       return json(res, 200, { nome: conta.nome, papel: conta.papel, ...preferenciaEfetiva(pr, pac), tema: pr.tema ?? null });
     }
+    if (m === "GET" && r === "/entrada/conectar/ver" && d.terminais) {
+      if (codigosErrados.bloqueado(`conta:${conta.nome}`)) return json(res, 429, { erro: "muitos códigos errados; espere 15 minutos" });
+      const v = await d.terminais.verConexao(url.searchParams.get("codigo"));
+      if (!v) { codigosErrados.registrarErro(`conta:${conta.nome}`); return json(res, 400, { erro: "código errado, vencido ou já usado; peça outro com atlas conectar" }); }
+      return json(res, 200, { ...v, conta: conta.nome, ip_deste_navegador: ip });
+    }
     if (m === "POST" && r === "/entrada/conectar" && d.terminais) {
       if (codigosErrados.bloqueado(`conta:${conta.nome}`)) return json(res, 429, { erro: "muitos códigos errados; espere 15 minutos" });
       const nome = await d.terminais.confirmarConexao(conta.nome, (await lerJson(req)).codigo);
@@ -371,7 +378,7 @@ export function criarEntrada(d: DepsEntrada): Server {
     const id = pacote.id;
     const h: Record<string, any> = {};
     for (const [k, v] of Object.entries(req.headers)) {
-      if (SALTO.has(k) || k === "cookie" || k === "host" || k.startsWith("x-atlas-") || k === "x-forwarded-for") continue;
+      if (SALTO.has(k) || k === "cookie" || k === "authorization" || k === "host" || k.startsWith("x-atlas-") || k === "x-forwarded-for") continue;
       h[k] = v;
     }
     const segredo = d.segredo(id);

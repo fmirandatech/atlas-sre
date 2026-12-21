@@ -66,4 +66,12 @@ test("mensagem: entregue com a conta de quem aprovou; se a missão passou para l
   await decidir(l.aprovacao, "aprovada"); await pb.concluirPedido(q, d, l.aprovacao);
   assert.equal(mensagens.length, 1);
   assert.match((await pb.lerPedido(q, l.id, "ana"))!.motivo!, /livre/);
+  // missão interrompida: o cartão expira junto, e o pedido não fica pendente para sempre
+  const o = await pb.criarPedido(q, { tipo: "mensagem", conta: "ana", terminal: "notebook", missao: alvo, resumo: "Mandar?", cartao: { ...cartao, tipo: "mensagem", missao: alvo, pedido: "mais uma" } });
+  await q(`UPDATE atlas.aprovacoes SET estado='expirada', decidida_em=now() WHERE id=$1`, [o.aprovacao]);
+  await pb.expirarPedidos(q, d);
+  assert.equal((await pb.lerPedido(q, o.id, "ana"))?.estado, "expirada");
+  // a decisão sobre o cartão entra na trilha do terminal
+  const tr = await q<any>(`SELECT conta, ferramenta, resumo FROM atlas.trilha_terminal WHERE ferramenta='decisão' AND resumo LIKE $1`, [`pedido ${m.id}:%`]);
+  assert.deepEqual(tr.map((x) => [x.conta, x.resumo]), [["bia", `pedido ${m.id}: entregue, missão ${alvo}`]]);
 });

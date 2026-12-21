@@ -32,7 +32,8 @@ export function hashDaChave(chave: unknown): Buffer | null {
   return /^atl_[A-Za-z0-9_-]{43}$/.test(s) ? sha(s) : null;
 }
 
-const nomeValido = (v: unknown) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 60) || "terminal";
+// O nome aparece no cartão e em Configuração › Terminais: nada invisível nem de direção, que mudaria o que se lê.
+const nomeValido = (v: unknown) => String(v ?? "").replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Default_Ignorable_Code_Point}\u2028\u2029]/gu, "").trim().slice(0, 60) || "terminal";
 
 export async function criarConexao(q: Q, nome: unknown, ip: string): Promise<{ codigo: string; troca: string; expira_em: string }> {
   const troca = randomBytes(32).toString("base64url");
@@ -47,6 +48,14 @@ export async function criarConexao(q: Q, nome: unknown, ip: string): Promise<{ c
   }
 }
 
+/** O que a pessoa vê antes de confirmar: o nome que o programa deu, de onde pediu e quando. Não consome o código. */
+export async function verConexao(q: Q, codigo: unknown): Promise<{ nome: string; ip: string | null; criada_em: string } | null> {
+  const c = normalizarCodigo(codigo);
+  if (!c) return null;
+  const [r] = await q(`SELECT nome, ip, criada_em FROM entrada.conexoes WHERE codigo=$1 AND conta IS NULL AND expira_em > now()`, [c]);
+  return r ? { nome: r.nome, ip: r.ip ?? null, criada_em: new Date(r.criada_em).toISOString() } : null;
+}
+
 /** A pessoa logada confirma o código. Devolve o nome do terminal, ou null (errado, vencido ou já usado). */
 export async function confirmarConexao(q: Q, conta: string, codigo: unknown): Promise<string | null> {
   const c = normalizarCodigo(codigo);
@@ -59,7 +68,7 @@ export async function confirmarConexao(q: Q, conta: string, codigo: unknown): Pr
 export async function trocar(q: Q, troca: unknown): Promise<{ estado: "esperando" | "pronta" | "invalida"; chave?: string; conta?: string }> {
   const h = /^[A-Za-z0-9_-]{43}$/.test(String(troca ?? "")) ? sha(String(troca)) : null;
   if (!h) return { estado: "invalida" };
-  const [r] = await q(`UPDATE entrada.conexoes SET entregue=true WHERE troca_hash=$1 AND conta IS NOT NULL AND NOT entregue AND expira_em > now() RETURNING conta, nome`, [h]);
+  const [r] = await q(`UPDATE entrada.conexoes SET entregue=true WHERE troca_hash=$1 AND conta IS NOT NULL AND NOT entregue AND expira_em > now() - interval '5 minutes' RETURNING conta, nome`, [h]);
   if (!r) {
     const [p] = await q(`SELECT 1 FROM entrada.conexoes WHERE troca_hash=$1 AND conta IS NULL AND expira_em > now()`, [h]);
     return { estado: p ? "esperando" : "invalida" };

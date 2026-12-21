@@ -40,8 +40,12 @@ export async function concluirPedido(q: Q, d: DepsConcluir, aprovacao: number, r
     `SELECT p.*, a.estado AS decisao, a.conta AS quem FROM atlas.pedidos p JOIN atlas.aprovacoes a ON a.id=p.aprovacao_id
       WHERE a.id=$1 AND p.estado IN ('pendente','assumido')`, [aprovacao]);
   if (!p || p.decisao === "pendente") return;
-  const fim = (estado: string, extra: { motivo?: string; missao?: number } = {}) =>
-    q(`UPDATE atlas.pedidos SET estado=$2, motivo=$3, missao_id=COALESCE($4, missao_id), concluido_em=now() WHERE id=$1`, [p.id, estado, extra.motivo ?? null, extra.missao ?? null]);
+  const fim = async (estado: string, extra: { motivo?: string; missao?: number } = {}) => {
+    await q(`UPDATE atlas.pedidos SET estado=$2, motivo=$3, missao_id=COALESCE($4, missao_id), concluido_em=now() WHERE id=$1`, [p.id, estado, extra.motivo ?? null, extra.missao ?? null]);
+    // A decisão sobre o cartão entra na trilha do terminal, com a conta de quem decidiu.
+    await registrarTrilhaDoTerminal(q, { conta: p.quem ?? p.conta_pediu, terminal: p.origem?.terminal ?? "terminal", ferramenta: "decisão", entrada: { pedido: Number(p.id), aprovacao },
+      resumo: `pedido ${p.id}: ${estado}${extra.missao ? `, missão ${extra.missao}` : ""}${extra.motivo ? ` (${extra.motivo})` : ""}`, erro: estado === "falhou" });
+  };
   if (p.decisao !== "aprovada") return void await fim(p.decisao === "negada" ? "negada" : "expirada");
   // Só uma conclusão assume o pedido. Na partida do core, um "assumido" que ficou pela metade é retomado: abrir é
   // seguro pela chave; uma mensagem pode, nesse caso raro, chegar duas vezes.
@@ -75,8 +79,11 @@ export async function retomarPedidos(q: Q, d: DepsConcluir): Promise<void> {
   for (const x of l) await concluirPedido(q, d, Number(x.aprovacao_id), true);
 }
 
-/** Cartão do terminal sem resposta em 24 horas expira. */
+/** Cartão do terminal sem resposta em 24 horas expira; e o pedido cujo cartão saiu de "pendente" por outro caminho
+ * (a missão foi interrompida, por exemplo) é concluído com ele. */
 export async function expirarPedidos(q: Q, d: DepsConcluir): Promise<void> {
+  const orfaos = await q<any>(`SELECT p.aprovacao_id FROM atlas.pedidos p JOIN atlas.aprovacoes a ON a.id=p.aprovacao_id WHERE p.estado='pendente' AND a.estado <> 'pendente'`);
+  for (const x of orfaos) await concluirPedido(q, d, Number(x.aprovacao_id));
   const l = await q<any>(
     `UPDATE atlas.aprovacoes a SET estado='expirada', decidida_em=now(), observacao='sem resposta em 24 horas'
        FROM atlas.pedidos p WHERE p.aprovacao_id=a.id AND a.estado='pendente' AND a.pedida_em < now() - $1::interval RETURNING a.id`, [PRAZO_CARTAO]);

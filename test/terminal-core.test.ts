@@ -35,7 +35,7 @@ test("abrir pelo terminal: conferido, vira cartão no pacote, e a resposta diz o
   assert.equal(r?.status, 201);
   assert.deepEqual(r!.corpo, { pedido: 3, estado: "pendente", aprovar_em: "https://atlas.exemplo/loja/" });
   assert.deepEqual(pedidos[0], { tipo: "abrir", conta: "ana", terminal: "notebook", missao: null, resumo: "Abrir uma missão no pacote Loja (loja) para Revisor (@revisor)?",
-    cartao: { tipo: "abrir", pacote: "loja", pacote_nome: "Loja", agente: "revisor", agente_nome: "Revisor", modo: "plano", modo_nome: "planeja, você aprova, depois executa (plan mode + aprovação)", pedido: "revise", terminal: "notebook" } });
+    cartao: { tipo: "abrir", pacote: "loja", pacote_nome: "Loja", agente: "revisor", agente_nome: "Revisor", modo: "plano", modo_nome: "planeja, você aprova, depois executa (plan mode + aprovação)", pedido: "revise", terminal: "notebook", conta: "ana" } });
   assert.equal((await terminalInterno(d, "POST", "/interno/terminal/pedidos", { tipo: "abrir", agente: "revisor", modo: "livre", pedido: "x" }, quem))?.status, 400);
 });
 

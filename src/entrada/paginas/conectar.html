@@ -10,12 +10,23 @@
 <body>
 <main>
   <h1>Atlas</h1>
-  <form id="conectar">
+  <form id="codigo">
     <h2>Conectar um terminal</h2>
-    <p>O programa atlas mostrou um código no terminal. Digite o código aqui para ele agir com a sua conta: ver os seus pacotes, acompanhar missões e pedir para abrir ou responder uma. Tudo o que muda alguma coisa ainda pede a sua aprovação num cartão no Atlas.</p>
-    <p>Só digite um código que você mesmo pediu, agora, num terminal seu.</p>
+    <p>O programa atlas mostrou um código no terminal. Com ele conectado, uma LLM no terminal vê os seus pacotes, acompanha missões e pede para abrir ou responder uma. Tudo o que muda alguma coisa ainda pede a sua aprovação num cartão no Atlas.</p>
+    <p>Só use um código que você mesmo pediu, agora, num terminal seu. Se alguém lhe passou um código, não continue.</p>
     <label>Código <input name="codigo" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ex.: 7KQ-M2P" maxlength="9"></label>
-    <button>Conectar</button>
+    <button>Continuar</button>
+  </form>
+  <form id="confirmar" hidden>
+    <h2>Confira antes de conectar</h2>
+    <dl>
+      <dt>Terminal</dt><dd id="nome"></dd>
+      <dt>Pedido de</dt><dd id="ip"></dd>
+      <dt>Pedido em</dt><dd id="quando"></dd>
+      <dt>Vai agir como</dt><dd id="conta"></dd>
+    </dl>
+    <p id="ip-diferente" hidden>O pedido veio de um endereço diferente deste navegador. Se o terminal é outra máquina sua, tudo bem. Se não reconhece, cancele.</p>
+    <button>Conectar este terminal</button> <button type="button" id="cancelar">Cancelar</button>
   </form>
   <p id="pronto" hidden></p>
   <p id="msg" role="alert"></p>

@@ -200,7 +200,7 @@ function PedidoEmPacote({ p }: { p: any }) {
             <dt>{t("missao.pedido-em-pacote.modo")}</dt><dd>{p.modo_nome}</dd></>}
       </dl>
       <pre className="cmd" tabIndex={0} aria-label={t("missao.pedido-em-pacote.texto")}>{p.pedido}</pre>
-      <div className="pequeno fraco">{p.terminal ? t("missao.pedido-em-pacote.terminal", { terminal: p.terminal }) : t("missao.pedido-em-pacote.efeito")}</div>
+      <div className="pequeno fraco">{p.terminal ? t("missao.pedido-em-pacote.terminal", { terminal: p.terminal, conta: p.conta ?? "?" }) : t("missao.pedido-em-pacote.efeito")}</div>
     </div>
   );
 }
