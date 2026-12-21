@@ -1,9 +1,11 @@
 /** Linhas da trilha (plano 6B): o que o agente fez, uma ação por linha, com o resultado e a diferença à mão. */
 import { hora } from "./pecas.tsx";
+import { t } from "./vocabulario.ts";
 
 export const ROTULO_TRILHA: Record<string, string> = {
   comando: "comando", edicao: "edição", leitura: "leitura", busca: "busca", web: "web",
-  ferramenta: "ferramenta", permissao: "permissão", operador: "operador", subagente: "subagente", pedido: "entre pacotes", terminal: "terminal",
+  ferramenta: "ferramenta", permissao: "permissão", operador: "operador", subagente: "subagente",
+  get pedido() { return t("trilha.tipo.pedido"); }, get terminal() { return t("trilha.tipo.terminal"); },
 };
 
 // As classes do tipo levam o prefixo "tipo-": "leitura" sozinha é a classe de largura de leitura.

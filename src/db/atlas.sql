@@ -611,3 +611,14 @@ CREATE TABLE IF NOT EXISTS atlas.trilha_terminal (
   erro       boolean NOT NULL DEFAULT false
 );
 CREATE INDEX IF NOT EXISTS trilha_terminal_em_idx ON atlas.trilha_terminal (em DESC);
+
+-- O registro de onde veio o pedido entra uma vez por missão (src/core/pedidos-banco.ts, anotarRecebido). Antes do
+-- índice, some com uma repetição que uma entrega simultânea possa ter deixado.
+DELETE FROM atlas.eventos e USING atlas.eventos f
+ WHERE e.tipo='pedido' AND f.tipo='pedido' AND e.missao_id=f.missao_id AND e.id > f.id
+   AND e.dados->>'sentido'='recebido' AND f.dados->>'sentido'='recebido';
+CREATE UNIQUE INDEX IF NOT EXISTS eventos_pedido_recebido_idx ON atlas.eventos (missao_id) WHERE tipo='pedido' AND dados->>'sentido'='recebido';
+DELETE FROM atlas.eventos e USING atlas.eventos f
+ WHERE e.tipo='pedido' AND f.tipo='pedido' AND e.missao_id=f.missao_id AND e.id > f.id
+   AND e.dados->>'sentido'='enviado' AND f.dados->>'sentido'='enviado' AND e.dados->>'aprovacao' = f.dados->>'aprovacao';
+CREATE UNIQUE INDEX IF NOT EXISTS eventos_pedido_enviado_idx ON atlas.eventos (missao_id, (dados->>'aprovacao')) WHERE tipo='pedido' AND dados->>'sentido'='enviado';

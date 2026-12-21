@@ -50,3 +50,28 @@ test("só entrega aprovação de missão, aprovada por uma conta, há menos de 3
   assert.equal(aprovacaoEntregavel({ ...a, ferramenta: "terminal" }, agora).ok, false);   // o do terminal não sai do pacote
   assert.equal(aprovacaoEntregavel({ ...a, ferramenta: "atlas_abrir_missao" }, agora).ok, true);
 });
+
+test("na entrega, o modo já limitado pelo teto vale mesmo sendo um que não se pede (auto-nao-prod); livre nunca", async () => {
+  const { conferirPedido } = await import("../src/core/pedidos.ts");
+  const ags = [{ id: "plantao", nome: "Plantão", autonomiaMax: "auto-nao-prod" }];
+  const pedido = conferirPedido({ agente: "plantao", modo: "auto", pedido: "x" }, ags);
+  assert.equal((pedido as any).modo, "auto-nao-prod");
+  assert.equal(conferirPedido({ agente: "plantao", modo: "auto-nao-prod", pedido: "x" }, ags).ok, false);   // pedido direto, não
+  assert.equal((conferirPedido({ agente: "plantao", modo: "auto-nao-prod", pedido: "x" }, ags, { jaLimitado: true }) as any).modo, "auto-nao-prod");
+  assert.equal(conferirPedido({ agente: "plantao", modo: "livre", pedido: "x" }, ags, { jaLimitado: true }).ok, false);
+});
+
+test("a chave do pedido usa o identificador do cartão (não repete se o pacote for reinstalado); cartão antigo cai no número", async () => {
+  const { chaveDoPedido } = await import("../src/core/pedidos.ts");
+  assert.equal(chaveDoPedido("atlas", "0b7e3f2a-6f1c-4a55-9d2e-1c2b3a4d5e6f"), "atlas:0b7e3f2a-6f1c-4a55-9d2e-1c2b3a4d5e6f");
+  assert.equal(chaveDoPedido("atlas", 12), "atlas:12");
+});
+
+test("aprovar com um motivo escrito não vale para o cartão de missão em pacote: nem pela tela, nem pela rota", async () => {
+  const { decisaoRecusada } = await import("../src/core/pedidos.ts");
+  assert.match(decisaoRecusada("missao-em-pacote", "aprovar", "só em homologação") ?? "", /negue/);
+  assert.match(decisaoRecusada("missao-em-pacote", "sempre", "x") ?? "", /negue/);
+  assert.equal(decisaoRecusada("missao-em-pacote", "negar", "agora não"), null);
+  assert.equal(decisaoRecusada("missao-em-pacote", "aprovar", "   "), null);
+  assert.equal(decisaoRecusada("harness", "aprovar", "ok"), null);
+});

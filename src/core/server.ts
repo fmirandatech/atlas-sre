@@ -85,7 +85,7 @@ ouvirAtividade((a) => {
 await migrate();
 await recuperarAoIniciar();
 // Pedidos do terminal: conclui os decididos enquanto o core estava fora, e expira os sem resposta em 24 horas.
-const { CATEGORIA_PEDIDO } = await import("./pedidos.ts");
+const { CATEGORIA_PEDIDO, decisaoRecusada } = await import("./pedidos.ts");
 const depsConcluir = { agentes, criarMissao, mandarMensagem: async (id: number, texto: string) => (await intervir(id, texto)) || (await continuar(id, texto)) };
 {
   const pb = await import("./pedidos-banco.ts");
@@ -148,12 +148,9 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
       const { pedidoInterno } = await import("./pedidos-rotas.ts");
       const r = await pedidoInterno({
         agentes, criarMissao,
-        missaoDaChave: async (c) => Number((await q<any>(`SELECT id FROM atlas.missoes WHERE pedido_chave=$1`, [c]))[0]?.id) || null,
+        missaoDaChave: async (c) => { const [m] = await q<any>(`SELECT id, agente, pedido FROM atlas.missoes WHERE pedido_chave=$1`, [c]); return m ? { id: Number(m.id), agente: m.agente, pedido: m.pedido } : null; },
         aprovacao: async (id) => (await q<any>(`SELECT ferramenta, categoria, estado, conta, decidida_em, missao_id, pedido FROM atlas.aprovacoes WHERE id=$1`, [id]))[0],
-        anotarPedido: async (id, dados) => {
-          await q(`INSERT INTO atlas.eventos (missao_id, tipo, dados, conta) SELECT $1::bigint, 'pedido', $2::jsonb, $3
-                    WHERE NOT EXISTS (SELECT 1 FROM atlas.eventos WHERE missao_id=$1::bigint AND tipo='pedido' AND dados->>'sentido'='recebido')`, [id, JSON.stringify(dados), contaAtual()]);
-        },
+        anotarPedido: async (id, dados) => (await import("./pedidos-banco.ts")).anotarRecebido(q, id, dados, contaAtual()),
       }, req.method ?? "GET", caminho, req.method === "POST" ? await corpo(req) : {});
       return r ? json(res, r.status, r.corpo) : json(res, 404, { erro: "não encontrado" });
     }
@@ -426,6 +423,9 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
       const b = await corpo(req);
       const estado = b.decisao === "aprovar" || b.decisao === "sempre" ? "aprovada" : b.decisao === "negar" ? "negada" : null;
       if (!estado) return json(res, 400, { erro: "decisao deve ser aprovar, sempre ou negar" });
+      const [cat] = await q<any>(`SELECT categoria FROM atlas.aprovacoes WHERE id=$1`, [Number(ma[1])]);
+      const recusada = decisaoRecusada(cat?.categoria, b.decisao, b.observacao);
+      if (recusada) return json(res, 400, { erro: recusada });
       const [a] = await q<any>(
         `UPDATE atlas.aprovacoes SET estado=$2, decidida_em=now(), observacao=$3, conta=$4, sempre=$5 WHERE id=$1 AND estado='pendente' AND ferramenta <> 'plano' RETURNING missao_id, categoria`,
         [Number(ma[1]), estado, b.observacao ? String(b.observacao).slice(0, 500) : null, contaAtual(), b.decisao === "sempre"]);

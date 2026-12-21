@@ -137,7 +137,7 @@ export function Conversa({ d, eventos, recarregar }: { d: any; eventos: Evento[]
     const a = pendentes[0]; if (!a) return;
     if (decisao === "sempre" && !(Array.isArray(a.sugestoes) && a.sugestoes.length)) return;
     // Com um motivo escrito no cartão de outro pacote, a tecla não aprova (o botão também não): o texto se perderia.
-    if (a.pedido && decisao === "aprovar" && document.querySelector<HTMLInputElement>(".cv-permissao .aprovacao input")?.value.trim()) return;
+    if (a.pedido && decisao === "aprovar" && document.querySelector<HTMLInputElement>(`.aprovacao[data-aprovacao="${a.id}"] input`)?.value.trim()) return;
     await postar("core", `/aprovacoes/${a.id}`, { decisao }); recarregar();
   };
 

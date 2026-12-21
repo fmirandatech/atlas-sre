@@ -192,8 +192,8 @@ systemctl --user restart atlas-entrada
 ok "no ar."
 
 passo "Comando atlas (para uma LLM no terminal usar o Atlas com a sua conta)"
-PROG=$(instalar_programa "$NODE" "$RAIZ" "$HOME/.local/bin") || falha "não consegui criar o comando atlas." "Confira a permissão de escrita em ~/.local/bin."
-ok "$PROG criado. Para conectar um terminal: $(basename "$PROG") conectar"
+if PROG=$(instalar_programa "$NODE" "$RAIZ" "$HOME/.local/bin"); then ok "$PROG criado. Para conectar um terminal: $(basename "$PROG") conectar"
+else ok "aviso: não consegui criar o comando atlas em ~/.local/bin; o resto do Atlas funciona. Para conectar um terminal, rode: \"$NODE\" \"$RAIZ/src/cli/atlas.ts\" conectar"; fi
 
 # ---------------------------------------------------------------------------------------------
 i=0; until curl -fs http://localhost:8780/entrada/estado >/dev/null 2>&1 || [ $i -ge 30 ]; do sleep 1; i=$((i + 1)); done

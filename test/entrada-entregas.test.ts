@@ -66,7 +66,7 @@ test("quem aprovou perdeu o acesso, ou a conta foi desativada: recusa", async ()
 test("destino fora do ar pede nova tentativa; recusa do destino não", async () => {
   const fora = await entregar(montar({ destino: { status: 0, corpo: null } }).d, "atlas", 12);
   assert.equal(fora.status, 502); assert.equal((fora.corpo as any).tentar, true);
-  const caiu = await entregar(montar({ destino: { status: 500, corpo: { erro: "banco" } } }).d, "atlas", 12);
+  const caiu = await entregar(montar({ destino: { status: 503, corpo: { erro: "banco" } } }).d, "atlas", 12);
   assert.equal((caiu.corpo as any).tentar, true);
   assert.deepEqual(await entregar(montar({ destino: { status: 400, corpo: { erro: "sem esse agente" } } }).d, "atlas", 12), { status: 400, corpo: { erro: "sem esse agente" } });
   const semEntrada = await entregar(montar({ regs: regs.map((r) => ({ ...r, atras_da_entrada: r.id === "atlas" })) }).d, "atlas", 12);
@@ -84,4 +84,16 @@ test("a chamada ao core leva o segredo e a conta; core parado vira status 0", as
   s.closeAllConnections(); await new Promise((r) => s.close(r));
   assert.equal((await core(p, "GET", "/interno/x", undefined, null)).status, 0);
   assert.equal((await chamarCore(() => null)(p, "GET", "/interno/x", undefined, null)).status, 0);
+});
+
+test("só queda de rede ou do serviço pede nova tentativa; erro 500 do destino é recusa com o motivo", async () => {
+  for (const s of [502, 503, 504]) assert.equal(((await entregar(montar({ destino: { status: s, corpo: null } }).d, "atlas", 12)).corpo as any).tentar, true, String(s));
+  const quinhentos = await entregar(montar({ destino: { status: 500, corpo: { erro: "banco recusou" } } }).d, "atlas", 12);
+  assert.equal((quinhentos.corpo as any).tentar, undefined); assert.match((quinhentos.corpo as any).erro, /banco recusou/);
+});
+
+test("a chave vem do identificador gravado no cartão", async () => {
+  const comChave = montar({ aprovado: { status: 200, corpo: { conta: "ana", missao: 3, pedido: { ...cartao, chave: "0b7e3f2a-6f1c-4a55-9d2e-1c2b3a4d5e6f" } } } });
+  await entregar(comChave.d, "atlas", 12);
+  assert.equal(comChave.chamadas[1].corpo.chave, "atlas:0b7e3f2a-6f1c-4a55-9d2e-1c2b3a4d5e6f");
 });

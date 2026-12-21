@@ -13,6 +13,7 @@
  * os eventos ficam ligados à missão, e a missão vai para "aguardando você".
  */
 import { z } from "zod";
+import { randomUUID } from "node:crypto";
 import { tool, createSdkMcpServer } from "@anthropic-ai/claude-agent-sdk";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { q } from "../db/client.ts";
@@ -277,20 +278,24 @@ if (INSTANCIA?.id === "atlas") {
       aprovadaSemEntrega: async (p) => {
         const [a] = await q<any>(
           `SELECT a.id FROM atlas.aprovacoes a WHERE a.missao_id=$1 AND a.categoria=$2 AND a.estado='aprovada' AND a.conta IS NOT NULL
-              AND a.decidida_em > now() - interval '29 minutes' AND a.pedido=$3::jsonb
+              AND a.decidida_em > now() - interval '29 minutes' AND (a.pedido - 'chave')=$3::jsonb
               AND NOT EXISTS (SELECT 1 FROM atlas.eventos e WHERE e.missao_id=a.missao_id AND e.tipo='pedido' AND e.dados->>'aprovacao'=a.id::text)
             ORDER BY a.id DESC LIMIT 1`, [MISSAO, CATEGORIA_PEDIDO, JSON.stringify(p)]);
         return a ? Number(a.id) : null;
       },
       confirmar: async (resumo, p) => {
-        const r = await pedirAoOperador({ ferramenta: "atlas_abrir_missao", resumo, comando: p.pedido, categoria: CATEGORIA_PEDIDO, classe: "local", pedido: p });
+        // O identificador do cartão vira a chave da missão no destino: não se repete nem se o pacote Atlas for reinstalado.
+        const r = await pedirAoOperador({ ferramenta: "atlas_abrir_missao", resumo, comando: p.pedido, categoria: CATEGORIA_PEDIDO, classe: "local", pedido: { ...p, chave: randomUUID() } });
         return { aprovada: r.aprovada, observacao: r.observacao, id: Number(r.id) };
       },
       entregar: (aprovacao) => pelaEntrada("/entrada/interno/entregas", { aprovacao }),
       registrar: async (aprovacao, p, r) => {
         const [a] = await q<any>(`SELECT conta FROM atlas.aprovacoes WHERE id=$1`, [aprovacao]);
         const { pedido: _texto, ...resto } = p;   // o texto inteiro já está no cartão, nesta mesma trilha
-        await comConta(a?.conta ?? null, () => registrarEvento(q, MISSAO, "pedido", { sentido: "enviado", ...resto, missao: r.id, link: r.link, aprovacao }, "atlas-mcp"));
+        // Uma vez por aprovação, mesmo com duas chamadas ao mesmo tempo (índice único).
+        await q(`INSERT INTO atlas.eventos (missao_id, tipo, agente, dados, conta) VALUES ($1, 'pedido', 'atlas-mcp', $2, $3)
+                 ON CONFLICT (missao_id, (dados->>'aprovacao')) WHERE tipo='pedido' AND dados->>'sentido'='enviado' DO NOTHING`,
+          [MISSAO, JSON.stringify({ sentido: "enviado", ...resto, missao: r.id, link: r.link, aprovacao }), a?.conta ?? null]);
       },
       esperar: (ms) => new Promise((ok) => setTimeout(ok, ms)), agora: Date.now,
     } : undefined,
