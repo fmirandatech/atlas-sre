@@ -69,6 +69,7 @@ export interface DepsTerminais {
   contaDaChave(chave: unknown): Promise<{ conta: Conta; terminal: string } | null>;
   listarTerminais(conta: string): Promise<{ id: number; nome: string; criado_em: string; usado_em: string }[]>;
   revogarTerminal(conta: string, id: number): Promise<boolean>;
+  revogarChave(chave: unknown): Promise<boolean>;
 }
 
 export interface DepsEntrada {
@@ -211,6 +212,11 @@ export function criarEntrada(d: DepsEntrada): Server {
     const auth = String(req.headers.authorization ?? "");
     const quem = auth.startsWith("Bearer ") ? await t.contaDaChave(auth.slice(7)) : null;
     if (!quem) return json(res, 401, { erro: "chave do terminal ausente, revogada ou vencida; rode atlas conectar" });
+    if (m === "POST" && r === "/entrada/terminal/desconectar") {
+      await t.revogarChave(auth.slice(7));
+      await d.armazem.evento("terminal-desconectado", quem.conta.nome, ip, { nome: quem.terminal });
+      return json(res, 200, { ok: true });
+    }
     const rota = rotaDoTerminal(m, r);
     if (!rota) return json(res, 404, { erro: "não encontrado" });
     if (rota.tipo === "eu") return json(res, 200, { conta: quem.conta.nome, terminal: quem.terminal });

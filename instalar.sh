@@ -151,6 +151,17 @@ esperar_provisionamento() {  # $1 = id do pacote
   return 1
 }
 
+# O comando atlas ($3/atlas): a LLM do terminal opera o Atlas com a conta da pessoa. Outro programa com esse nome
+# não é sobrescrito: aí o comando vira atlas-sre. Imprime o caminho criado.
+instalar_programa() {
+  prog="$3/atlas"
+  if [ -e "$prog" ] && ! grep -q "atlas-sre: programa do terminal" "$prog" 2>/dev/null; then prog="$3/atlas-sre"; fi
+  mkdir -p "$3"
+  printf '#!/bin/sh\n# atlas-sre: programa do terminal (gerado pelo instalar.sh)\nexec "%s" "%s/src/cli/atlas.ts" "$@"\n' "$1" "$2" > "$prog"
+  chmod 755 "$prog"
+  echo "$prog"
+}
+
 # Cria ou confere o banco e os serviços do pacote $1 e o deixa no ar com o código desta pasta.
 pacote_no_ar() {
   rm -f "$CFG/provisionar-$1.json"
@@ -175,6 +186,10 @@ for ID in $(pacotes_ligados); do
 done
 systemctl --user restart atlas-entrada
 ok "no ar."
+
+passo "Comando atlas (para uma LLM no terminal usar o Atlas com a sua conta)"
+PROG=$(instalar_programa "$NODE" "$RAIZ" "$HOME/.local/bin") || falha "não consegui criar o comando atlas." "Confira a permissão de escrita em ~/.local/bin."
+ok "$PROG criado. Para conectar um terminal: $(basename "$PROG") conectar"
 
 # ---------------------------------------------------------------------------------------------
 i=0; until curl -fs http://localhost:8780/entrada/estado >/dev/null 2>&1 || [ $i -ge 30 ]; do sleep 1; i=$((i + 1)); done

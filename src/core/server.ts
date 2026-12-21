@@ -34,7 +34,7 @@ import { ouvirAtividade } from "./atividade.ts";
 import { receberAnexo, conferirAnexos, AnexoInvalido, MAX_BYTES } from "./anexos.ts";
 import { decidirPlano } from "./missoes.ts";
 import { agentes, criarMissao, MissaoDuplicada, intervir, interromper, mudarModo, continuar, processarFila, recuperarAoIniciar, estaAtiva, MOTORES } from "./missoes.ts";
-import { assumir, configAssumir, rotuloDoModo } from "./assumir.ts";
+import { assumir, configAssumir, rotuloDoModo, argvComPacote, cmdComPacote } from "./assumir.ts";
 import { estadoDasEstacoes, controlar, logDaEstacao, ESTACOES } from "./estacoes.ts";
 import { atlasConfig } from "./configuracao.ts";
 import { resumoDosPacotes, doPacote } from "./pacote.ts";
@@ -363,9 +363,9 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
         const { cwdDaMissao } = await import("./trabalho.ts");
         const naCopia = cwdDaMissao(pastaDaTripulacao(), m.pasta_trabalho) ?? undefined;
         const r = await assumir({
-          cmd: motor.comandoTerminal(m.sessao, naCopia), cwd: naCopia ?? motor.herdr?.cwd ?? config.root, sessao: m.sessao,
+          cmd: cmdComPacote(motor.comandoTerminal(m.sessao, naCopia), INSTANCIA?.id), cwd: naCopia ?? motor.herdr?.cwd ?? config.root, sessao: m.sessao,
           titulo: `missão ${m.id}${m.contexto_ref ? ` · ${m.contexto_ref}` : ""}`,
-          argv: motor.herdr ? [motor.herdr.kind, ...motor.herdr.args(m.sessao)] : ["bash", "-lc", motor.comandoTerminal(m.sessao)],
+          argv: argvComPacote(motor.herdr ? [motor.herdr.kind, ...motor.herdr.args(m.sessao)] : ["bash", "-lc", cmdComPacote(motor.comandoTerminal(m.sessao), INSTANCIA?.id)], motor.herdr ? INSTANCIA?.id : null),
         });
         return json(res, 200, { ok: true, ...r });
       } catch (e: any) {
@@ -391,7 +391,7 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
         const motor = MOTORES[m.motor];
         return json(res, 200, {
           ...m, eventos, aprovacoes, anexos, execucoes, ativa: estaAtiva(id), capacidades: motor?.capacidades,
-          terminal: m.sessao && motor?.comandoTerminal ? motor.comandoTerminal(m.sessao, (await import("./trabalho.ts")).cwdDaMissao(pastaDaTripulacao(), m.pasta_trabalho) ?? undefined) : null,
+          terminal: m.sessao && motor?.comandoTerminal ? cmdComPacote(motor.comandoTerminal(m.sessao, (await import("./trabalho.ts")).cwdDaMissao(pastaDaTripulacao(), m.pasta_trabalho) ?? undefined), INSTANCIA?.id) : null,
           assumir: m.sessao && motor?.comandoTerminal ? { modo: configAssumir().modo, rotulo: rotuloDoModo() } : null,
         });
       }

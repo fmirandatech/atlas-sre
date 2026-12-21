@@ -44,3 +44,12 @@ test("gravarAssumir: grava no arquivo geral e tira a escolha do arquivo do pacot
   assert.match(readFileSync(pacote, "utf8"), /# do banco/);
   assert.equal(escolherAssumir(p.assumir, g.assumir).modo, "herdr");
 });
+
+test("a sessão assumida diz de que pacote é (ATLAS_SESSAO_PACOTE): o programa atlas só deixa ler o próprio pacote", async () => {
+  const { argvComPacote, cmdComPacote } = await import("../src/core/assumir.ts");
+  assert.deepEqual(argvComPacote(["claude", "--resume", "abc"], "loja"), ["env", "ATLAS_SESSAO_PACOTE=loja", "claude", "--resume", "abc"]);
+  assert.deepEqual(argvComPacote(["claude", "--resume", "abc"], null), ["claude", "--resume", "abc"]);
+  assert.equal(cmdComPacote("cd '/x' && claude --resume abc", "loja"), "cd '/x' && ATLAS_SESSAO_PACOTE=loja claude --resume abc");
+  assert.equal(cmdComPacote("cd '/x' && claude --resume abc", null), "cd '/x' && claude --resume abc");
+  assert.throws(() => argvComPacote(["claude"], "loja; rm -rf ~"));
+});
