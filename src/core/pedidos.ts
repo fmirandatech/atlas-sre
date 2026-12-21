@@ -18,7 +18,7 @@ export interface PedidoConferido { agente: string; agente_nome: string; modo: st
 /** O que o cartão mostra, e o que é entregue depois de aprovado. */
 export interface PedidoDeMissao extends PedidoConferido { pacote: string; pacote_nome: string }
 /** De onde veio o pedido, para a trilha do destino. O Mensageiro (issue #15) entra aqui com o tipo dele. */
-export interface OrigemDoPedido { tipo: "outro-pacote"; pacote: string; pacote_nome: string; missao: number | null }
+export type OrigemDoPedido = { tipo: "outro-pacote"; pacote: string; pacote_nome: string; missao: number | null } | { tipo: "terminal"; terminal: string; conta: string };
 
 type Erro = { ok: false; erro: string };
 const nao = (erro: string): Erro => ({ ok: false, erro });
@@ -31,11 +31,19 @@ const LIGA_EMOJI = /(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}\ufe0f])\u20
 const temInvisivel = (t: string) => INVISIVEIS.test(t.replace(LIGA_EMOJI, ""));
 
 /** Confere um pedido contra a equipe do destino e diz o modo que vai valer (o teto do agente só restringe). */
+/** O texto como vai aparecer no cartão e chegar ao agente: inteiro, sem nada invisível. */
+export function conferirTexto(v: unknown): { ok: true; texto: string } | Erro {
+  const texto = String(v ?? "").replace(/\r\n/g, "\n").trim();
+  if (!texto) return nao("escreva o pedido");
+  if (texto.length > PEDIDO_MAX) return nao(`o pedido tem ${texto.length} caracteres e o limite é ${PEDIDO_MAX}; resuma, porque o Atlas não corta o texto`);
+  if (temInvisivel(texto)) return nao("o pedido tem caracteres invisíveis, que não apareceriam no cartão; escreva de novo sem eles");
+  return { ok: true, texto };
+}
+
 export function conferirPedido(b: { agente?: unknown; modo?: unknown; pedido?: unknown }, agentes: { id: string; nome: string; autonomiaMax?: string }[]): ({ ok: true } & PedidoConferido) | Erro {
-  const pedido = String(b?.pedido ?? "").replace(/\r\n/g, "\n").trim();
-  if (!pedido) return nao("escreva o pedido da missão");
-  if (pedido.length > PEDIDO_MAX) return nao(`o pedido tem ${pedido.length} caracteres e o limite é ${PEDIDO_MAX}; resuma, porque o Atlas não corta o texto`);
-  if (temInvisivel(pedido)) return nao("o pedido tem caracteres invisíveis, que não apareceriam no cartão; escreva de novo sem eles");
+  const t = conferirTexto(b?.pedido);
+  if (!t.ok) return t;
+  const pedido = t.texto;
   const modo = String(b?.modo || "propoe");
   if (modo === "livre") return nao('o modo "livre" não pode ser pedido por aqui: só a pessoa o escolhe, na tela da missão');
   if (!MODOS_DE_PEDIDO.includes(modo)) return nao(`modo desconhecido; use ${MODOS_DE_PEDIDO.join(", ")}`);
@@ -49,9 +57,10 @@ export function conferirPedido(b: { agente?: unknown; modo?: unknown; pedido?: u
 export const chaveDoPedido = (origem: string, aprovacao: number) => `${origem}:${aprovacao}`;
 
 /** O cartão lido do banco da origem pode ser entregue agora? */
-export function aprovacaoEntregavel(a: { categoria?: string | null; estado?: string; conta?: string | null; decidida_em?: Date | string | null; pedido?: PedidoDeMissao | null } | undefined, agora = new Date()):
+export function aprovacaoEntregavel(a: { ferramenta?: string | null; categoria?: string | null; estado?: string; conta?: string | null; decidida_em?: Date | string | null; pedido?: PedidoDeMissao | null } | undefined, agora = new Date()):
   { ok: true; conta: string; pedido: PedidoDeMissao } | Erro {
-  if (!a || a.categoria !== CATEGORIA_PEDIDO || !a.pedido) return nao("esta aprovação não é de um pedido de missão");
+  // Só o cartão do Copiloto vai para outro pacote; o de um terminal é concluído pelo próprio core (pedidos-banco.ts).
+  if (!a || a.categoria !== CATEGORIA_PEDIDO || !a.pedido || (a.ferramenta && a.ferramenta !== "atlas_abrir_missao")) return nao("esta aprovação não é de um pedido de missão");
   if (a.estado !== "aprovada") return nao("este pedido não foi aprovado");
   if (!a.conta) return nao("a aprovação veio sem conta, e sem ela não sei a quais pacotes a pessoa tem acesso");
   const quando = a.decidida_em ? new Date(a.decidida_em).getTime() : 0;

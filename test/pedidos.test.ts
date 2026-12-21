@@ -47,4 +47,6 @@ test("só entrega aprovação de missão, aprovada por uma conta, há menos de 3
     assert.equal(r.ok, false, JSON.stringify(m)); assert.match((r as any).erro, re);
   }
   assert.equal(aprovacaoEntregavel(undefined, agora).ok, false);
+  assert.equal(aprovacaoEntregavel({ ...a, ferramenta: "terminal" }, agora).ok, false);   // o do terminal não sai do pacote
+  assert.equal(aprovacaoEntregavel({ ...a, ferramenta: "atlas_abrir_missao" }, agora).ok, true);
 });

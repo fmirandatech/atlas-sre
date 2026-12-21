@@ -120,6 +120,7 @@ flowchart LR
 - **A home screen per person.** Panels follow your role and can be rearranged; a panel only shows up where the package has data for it. With a GitHub or GitLab remote and the `gh` or `glab` CLI logged in, you get pull requests waiting for your review, your own pull requests, stalled ones, CI on the main branch and the current sprint's issues.
 - **Integrations in the open.** For each package, a screen shows the repository and CLI status, where the project tracks work, and which MCP servers the agents receive, with a switch to turn each one off in that package.
 - **Accounts.** An administrator and operator accounts that only see the packages granted to them.
+- **Atlas from your terminal.** `atlas conectar` links a terminal to your account. An AI CLI with MCP support (Claude Code, Herdr and others) then sees your packages, follows missions, and asks to open one or to send a message to one. Each request becomes a card in Atlas with the full text, and only a person approves it. See [docs/INSTALAR.md](docs/INSTALAR.md) (in Portuguese).
 - **Themes.** Two built in, and your own in a YAML file. See [Themes](#themes).
 - **Operations extras.** When a package has a source for them, more areas appear: alerts, a CI pipeline watcher, scheduled services, an infrastructure inventory and a 3D map of environments. Packages can also be extended with code; that older format is described in [docs/PACOTES.md](docs/PACOTES.md) (in Portuguese).
 

@@ -4,11 +4,11 @@ import { abasVisiveis, rotaNova } from "../ui/src/config-abas.ts";
 
 test("Configuração: abas do núcleo sempre; as do pacote só com o recurso; Pacotes e Contas só do admin", () => {
   const sem = abasVisiveis({ recursos: [], admin: true, entrada: true }).map((a) => a.id);
-  assert.deepEqual(sem, ["squads", "repositorios", "pacotes", "integracoes", "atlas", "estacoes", "contas"]);
+  assert.deepEqual(sem, ["squads", "repositorios", "pacotes", "integracoes", "atlas", "estacoes", "contas", "terminais"]);
   const com = abasVisiveis({ recursos: ["configuracao"], admin: true, entrada: false }).map((a) => a.id);
   assert.deepEqual(com, ["ssh", "kube", "inventario", "squads", "repositorios", "pacotes", "integracoes", "atlas", "estacoes", "historico"]);
   const op = abasVisiveis({ recursos: [], admin: false, entrada: true }).map((a) => a.id);
-  assert.deepEqual(op, ["squads", "repositorios", "atlas", "estacoes"]);
+  assert.deepEqual(op, ["squads", "repositorios", "atlas", "estacoes", "terminais"]);   // cada conta cuida dos próprios terminais
 });
 
 test("a Tripulação virou estação: o link antigo da aba leva para ela", () => {

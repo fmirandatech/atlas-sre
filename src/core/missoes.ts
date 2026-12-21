@@ -7,6 +7,7 @@
  */
 import { contaAtual, semConta } from "./conta-atual.ts";
 import { protegerRodada, guardarInterrompida } from "./missao-protegida.ts";
+import { cmdComPacote } from "./assumir.ts";
 import { modoDoHarness, aceitaEdicoes } from "./harness.ts";
 import { pedirPermissaoAoOperador } from "./permissao.ts";
 import { limitarAutonomia, tripulacaoDaPasta } from "./tripulacao.ts";
@@ -228,7 +229,7 @@ async function rodarInterno(mBruto: any, retomar: { sessao: string; texto: strin
     } catch (e: any) { console.error(`entrega da missão ${m.id}: ${e.message}`); }
     // Registro do pacote (ex.: nota no Obsidian), em segundo plano.
     const [fim] = await q<any>(`SELECT * FROM atlas.missoes WHERE id=$1`, [m.id]);
-    if (fim) void doPacote.aoTerminarMissao({ ...fim, comando_retomar: fim.sessao ? MOTORES[fim.motor]?.comandoTerminal?.(fim.sessao) ?? null : null });
+    if (fim) void doPacote.aoTerminarMissao({ ...fim, comando_retomar: fim.sessao && MOTORES[fim.motor]?.comandoTerminal ? cmdComPacote(MOTORES[fim.motor].comandoTerminal!(fim.sessao), INSTANCIA?.id) : null });
   }
   void processarFila();
 }
@@ -285,7 +286,9 @@ export async function recuperarAoIniciar(): Promise<void> {
   // Plano pronto não tem processo vivo: só espera o clique do operador, sobrevive ao reinício.
   const orfas = await q<any>(`SELECT id FROM atlas.missoes WHERE estado IN ('rodando','aguardando') AND fase IS DISTINCT FROM 'plano-pronto'`);
   for (const o of orfas) await mudarEstado(o.id, "falhou", { terminada_em: new Date(), erro: "o atlas-core reiniciou durante a missão" });
-  await q(`UPDATE atlas.aprovacoes SET estado='expirada', decidida_em=now() WHERE estado='pendente' AND ferramenta <> 'plano'`);
+  // O plano e o cartão de um pedido do terminal não dependem de processo vivo: esperam a pessoa (pedidos-banco.ts).
+  await q(`UPDATE atlas.aprovacoes a SET estado='expirada', decidida_em=now() WHERE estado='pendente' AND ferramenta <> 'plano'
+             AND NOT EXISTS (SELECT 1 FROM atlas.pedidos p WHERE p.aprovacao_id=a.id)`);
 }
 
 /** Decisão do operador sobre o plano: aprovar (executa na mesma sessão), refazer, ou recusar. */
@@ -300,7 +303,7 @@ export async function decidirPlano(id: number, decisao: "aprovar" | "refazer" | 
     await mudarEstado(id, "concluida", { fase: "plano-recusado", terminada_em: new Date() });
     await q(`UPDATE atlas.missoes SET entrega=$2 WHERE id=$1`, [id, calcularEntrega("concluida", [], 1)]);
     const [fim] = await q<any>(`SELECT * FROM atlas.missoes WHERE id=$1`, [id]);
-    void doPacote.aoTerminarMissao({ ...fim, comando_retomar: fim.sessao ? MOTORES[fim.motor]?.comandoTerminal?.(fim.sessao) ?? null : null });
+    void doPacote.aoTerminarMissao({ ...fim, comando_retomar: fim.sessao && MOTORES[fim.motor]?.comandoTerminal ? cmdComPacote(MOTORES[fim.motor].comandoTerminal!(fim.sessao), INSTANCIA?.id) : null });
     return { ok: true };
   }
   if (!m.sessao || !MOTORES[m.motor].capacidades.retomarNoTerminal) return { ok: false, erro: "este motor não continua a sessão; inicie uma missão nova com o plano" };
