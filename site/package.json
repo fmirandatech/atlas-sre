@@ -9,7 +9,10 @@
     "node": ">=22.12"
   },
   "scripts": {
+    "import-docs": "node scripts/import-docs.mjs",
+    "predev": "node scripts/import-docs.mjs",
     "dev": "astro dev",
+    "prebuild": "node scripts/import-docs.mjs",
     "build": "astro build",
     "preview": "astro preview",
     "check": "node scripts/check-build.mjs"

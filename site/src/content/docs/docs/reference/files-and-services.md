@@ -1,6 +1,8 @@
 ---
 title: Files and services
 description: Configuration files, credentials, systemd services and the commands to read their logs.
+sourceFile: docs/INSTALAR.md
+sourceCommit: "4560427"
 sidebar:
   order: 2
 ---

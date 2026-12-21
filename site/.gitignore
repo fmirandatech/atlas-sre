@@ -1,3 +1,15 @@
 dist/
 .astro/
 node_modules/
+
+# pt-BR pages generated from ../docs/*.md by scripts/import-docs.mjs
+# (docs/ is the source of truth; edit there).
+src/content/docs/pt-br/docs/install.md
+src/content/docs/pt-br/docs/update.md
+src/content/docs/pt-br/docs/guides/terminal.md
+src/content/docs/pt-br/docs/guides/remote-access.md
+src/content/docs/pt-br/docs/guides/create-a-theme.md
+src/content/docs/pt-br/docs/guides/extend-a-package.md
+src/content/docs/pt-br/docs/reference/files-and-services.md
+src/content/docs/pt-br/docs/reference/postgres-admin.md
+src/content/docs/pt-br/docs/reference/theme-file.md

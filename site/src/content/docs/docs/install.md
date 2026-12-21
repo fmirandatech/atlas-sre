@@ -1,6 +1,8 @@
 ---
 title: Install
 description: Requirements, the one-command installer, and the first access at http://localhost:8780.
+sourceFile: docs/INSTALAR.md
+sourceCommit: "4560427"
 sidebar:
   order: 2
 ---
@@ -43,22 +45,10 @@ At the end it prints `Pronto. Abra http://localhost:8780` ("Done. Open …"). Ru
 ## First access
 At `http://localhost:8780`:
 1. **Create your account.** The first one is the administrator. The password needs at least 12 characters.
-2. **Pick your role** (DevOps/SRE, developer, tech lead, architect, manager or other). It decides which panels your home screen starts with.
+2. **Pick your role.** It decides which panels your home screen starts with.
 3. **Connect your agent.** Atlas looks for the Claude Code login on the machine and tests the connection. Without a login, the screen shows how to install Claude Code, or you paste an API key.
-4. **Talk to the Copilot.** A built-in agent that knows Atlas welcomes you and offers to turn one of your project folders (or a repository it clones for you) into your first package, and to assemble a crew for it. Every change it proposes waits for your confirmation on screen. Prefer forms? You can create the package by typing a folder path on the same screen.
+4. **Create the first package.** By talking to the Atlas agent, or by typing the path of a project folder on the same screen.
 
-:::caution[TODO: screenshots]
-Missing first-access screenshots, to be taken on a test VM with made-up data:
-- the screen that creates the administrator account;
-- picking a role;
-- the "connect your agent" screen, with a detected login;
-- the first conversation with the Copilot proposing a package.
-:::
 
 Then open the package, go to **Missões** (missions), pick an agent and ask for something. "Explain this project to me" is a good first mission.
 
-## Next steps
-- [Update](/docs/update/) an existing installation.
-- [Files and services](/docs/reference/files-and-services/): configuration, services and logs.
-- [Access from other devices](/docs/guides/remote-access/), with a TLS proxy in front.
-- The manual installation, for those who prefer to assemble it by hand or are developing Atlas, is described in `deploy/DEPLOY.md` in the repository.

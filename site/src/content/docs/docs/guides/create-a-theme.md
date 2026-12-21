@@ -1,6 +1,8 @@
 ---
 title: Create a theme
 description: From the example theme to your own saved theme, with a live preview, inheritance from a built-in theme, and what to do when a theme is refused.
+sourceFile: docs/TEMAS.md
+sourceCommit: "60aa971"
 sidebar:
   order: 3
 ---
@@ -62,7 +64,3 @@ A theme with any problem is **refused as a whole**: it is not applied and cannot
 - `O arquivo: grande demais (limite de 64 KiB).` (file too large)
 
 Fix `tema.yaml` and reload the page. A bad theme never breaks the screen or the list: the other themes stay available.
-
-:::caution[TODO: screenshot]
-Missing: the **Configuração › Atlas › Aparência** section, with a custom theme marked "seu", the preview on, and the "Temas que não puderam ser usados" list showing an example reason (test VM, made-up data).
-:::

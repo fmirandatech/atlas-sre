@@ -53,22 +53,5 @@ As ferramentas de infraestrutura do próprio Atlas (rodar um comando por SSH, ro
 - Os prompts, os arquivos que o agente lê e a saída dos comandos que ele roda vão para o seu provedor de modelo, exatamente como iriam com o Claude Code no terminal. O seu `~/.claude/CLAUDE.md` pessoal, se existir, entra nas instruções do agente.
 - Qualquer outra coisa só sai pelas ferramentas que você conectou: os CLIs `gh` e `glab`, os servidores MCP e os comandos que o agente rodar.
 
-## Administrador do Postgres sem superusuário
-O `atlas_admin`, usado só pelo provisionador, tem `LOGIN CREATEDB CREATEROLE NOSUPERUSER`. Ele cria o usuário e o banco de cada pacote e não tem poder sobre o resto do Postgres.
-
-Numa instalação de antes, em que ele era superusuário, rodar `./instalar.sh` de novo faz duas coisas, nesta ordem e numa transação só:
-1. dá a ele os papéis dos pacotes que já existem (o `ATLAS_DB_USER` de cada `~/.config/atlas/secrets-<id>.env`) com `ADMIN`, `INHERIT` e `SET`;
-2. tira o superusuário.
-
-Se der erro, nada muda e o instalador avisa.
-
-Para fazer à mão, como `postgres`, troque `<papel>` por cada usuário de pacote (por exemplo `atlas_atlas` e `atlas_entrada`):
-
-```
-sudo -u postgres psql -1 -c 'GRANT "<papel>" TO atlas_admin WITH ADMIN TRUE, INHERIT TRUE, SET TRUE' -c 'ALTER ROLE atlas_admin NOSUPERUSER CREATEDB CREATEROLE'
-```
-
-No Postgres 15 ou anterior, use `GRANT "<papel>" TO atlas_admin WITH ADMIN OPTION`.
-
-Uma exceção: `node src/provisionar.ts <id> --migrar` passa ao usuário do pacote os objetos de um banco que outro usuário criou. Para isso, o administrador precisa ser membro desse outro dono. Faça essa migração antes de rebaixar, ou rode-a como `postgres`.
-
+## Administrador do Postgres
+O usuário de administração do Postgres que o Atlas cria não é superusuário. Veja [Administrador do Postgres](/pt-br/docs/reference/postgres-admin/).
