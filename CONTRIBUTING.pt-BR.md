@@ -88,6 +88,7 @@ Chegou agora? Procure as issues com o rótulo [`good first issue`](https://githu
 ## Onde pedir ajuda
 
 - **Dúvidas e "como faço":** GitHub Discussions, não issues.
+- **Conversar com outros usuários:** a comunidade [Latente](https://latente.aivertice.ai/).
 - **Um bug ou uma ideia:** abra uma issue com o modelo correspondente.
 - **Uma vulnerabilidade:** não abra issue pública. Siga o [SECURITY.md](SECURITY.md).
 
