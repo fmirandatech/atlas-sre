@@ -99,7 +99,7 @@ export default defineConfig({
 				{
 					label: 'Reference',
 					translations: { 'pt-BR': 'Referência' },
-					items: ['docs/reference/security-model', 'docs/reference/files-and-services', 'docs/reference/theme-file'],
+					items: ['docs/reference/security-model', 'docs/reference/files-and-services', 'docs/reference/theme-file', 'docs/reference/postgres-admin'],
 				},
 			],
 			plugins: [

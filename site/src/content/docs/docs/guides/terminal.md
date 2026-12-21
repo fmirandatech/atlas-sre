@@ -1,6 +1,8 @@
 ---
 title: Use Atlas from a terminal
 description: Connect a terminal LLM to Atlas with the atlas command, with your account's access and a card for anything that changes something.
+sourceFile: docs/INSTALAR.md
+sourceCommit: "4560427"
 sidebar:
   order: 1
 ---

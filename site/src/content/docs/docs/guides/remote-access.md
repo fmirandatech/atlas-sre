@@ -1,6 +1,8 @@
 ---
 title: Access from other devices
 description: Put a TLS proxy in front of the entrance to use Atlas on the local network, on a server with a domain, or behind a proxy on another machine.
+sourceFile: docs/INSTALAR.md
+sourceCommit: "4560427"
 sidebar:
   order: 2
 ---
@@ -59,5 +61,3 @@ The take-over button opens the terminal or Herdr on the screen of the machine wh
 ## What does not exist yet
 
 Single sign-on, a second factor, and taking over the session directly on the device you are using.
-
-Before opening Atlas to the network, read the [security model](/docs/reference/security-model/).

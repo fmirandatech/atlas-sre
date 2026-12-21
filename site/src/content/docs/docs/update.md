@@ -1,6 +1,8 @@
 ---
 title: Update
 description: How to update an Atlas installation without losing accounts, missions, packages or settings.
+sourceFile: docs/INSTALAR.md
+sourceCommit: "4560427"
 sidebar:
   order: 3
 ---
@@ -23,5 +25,3 @@ systemctl --user edit <service>
 ## Installing into a new folder
 If you install into a new folder instead of the old one, first copy `atlas.config.yaml` and `config.env` from the old folder to the new one: this installation's choices live in them.
 
-## Postgres admin from older installations
-In an older installation, where `atlas_admin` was a superuser, running `./instalar.sh` again removes that power. The details are in the [security model](/docs/reference/security-model/#postgres-admin-without-superuser).

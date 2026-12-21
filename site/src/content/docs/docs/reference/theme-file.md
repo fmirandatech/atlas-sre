@@ -1,6 +1,8 @@
 ---
 title: The tema.yaml file
 description: Reference for every field of tema.yaml, the accepted values, the limits, and how the installation's default theme is chosen.
+sourceFile: docs/TEMAS.md
+sourceCommit: "60aa971"
 sidebar:
   order: 3
 ---

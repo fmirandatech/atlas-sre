@@ -27,7 +27,7 @@ export function docsPages() {
 			const id = relative(ROOT, file).split(sep).join('/').replace(/\.mdx?$/, '').replace(/\/index$/, '');
 			const lang = id.startsWith('pt-br/') ? 'pt-br' : 'en';
 			const order = Number(field(fm, '  order') || 999);
-			return { id, lang, title: field(fm, 'title'), description: field(fm, 'description'), order };
+			return { id, lang, title: field(fm, 'title'), description: field(fm, 'description'), order, sourceFile: field(fm, 'sourceFile'), sourceCommit: field(fm, 'sourceCommit') };
 		})
 		.sort((a, b) => a.id.localeCompare(b.id));
 }

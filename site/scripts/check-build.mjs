@@ -1,6 +1,7 @@
 // Sanity check of the built site (run after `npm run build`): both languages,
 // the agent-facing files and the Markdown twin of every docs page.
 import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { docsPages } from './pages.mjs';
 
 const dist = new URL('../dist/', import.meta.url).pathname;
@@ -22,6 +23,24 @@ for (const f of ['index.html', 'pt-br/index.html']) {
 const robots = existsSync(dist + 'robots.txt') ? readFileSync(dist + 'robots.txt', 'utf8') : '';
 for (const ua of ['OAI-SearchBot', 'ChatGPT-User', 'GPTBot', 'Claude-SearchBot', 'Claude-User', 'ClaudeBot', 'PerplexityBot', 'Perplexity-User', 'Googlebot'])
 	if (!robots.includes(`User-agent: ${ua}`)) problems.push(`robots.txt: no ${ua}`);
+
+// Translation drift: an English page translates docs/X.md as of sourceCommit.
+// Warn (not fail) when docs/X.md changed after that commit.
+const repo = new URL('../../', import.meta.url).pathname;
+const warnings = [];
+for (const p of docsPages().filter((p) => p.lang === 'en' && p.sourceFile)) {
+	if (!p.sourceCommit) {
+		warnings.push(`${p.id}: has sourceFile but no sourceCommit`);
+		continue;
+	}
+	try {
+		const log = execFileSync('git', ['-C', repo, 'log', '--format=%h %cs %s', `${p.sourceCommit}..HEAD`, '--', p.sourceFile], { encoding: 'utf8' }).trim();
+		if (log) warnings.push(`${p.id}: ${p.sourceFile} changed after ${p.sourceCommit}; update the translation and sourceCommit:\n    ${log.split('\n').join('\n    ')}`);
+	} catch {
+		warnings.push(`${p.id}: could not compare ${p.sourceFile} with ${p.sourceCommit} (no git history here?)`);
+	}
+}
+for (const w of warnings) console.warn(`warning: ${w}`);
 
 if (problems.length) {
 	console.error(problems.join('\n'));
