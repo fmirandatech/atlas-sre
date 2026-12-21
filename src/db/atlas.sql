@@ -577,3 +577,37 @@ ALTER TABLE atlas.missoes ADD CONSTRAINT missoes_autonomia_check CHECK (autonomi
 ALTER TABLE atlas.aprovacoes ADD COLUMN IF NOT EXISTS pedido jsonb;
 ALTER TABLE atlas.missoes ADD COLUMN IF NOT EXISTS pedido_chave text;
 CREATE UNIQUE INDEX IF NOT EXISTS missoes_pedido_chave_idx ON atlas.missoes (pedido_chave);
+
+-- ---------------------------------------------------------------------------
+-- Pedidos do terminal (src/core/pedidos-banco.ts): abrir uma missão ou mandar uma mensagem, pedido pela LLM do
+-- terminal com a conta da pessoa. O cartão fica neste pacote; aprovado, o próprio core abre ou entrega. O cartão
+-- sobrevive ao reinício do core e expira em 24 horas.
+CREATE TABLE IF NOT EXISTS atlas.pedidos (
+  id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  criado_em     timestamptz NOT NULL DEFAULT now(),
+  tipo          text NOT NULL CHECK (tipo IN ('abrir','mensagem')),
+  origem        jsonb NOT NULL,
+  conta_pediu   text NOT NULL,
+  conta_aprovou text,
+  aprovacao_id  bigint UNIQUE REFERENCES atlas.aprovacoes(id) ON DELETE SET NULL,
+  missao_alvo   bigint REFERENCES atlas.missoes(id) ON DELETE SET NULL,
+  missao_id     bigint REFERENCES atlas.missoes(id) ON DELETE SET NULL,
+  cartao        jsonb NOT NULL,
+  estado        text NOT NULL DEFAULT 'pendente' CHECK (estado IN ('pendente','assumido','aberta','entregue','negada','expirada','falhou')),
+  motivo        text,
+  concluido_em  timestamptz
+);
+CREATE INDEX IF NOT EXISTS pedidos_estado_idx ON atlas.pedidos (estado);
+
+-- Trilha do terminal: cada chamada do programa atlas a este pacote, inclusive leitura, com a conta e o terminal.
+CREATE TABLE IF NOT EXISTS atlas.trilha_terminal (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  em         timestamptz NOT NULL DEFAULT now(),
+  conta      text NOT NULL,
+  terminal   text NOT NULL,
+  ferramenta text NOT NULL,
+  entrada    jsonb,
+  resumo     text NOT NULL,
+  erro       boolean NOT NULL DEFAULT false
+);
+CREATE INDEX IF NOT EXISTS trilha_terminal_em_idx ON atlas.trilha_terminal (em DESC);

@@ -81,6 +81,14 @@ ouvirAtividade((a) => {
 // ---- servidor -----------------------------------------------------------------------------
 await migrate();
 await recuperarAoIniciar();
+// Pedidos do terminal: conclui os decididos enquanto o core estava fora, e expira os sem resposta em 24 horas.
+const { CATEGORIA_PEDIDO } = await import("./pedidos.ts");
+const depsConcluir = { agentes, criarMissao, mandarMensagem: async (id: number, texto: string) => (await intervir(id, texto)) || (await continuar(id, texto)) };
+{
+  const pb = await import("./pedidos-banco.ts");
+  await pb.retomarPedidos(q, depsConcluir).catch((e) => console.error(`pedidos do terminal: ${e.message}`));
+  setInterval(() => void pb.expirarPedidos(q, depsConcluir).catch(() => {}), 10 * 60_000).unref();
+}
 await escutarEventos();
 
 // Rotas declaradas pelos pacotes ("METODO /caminho/:param"), compiladas uma vez.
@@ -120,6 +128,19 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
     // Pedido de missão entre pacotes: só a entrada, com o segredo, mesmo num pacote que ainda atende sem ela.
     if (caminho.startsWith("/interno/")) {
       if (!chamadaDaEntrada(req.headers, segredoDaEntrada())) return json(res, 403, { erro: "só para a entrada do Atlas" });
+      if (caminho.startsWith("/interno/terminal/")) {
+        const pb = await import("./pedidos-banco.ts");
+        const { terminalInterno } = await import("./terminal-rotas.ts");
+        let terminal = "terminal";
+        try { terminal = decodeURIComponent(String(req.headers["x-atlas-terminal"] ?? "terminal")).slice(0, 60); } catch { /* nome ilegível */ }
+        const r = await terminalInterno({
+          pacote: { id: INSTANCIA?.id ?? "atlas", nome: INSTANCIA?.nome ?? "Atlas" }, origem: config.entrada.origem,
+          agentes, missoes: () => pb.missoesParaOTerminal(q), missao: (n) => pb.missaoParaOTerminal(q, n),
+          criarPedido: (p) => pb.criarPedido(q, p), pedido: (n, conta) => pb.lerPedido(q, n, conta),
+          registrarTrilha: (x) => pb.registrarTrilhaDoTerminal(q, x),
+        }, req.method ?? "GET", caminho, req.method === "POST" ? await corpo(req) : {}, { conta: contaAtual() ?? "", terminal });
+        return r ? json(res, r.status, r.corpo) : json(res, 404, { erro: "não encontrado" });
+      }
       const { pedidoInterno } = await import("./pedidos-rotas.ts");
       const r = await pedidoInterno({
         agentes, criarMissao,
@@ -190,6 +211,11 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
       const tipo = url.searchParams.get("tipo"), agente = url.searchParams.get("agente"), busca = (url.searchParams.get("busca") ?? "").toLowerCase();
       let itens = montarTrilha(evs).filter((i) => (!tipo || i.tipo === tipo) && (!agente || i.agente === agente)
         && (!busca || `${i.detalhe} ${i.ferramenta} ${i.resultado?.resumo ?? ""}`.toLowerCase().includes(busca)));
+      // As chamadas do terminal (sem missão) entram na mesma linha do tempo.
+      const { itemDoTerminal } = await import("./trilha.ts");
+      const doTerminal = (await q<any>(`SELECT id, em, conta, terminal, ferramenta, resumo, erro FROM atlas.trilha_terminal WHERE em > now() - make_interval(days => $1) ORDER BY id`, [dias]))
+        .map(itemDoTerminal).filter((i) => (!tipo || i.tipo === tipo) && (!agente || i.agente === agente) && (!busca || i.detalhe.toLowerCase().includes(busca)));
+      itens = [...itens, ...doTerminal].sort((x, y) => x.em.localeCompare(y.em));
       itens = itens.slice(-2000).reverse();
       const formato = url.searchParams.get("formato");
       const nome = `trilha-${INSTANCIA?.id ?? "atlas"}-${new Date().toISOString().slice(0, 10)}`;
@@ -402,6 +428,8 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
       if (!a) return json(res, 409, { erro: "pedido já decidido, expirado, ou é um plano (aprove o plano na tela da missão)" });
       // O pedido do harness registra a própria decisão (permissao.ts); aqui só os do portão do Atlas.
       if (a.missao_id && a.categoria !== "harness") await registrarEvento(q, a.missao_id, "aprovacao", { id: Number(ma[1]), estado, observacao: b.observacao ?? null }, "operador");
+      // Pedido do terminal: aprovado, o próprio core abre a missão ou entrega a mensagem.
+      if (a.categoria === CATEGORIA_PEDIDO) void (await import("./pedidos-banco.ts")).concluirPedido(q, depsConcluir, Number(ma[1])).catch((e) => console.error(`pedido do terminal: ${e.message}`));
       return json(res, 200, { ok: true });
     }
 
