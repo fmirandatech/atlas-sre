@@ -22,3 +22,6 @@
 - [ ] Documentation updated, if the change affects how Atlas is installed or used
 - [ ] User-facing text exists in both en-US and pt-BR
 - [ ] No change to an invariant (or it was discussed in an issue first)
+- [ ] AI used? If yes, say which tool and how much below, and confirm you can explain every line (see AI_POLICY.md)
+
+<!-- AI use: none / tool and extent -->

@@ -13,6 +13,10 @@ O Atlas é oficialmente bilíngue, **en-US e pt-BR**.
 - **Português é aceito** numa issue ou pull request quando o título começa com `[pt-BR]`. Quem mantém pode responder em inglês ou ajudar na tradução.
 - Os identificadores que já estão em pt-BR (por exemplo `src/entrada` e `pacotes`) ficam como estão. Os comentários de código existentes em pt-BR passam para o inglês quando você mexer naquele trecho.
 
+## Contribuições com apoio de IA
+
+São bem-vindas, com declaração do uso e com você entendendo o que envia. Leia a [política de contribuição com IA](AI_POLICY.pt-BR.md).
+
 ## Rodando
 
 Você precisa do Node 22.18 ou mais novo (o instalador usa o Node 24). O Node executa os fontes em TypeScript direto, então o backend não tem etapa de build.
