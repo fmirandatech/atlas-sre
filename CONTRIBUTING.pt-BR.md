@@ -8,7 +8,7 @@ Obrigado por querer ajudar. Relatos de bug, ideias, temas, agentes para o catál
 
 O Atlas é oficialmente bilíngue, **en-US e pt-BR**.
 
-- **Bilíngue:** a interface, as mensagens do sistema, a documentação, o site, os vídeos e a comunicação pública. Vale mesmo que você escreva em português: o texto voltado ao usuário sai nos dois idiomas.
+- **Bilíngue:** a interface, as mensagens do sistema, a documentação, o site, os vídeos e a comunicação pública. Vale mesmo que você escreva em português. O texto da documentação e do site sai nos dois idiomas. A interface e as mensagens do sistema estão a caminho disso: até a interface ter i18n, o texto de tela entra em pt-BR pelo catálogo de vocabulário.
 - **Só em inglês:** commits, pull requests, issues, revisões de código, comentários no código e texto técnico.
 - **Português é aceito** numa issue ou pull request quando o título começa com `[pt-BR]`. Quem mantém pode responder em inglês ou ajudar na tradução.
 - Os identificadores que já estão em pt-BR (por exemplo `src/entrada` e `pacotes`) ficam como estão. Os comentários de código existentes em pt-BR passam para o inglês quando você mexer naquele trecho.
@@ -62,7 +62,7 @@ Dados de ambiente real (nomes de máquina, endereços, domínios, chaves de cham
 
 - TypeScript, módulos ES, sem transpilação no backend.
 - Poucas dependências. Uma dependência nova precisa de justificativa no pull request.
-- O texto da interface passa pelo catálogo de vocabulário (`ui/src/vocabulario.ts`), por chave, para os temas poderem trocar os nomes e o texto existir nos dois idiomas. Um teste barra termo de tema escrito direto numa tela.
+- O texto da interface passa pelo catálogo de vocabulário (`ui/src/vocabulario.ts`), por chave, para os temas poderem trocar os nomes (e, quando houver i18n, para o texto existir nos dois idiomas). Um teste barra termo de tema escrito direto numa tela.
 - As mensagens de commit são em inglês e seguem `type(area): what changed`, por exemplo `fix(temas): ...` ou `feat(ui): ...`.
 
 ## Propondo uma mudança
