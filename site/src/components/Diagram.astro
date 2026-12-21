@@ -1,0 +1,101 @@
+---
+// Static architecture diagram (no JavaScript, text stays selectable and
+// indexable). Mirrors the Mermaid chart in the README.
+import type { LandingCopy } from '../i18n/landing';
+interface Props { d: LandingCopy['diagram'] }
+const { d } = Astro.props;
+
+// Draws a box with up to three centered lines; the first line is the name.
+const box = (x: number, y: number, w: number, h: number, lines: readonly string[]) => ({ x, y, w, h, lines });
+const entrance = box(185, 176, 150, 92, d.entrance);
+const accounts = box(185, 330, 150, 58, d.accounts);
+const web = box(385, 104, 150, 60, d.web);
+const core = box(385, 206, 150, 84, d.core);
+const db = box(385, 336, 150, 58, d.db);
+const agent = box(615, 206, 150, 84, d.agent);
+const tools = box(615, 330, 150, 78, d.tools);
+const model = box(808, 206, 146, 84, d.model);
+const nodes = [
+	{ ...entrance, kind: 'svc' },
+	{ ...accounts, kind: 'store' },
+	{ ...web, kind: 'svc' },
+	{ ...core, kind: 'core' },
+	{ ...db, kind: 'store' },
+	{ ...agent, kind: 'agent' },
+	{ ...tools, kind: 'plain' },
+	{ ...model, kind: 'plain' },
+];
+const lineY = (b: { y: number; h: number; lines: readonly string[] }, i: number) =>
+	b.y + b.h / 2 + (i - (b.lines.length - 1) / 2) * 17 + 5;
+---
+<figure class="diagram" aria-labelledby="diagram-title">
+	<div class="diagram-scroll">
+		<svg viewBox="0 0 960 460" role="img" aria-labelledby="diagram-title diagram-desc" xmlns="http://www.w3.org/2000/svg">
+			<title id="diagram-title">{d.title}</title>
+			<desc id="diagram-desc">{d.desc}</desc>
+			<defs>
+				<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+					<path d="M0,0 L10,5 L0,10 z" class="arrowhead" />
+				</marker>
+			</defs>
+
+			<rect x="160" y="16" width="632" height="428" rx="14" class="zone machine" />
+			<text x="178" y="42" class="zone-label">{d.machine}</text>
+			<rect x="368" y="62" width="410" height="370" rx="12" class="zone pkg" />
+			<text x="384" y="88" class="zone-label pkg-label">{d.pkg}</text>
+
+			<rect x="4" y="192" width="146" height="60" rx="30" class="node you" />
+			<text x="77" y="227" class="name" text-anchor="middle">{d.you}</text>
+
+			{nodes.map((n) => (
+				<g class={`node-${n.kind}`}>
+					<rect x={n.x} y={n.y} width={n.w} height={n.h} rx="9" class="node" />
+					{n.lines.map((l, i) => (
+						<text x={n.x + n.w / 2} y={lineY(n, i)} text-anchor="middle" class={i === 0 ? 'name' : 'detail'}>{l}</text>
+					))}
+				</g>
+			))}
+
+			<g class="edges" marker-end="url(#arrow)">
+				<path d="M150,222 L183,222" />
+				<path d="M335,200 C360,200 358,134 383,134" />
+				<path d="M335,240 C360,240 358,248 383,248" />
+				<path d="M460,164 L460,204" />
+				<path d="M535,248 L613,248" />
+				<path d="M690,290 L690,328" />
+				<path d="M765,248 L806,248" />
+			</g>
+			<path d="M260,268 L260,330" class="edge-plain" />
+			<path d="M460,290 L460,336" class="edge-plain" />
+			<path d="M650,290 C650,314 548,314 537,278" class="edge-ask" marker-end="url(#arrow)" />
+
+			<text x="574" y="240" text-anchor="middle" class="edge-label">{d.dispatches}</text>
+			<text x="594" y="328" text-anchor="middle" class="edge-label ask">{d.asks}</text>
+			<text x="698" y="314" class="edge-label">{d.uses}</text>
+		</svg>
+	</div>
+</figure>
+
+<style>
+	.diagram { margin: 0; }
+	.diagram-scroll { overflow-x: auto; }
+	svg { display: block; width: 100%; min-width: 46rem; height: auto; font-family: var(--atlas-font-ui); }
+	.zone { fill: none; stroke-width: 1.2; }
+	.machine { stroke: var(--atlas-seam); stroke-dasharray: 5 6; }
+	.pkg { stroke: var(--atlas-violet-deep); fill: color-mix(in srgb, var(--atlas-violet) 5%, transparent); }
+	.zone-label { fill: var(--atlas-dim); font-size: 13px; }
+	.pkg-label { fill: var(--atlas-violet); }
+	.node { fill: var(--atlas-hull); stroke: var(--atlas-seam); stroke-width: 1.2; }
+	.you { fill: var(--atlas-hull-2); stroke: var(--atlas-dim); }
+	.node-core .node { stroke: var(--atlas-violet); }
+	.node-agent .node { stroke: var(--atlas-teal); }
+	.node-store .node { stroke-dasharray: 3 3; }
+	.name { fill: var(--atlas-star); font-size: 13.5px; font-weight: 650; }
+	.node-svc .name, .node-core .name { font-family: var(--atlas-font-mono); font-size: 13px; font-weight: 500; }
+	.detail { fill: var(--atlas-dim); font-size: 12px; }
+	.edges path, .edge-plain { fill: none; stroke: var(--atlas-dim); stroke-width: 1.4; }
+	.edge-ask { fill: none; stroke: var(--atlas-amber); stroke-width: 1.4; stroke-dasharray: 4 4; }
+	.arrowhead { fill: var(--atlas-dim); }
+	.edge-label { fill: var(--atlas-dim); font-size: 11.5px; }
+	.edge-label.ask { fill: var(--atlas-amber); }
+</style>
