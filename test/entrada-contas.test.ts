@@ -30,6 +30,13 @@ test("tentativas: 5 erros bloqueiam por 15 min", () => {
 test("ipDoPedido só lê o X-Forwarded-For com proxy confiável", () => {
   const req: any = { headers: { "x-forwarded-for": "203.0.113.9, 10.0.0.1" }, socket: { remoteAddress: "127.0.0.1" } };
   assert.equal(ipDoPedido(req, false), "127.0.0.1");
-  assert.equal(ipDoPedido(req, true), "203.0.113.9");
+  assert.equal(ipDoPedido(req, true), "10.0.0.1");
+});
+
+test("ipDoPedido usa o endereço que o proxy acrescentou (o último), não o que o cliente pode inventar (o primeiro)", () => {
+  const forjado: any = { headers: { "x-forwarded-for": "198.51.100.77, 203.0.113.9" }, socket: { remoteAddress: "192.0.2.10" } };
+  assert.equal(ipDoPedido(forjado, true), "203.0.113.9");
+  assert.equal(ipDoPedido({ headers: { "x-forwarded-for": " 203.0.113.9 " }, socket: {} } as any, true), "203.0.113.9");
+  assert.equal(ipDoPedido({ headers: { "x-forwarded-for": "198.51.100.77, " }, socket: { remoteAddress: "192.0.2.10" } } as any, true), "192.0.2.10");
   assert.equal(ipDoPedido({ headers: {}, socket: { remoteAddress: "::1" } } as any, true), "::1");
 });

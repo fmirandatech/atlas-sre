@@ -52,11 +52,15 @@ export class Tentativas {
   }
 }
 
-/** IP de quem pediu: o primeiro do X-Forwarded-For só quando há proxy confiável na frente (o Caddy). */
+/**
+ * IP de quem pediu. Com um proxy confiável na frente (Caddy, Traefik), o último endereço do X-Forwarded-For:
+ * é o que o proxy acrescentou. Os anteriores vêm do cliente e podem ser inventados para escapar do bloqueio
+ * de tentativas. Sem proxy, ou com o último vazio, vale o endereço da conexão.
+ */
 export function ipDoPedido(req: IncomingMessage, proxyConfiavel: boolean): string {
   if (proxyConfiavel) {
-    const xff = String(req.headers["x-forwarded-for"] ?? "").split(",")[0].trim();
-    if (xff) return xff;
+    const ultimo = String(req.headers["x-forwarded-for"] ?? "").split(",").at(-1)?.trim();
+    if (ultimo) return ultimo;
   }
   return req.socket?.remoteAddress ?? "";
 }
