@@ -59,3 +59,17 @@ h1#_top {
 	height: 1.5rem;
 	width: auto;
 }
+
+/* Discreet stand-in where a screenshot is still to be taken. */
+.sl-markdown-content figure.soon {
+	margin-block: 1.5rem;
+	padding: 1.1rem 1.25rem;
+	border: 1px dashed var(--sl-color-gray-5);
+	border-radius: 0.6rem;
+	color: var(--sl-color-gray-3);
+	font-size: var(--sl-text-sm);
+}
+.sl-markdown-content figure.soon span {
+	color: var(--sl-color-gray-2);
+	font-weight: 600;
+}
