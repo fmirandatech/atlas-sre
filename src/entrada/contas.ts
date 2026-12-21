@@ -91,9 +91,9 @@ export function proxiesConfiaveis(texto: string | undefined): ConfiaEm | null {
 
 /** A entrada aberta à rede confiando só em proxy da própria máquina: o proxy de fora vira o IP de todos. Pura. */
 export function avisoDoProxy(endereco: string, texto: string | undefined): string | null {
-  const local = ["127.0.0.1", "::1", "localhost"].includes(endereco);
-  if (local || String(texto ?? "").trim() !== "1") return null;
-  return `a entrada escuta em ${endereco}, mas só confia nos cabeçalhos de um proxy na própria máquina. Se o proxy fica em outra máquina, ponha em ~/.config/atlas/entrada.env ${VAR_PROXY}=<endereço do proxy>; sem isso, o bloqueio de tentativas de login conta todos os acessos como vindos do proxy.`;
+  const daRede = endereco.split(",").map((x) => x.trim()).filter((x) => x && !["127.0.0.1", "::1", "localhost"].includes(x));
+  if (!daRede.length || String(texto ?? "").trim() !== "1") return null;
+  return `a entrada escuta em ${daRede.join(", ")}, mas só confia nos cabeçalhos de um proxy na própria máquina. Se o proxy fica em outra máquina, ponha em ~/.config/atlas/entrada.env ${VAR_PROXY}=<endereço do proxy>; sem isso, o bloqueio de tentativas de login conta todos os acessos como vindos do proxy.`;
 }
 
 /**
