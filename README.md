@@ -168,18 +168,30 @@ Atlas respects the system's "reduce motion" setting, and each person can also tu
 
 ## Roadmap
 
-Planned or partly built. None of this is promised by a date.
+Planned or partly built. None of this is promised by a date. Each item links to its issue.
 
+Atlas is one command bridge, assembled differently for each role: DevOps/SRE, developer, tech lead, architect, manager. The operations layer is the DevOps/SRE assembly. The other assemblies are meant to reach the same depth.
+
+**Now: closing the beta**
+- **Beta acceptance and the first release,** `v0.1.0`, with a CHANGELOG and release notes ([#30](https://github.com/fmirandatech/atlas-sre/issues/30), [#38](https://github.com/fmirandatech/atlas-sre/issues/38)).
+- **Stronger package isolation.** Keep agents away from Atlas's own secrets in every mode, then separate packages beyond the harness's rules, for example one Unix user per package ([#26](https://github.com/fmirandatech/atlas-sre/issues/26)).
+- **Mensageiro.** An agent in one package sends a request to another package. A person approves it on each side, and only the approved reply comes back ([#15](https://github.com/fmirandatech/atlas-sre/issues/15); next steps in [#33](https://github.com/fmirandatech/atlas-sre/issues/33)).
+- **Website and bilingual docs** ([#35](https://github.com/fmirandatech/atlas-sre/issues/35)).
+
+**Next**
+- **Atlas from the terminal, for admins:** configuration through cards that only an admin approves ([#28](https://github.com/fmirandatech/atlas-sre/issues/28)), and a key bound to one package when you take over a session ([#27](https://github.com/fmirandatech/atlas-sre/issues/27)).
+- **Taking over a session from another computer,** with an `atlas assumir` command on your own machine ([#8](https://github.com/fmirandatech/atlas-sre/issues/8)).
+- **Bilingual interface** (en-US and pt-BR) through the vocabulary catalog ([#29](https://github.com/fmirandatech/atlas-sre/issues/29)).
+- **More panels by role.** For architects: architecture decision records, pull requests that touch architecture, and dependencies. For managers: a weekly summary across packages and AI cost.
+
+**Later**
 - **More engines.** OpenAI Codex as a second engine, with the same permission cards. An experimental in-house engine for other providers (Amazon Bedrock and OpenAI-compatible APIs) is in the code, but it does not use the native tools yet.
 - **macOS and Windows,** most likely through containers. There is no container setup in the repository today.
-- **One-line install** (`curl … | sh`), once the repository is public.
-- **More panels by role.** For architects: architecture decision records, pull requests that touch architecture, and dependencies. For managers: a weekly summary across packages and AI cost.
-- **Taking over a session from another computer.** Today "assumir" opens the terminal or Herdr on the screen of the machine where Atlas runs. The idea is to open it where you are, through Herdr's remote machines or a plain terminal over SSH.
+- **One-line install** (`curl … | sh`).
 - **Jira and Linear** as sources for the sprint panel.
 - **Single sign-on and a second factor** at the entrance.
 - **Agents that call each other,** such as the implementer asking the reviewer.
 - **Declarative-only packages,** retiring the code extension format.
-- **English interface and documentation.**
 
 ## Contributing
 
