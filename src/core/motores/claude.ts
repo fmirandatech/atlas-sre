@@ -19,6 +19,7 @@ import { ambienteDaIA, contextoPessoal, pastaDaMissao } from "./ambiente.ts";
 import { prefixoDoMcp, liberadosDoPacote } from "../integracoes.ts";
 import { mcpDesligados, mcpLiberados } from "../pacote-yaml.ts";
 import { sugestoesDoSempre } from "../harness.ts";
+import { SegundoPlano, turnoVazio } from "./segundo-plano.ts";
 import { blocosClaude, type AnexoPronto } from "../anexos.ts";
 
 
@@ -139,16 +140,27 @@ export const motorClaude: MotorDeAgente = {
     const pendentes = new Set<string>();   // subagente que ficou rodando em segundo plano (não devia)
     const falas = new Map<string, { bloco: number; texto: string }>();   // fala em curso por agente (balão ao vivo)
     let blocos = 0;
+    // O último resultado, guardado enquanto a missão espera um comando em segundo plano.
+    let guardado: ResultadoMotor | null = null;
+    const segundoPlano = new SegundoPlano({ prazoMs: 30 * 60_000, folgaMs: 20_000, encerrar: (motivo, rodando) => {
+      if (motivo === "prazo") o.emitir("erro", { mensagem: `encerrei a missão depois de 30 minutos à espera de um comando em segundo plano, que foi interrompido: ${rodando.join("; ")}` });
+      entrada.fechar();
+    } });
 
     const terminado: Promise<ResultadoMotor> = (async () => {
       try {
         for await (const m of consulta as AsyncIterable<any>) {
           if (m.session_id && !sessao) { sessao = m.session_id as string; o.aoAbrirSessao?.(sessao); }
           const agente = m.parent_tool_use_id ? (nomesSub.get(m.parent_tool_use_id) ?? "subagente") : null;
+          if (m.type === "system" && m.subtype === "background_tasks_changed") {
+            segundoPlano.mudou(m.tasks ?? []);
+            if (!m.tasks?.length) pendentes.clear();
+            continue;
+          }
           // Sinais ao vivo (mensagens parciais): pensando, escrevendo, preparando ferramenta.
           if (m.type === "stream_event") {
             const ev = m.event ?? {};
-            if (ev.type === "message_start") o.sinal?.("pensando", null, agente);
+            if (ev.type === "message_start") { if (!agente) segundoPlano.agenteVoltou(); o.sinal?.("pensando", null, agente); }
             else if (ev.type === "content_block_start") {
               const b = ev.content_block ?? {};
               if (b.type === "tool_use") o.sinal?.("ferramenta", String(b.name ?? "").replace(/^mcp__atlas__/, ""), agente);
@@ -191,9 +203,21 @@ export const motorClaude: MotorDeAgente = {
               }
             }
           }
+          if (m.type === "result" && turnoVazio(m)) {
+            // A resposta ainda vem. Se não vier na folga, a missão termina dizendo isso.
+            guardado ??= { ok: false, texto: "", erro: "o agente encerrou sem responder; mande a mensagem de novo", sessao, custoUsd: 0, turnos: 0 };
+            segundoPlano.esperar();
+            continue;
+          }
           if (m.type === "result") {
             o.emitir("custo", { custo_usd: m.total_cost_usd ?? null, turnos: m.num_turns ?? null });
             // Sem intervenção pendente, a missão acaba quando o agente termina o turno.
+            if (m.subtype === "success" && entrada.vazia && segundoPlano.temQueEsperar()) {
+              guardado = { ok: true, texto: (m.result ?? texto).trim(), sessao, custoUsd: m.total_cost_usd ?? null, turnos: m.num_turns ?? null };
+              segundoPlano.esperar();
+              o.sinal?.("ferramenta", "um comando em segundo plano", null);
+              continue;
+            }
             if (entrada.vazia) entrada.fechar();
             if (m.subtype !== "success") {
               return { ok: false, texto, erro: `parou: ${m.subtype}`, sessao, custoUsd: m.total_cost_usd ?? null, turnos: m.num_turns ?? null };
@@ -208,10 +232,10 @@ export const motorClaude: MotorDeAgente = {
             }
           }
         }
-        return { ok: true, texto: texto.trim(), sessao, custoUsd: null, turnos: null };
+        return guardado ?? { ok: true, texto: texto.trim(), sessao, custoUsd: null, turnos: null };
       } catch (e) {
-        return { ok: false, texto, erro: e instanceof Error ? e.message : String(e), sessao, custoUsd: null, turnos: null };
-      }
+        return { ok: false, texto, erro: e instanceof Error ? e.message : String(e), sessao, custoUsd: guardado?.custoUsd ?? null, turnos: guardado?.turnos ?? null };
+      } finally { segundoPlano.parar(); }
     })();
 
     return {
