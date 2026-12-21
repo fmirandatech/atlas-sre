@@ -12,9 +12,11 @@ import { rotaDoTerminal } from "../src/entrada/terminal-rotas.ts";
 const SEG = "cd".repeat(32), ORIGEM = "http://localhost:1", CHAVE = "atl_" + "k".repeat(43);
 const contas: any = { ana: { nome: "ana", papel: "operador", pacotes: ["a"], ativa: true } };
 let entrada: Server, core: Server, base = "", recebidos: any[] = [];
+
 const conexoes = new Map<string, any>();
 const terminais = {
   async criarConexao(nome: string) { const codigo = `ABC-${String(conexoes.size).padStart(3, "2")}`; conexoes.set(codigo, { nome, troca: "t".repeat(42) + conexoes.size }); return { codigo, troca: conexoes.get(codigo).troca, expira_em: "x" }; },
+  async verConexao(codigo: string) { const c = conexoes.get(codigo); return c && !c.conta ? { nome: c.nome, ip: "192.0.2.9", criada_em: "agora" } : null; },
   async confirmarConexao(conta: string, codigo: string) { const c = conexoes.get(codigo); if (!c || c.conta) return null; c.conta = conta; return c.nome; },
   async trocar(troca: string) { const c = [...conexoes.values()].find((x) => x.troca === troca); if (!c) return { estado: "invalida" as const }; if (!c.conta) return { estado: "esperando" as const }; if (c.entregue) return { estado: "invalida" as const }; c.entregue = true; return { estado: "pronta" as const, chave: CHAVE, conta: c.conta }; },
   async contaDaChave(chave: string) { return chave === CHAVE ? { conta: contas.ana, terminal: "notebook" } : null; },
@@ -63,6 +65,10 @@ test("conectar: o programa pede o código sem login; a troca espera a confirmaç
   const sem = await pedir("/entrada/conectar", { h: { accept: "text/html" } });
   assert.deepEqual([sem.s, sem.h.location], [302, "/entrada/login?volta=%2Fentrada%2Fconectar"]);
   assert.equal((await pedir("/entrada/conectar", { cookie: true, h: { accept: "text/html" } })).s, 200);
+  // antes de confirmar, a pessoa vê de onde veio o pedido e com que conta o terminal vai agir
+  const ver = await pedir(`/entrada/conectar/ver?codigo=${encodeURIComponent(c.c.codigo)}`, { cookie: true });
+  assert.deepEqual(ver.c, { nome: "notebook", ip: "192.0.2.9", criada_em: "agora", conta: "ana", ip_deste_navegador: "127.0.0.1" });
+  assert.equal((await pedir(`/entrada/conectar/ver?codigo=${encodeURIComponent(c.c.codigo)}`)).s, 401);
   assert.equal((await pedir("/entrada/conectar", { metodo: "POST", cookie: true, h: { origin: "https://mal.exemplo" }, corpo: { codigo: c.c.codigo } })).s, 403);
   const ok = await pedir("/entrada/conectar", { metodo: "POST", cookie: true, h: { origin: ORIGEM }, corpo: { codigo: c.c.codigo } });
   assert.deepEqual([ok.s, ok.c.nome], [200, "notebook"]);
@@ -73,7 +79,7 @@ test("conectar: o programa pede o código sem login; a troca espera a confirmaç
 
 test("código errado cinco vezes bloqueia a conta por um tempo", async () => {
   let ultimo = 0;
-  for (let i = 0; i < 6; i++) ultimo = (await pedir("/entrada/conectar", { metodo: "POST", cookie: true, h: { origin: ORIGEM }, corpo: { codigo: "ZZZ-ZZZ" } })).s;
+  for (let i = 0; i < 6; i++) ultimo = (await pedir("/entrada/conectar/ver?codigo=ZZZ-ZZZ", { cookie: true })).s;   // olhar também conta
   assert.equal(ultimo, 429);
 });
 
@@ -85,6 +91,15 @@ test("a chave abre só as rotas do terminal; o cookie não abre as rotas do term
   assert.deepEqual((await pedir("/entrada/terminal/eu", { h: comChave })).c, { conta: "ana", terminal: "notebook" });
   for (const [m, c] of [["GET", "/a/core/missoes"], ["POST", "/a/core/aprovacoes/1"], ["GET", "/entrada/contas"], ["GET", "/entrada/terminais"], ["POST", "/entrada/conectar"], ["GET", "/a/"], ["GET", "/entrada/terminal/pacotes/a/aprovacoes"]])
     assert.ok([401, 404].includes((await pedir(c, { metodo: m, h: { ...comChave, origin: ORIGEM }, corpo: m === "POST" ? {} : undefined })).s), `${m} ${c}`);
+  assert.deepEqual(recebidos, [], "nada chegou a um pacote");
+});
+
+test("a chave nunca segue para um pacote, nem por engano", async () => {
+  recebidos = [];
+  const sessaoDaAna = { cookie: true, h: { ...comChave, accept: "application/json" } };
+  await pedir("/a/core/missoes", sessaoDaAna);
+  assert.equal(recebidos.length, 1);
+  assert.equal(recebidos[0].h.authorization, undefined);
 });
 
 test("pelo terminal, o core recebe a conta e o nome do terminal; pacote alheio e inexistente dão a mesma recusa", async () => {

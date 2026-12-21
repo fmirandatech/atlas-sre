@@ -57,9 +57,10 @@ export function conferirPedido(b: { agente?: unknown; modo?: unknown; pedido?: u
 export const chaveDoPedido = (origem: string, aprovacao: number) => `${origem}:${aprovacao}`;
 
 /** O cartão lido do banco da origem pode ser entregue agora? */
-export function aprovacaoEntregavel(a: { categoria?: string | null; estado?: string; conta?: string | null; decidida_em?: Date | string | null; pedido?: PedidoDeMissao | null } | undefined, agora = new Date()):
+export function aprovacaoEntregavel(a: { ferramenta?: string | null; categoria?: string | null; estado?: string; conta?: string | null; decidida_em?: Date | string | null; pedido?: PedidoDeMissao | null } | undefined, agora = new Date()):
   { ok: true; conta: string; pedido: PedidoDeMissao } | Erro {
-  if (!a || a.categoria !== CATEGORIA_PEDIDO || !a.pedido) return nao("esta aprovação não é de um pedido de missão");
+  // Só o cartão do Copiloto vai para outro pacote; o de um terminal é concluído pelo próprio core (pedidos-banco.ts).
+  if (!a || a.categoria !== CATEGORIA_PEDIDO || !a.pedido || (a.ferramenta && a.ferramenta !== "atlas_abrir_missao")) return nao("esta aprovação não é de um pedido de missão");
   if (a.estado !== "aprovada") return nao("este pedido não foi aprovado");
   if (!a.conta) return nao("a aprovação veio sem conta, e sem ela não sei a quais pacotes a pessoa tem acesso");
   const quando = a.decidida_em ? new Date(a.decidida_em).getTime() : 0;

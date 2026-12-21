@@ -58,7 +58,7 @@ const temaDasPaginas = () => temaDaInstalacao(lerTemaDaInstalacao());
 const t = await import("./terminais.ts");
 const terminais = {
   criarConexao: (nome: unknown, ip: string) => t.criarConexao(q, nome, ip), confirmarConexao: (conta: string, codigo: unknown) => t.confirmarConexao(q, conta, codigo),
-  trocar: (troca: unknown) => t.trocar(q, troca), contaDaChave: (chave: unknown) => t.contaDaChave(q, chave),
+  verConexao: (codigo: unknown) => t.verConexao(q, codigo), trocar: (troca: unknown) => t.trocar(q, troca), contaDaChave: (chave: unknown) => t.contaDaChave(q, chave),
   listarTerminais: (conta: string) => t.listarTerminais(q, conta), revogarTerminal: (conta: string, id: number) => t.revogarTerminal(q, conta, id),
 };
 

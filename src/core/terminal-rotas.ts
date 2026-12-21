@@ -7,12 +7,14 @@
 import { conferirPedido, conferirTexto } from "./pedidos.ts";
 
 export interface CartaoDoTerminal { tipo: "abrir" | "mensagem"; pacote: string; pacote_nome: string; pedido: string; terminal: string;
-  agente?: string; agente_nome?: string; modo?: string; modo_nome?: string; missao?: number; missao_titulo?: string }
+  conta: string; agente?: string; agente_nome?: string; modo?: string; modo_nome?: string; missao?: number; missao_titulo?: string }
 export interface DepsTerminal {
   pacote: { id: string; nome: string }; origem: string;
   agentes: () => { id: string; nome: string; cargo?: string; descricao?: string; autonomiaMax?: string }[];
   missoes: () => Promise<any[]>;
   missao: (id: number) => Promise<{ id: number; titulo: string; estado: string; autonomia: string; [k: string]: unknown } | null>;
+  /** O cartão sem missão não tem evento: o aviso (som e notificação) sai por aqui. */
+  avisar?: (a: { resumo: string; terminal: string; conta: string }) => void;
   criarPedido: (p: { tipo: "abrir" | "mensagem"; conta: string; terminal: string; missao: number | null; resumo: string; cartao: CartaoDoTerminal }) => Promise<{ id: number; aprovacao: number }>;
   pedido: (id: number, conta: string) => Promise<{ id: number; tipo: string; estado: string; missao_id: number | null; motivo: string | null } | null>;
   registrarTrilha: (x: { conta: string; terminal: string; ferramenta: string; entrada: unknown; resumo: string; erro: boolean }) => Promise<void>;
@@ -21,7 +23,8 @@ type Resposta = { status: number; corpo: unknown };
 
 export async function terminalInterno(d: DepsTerminal, metodo: string, caminho: string, b: any, quem: { conta: string; terminal: string }): Promise<Resposta | null> {
   const r = await rota(d, metodo, caminho, b, quem);
-  if (r && quem.conta) {
+  // Consultar o estado de um pedido é o programa esperando a pessoa: não enche a trilha.
+  if (r && quem.conta && r.ferramenta !== "pedido") {
     const erro = r.res.status >= 400;
     await d.registrarTrilha({ conta: quem.conta, terminal: quem.terminal, ferramenta: r.ferramenta, entrada: metodo === "POST" ? b : caminho, erro,
       resumo: erro ? String((r.res.corpo as any)?.erro ?? r.res.status) : r.resumo });
@@ -50,13 +53,13 @@ async function rota(d: DepsTerminal, metodo: string, caminho: string, b: any, qu
     return { ferramenta: "missao", resumo: `missão ${m.id}`, res: { status: 200, corpo: { ...m, link: link(m.id) } } };
   }
   if (metodo === "POST" && caminho === "/interno/terminal/pedidos") {
-    const base = { pacote: d.pacote.id, pacote_nome: d.pacote.nome, terminal: quem.terminal };
+    const base = { pacote: d.pacote.id, pacote_nome: d.pacote.nome, terminal: quem.terminal, conta: quem.conta };
     let cartao: CartaoDoTerminal, resumo: string, missao: number | null = null;
     if (b?.tipo === "abrir") {
       const c = conferirPedido(b, d.agentes());
       if (!c.ok) return nao("abrir", 400, c.erro);
       // A ordem das chaves é a do cartão: pacote, agente, modo, texto.
-      cartao = { tipo: "abrir", pacote: base.pacote, pacote_nome: base.pacote_nome, agente: c.agente, agente_nome: c.agente_nome, modo: c.modo, modo_nome: c.modo_nome, pedido: c.pedido, terminal: quem.terminal };
+      cartao = { tipo: "abrir", pacote: base.pacote, pacote_nome: base.pacote_nome, agente: c.agente, agente_nome: c.agente_nome, modo: c.modo, modo_nome: c.modo_nome, pedido: c.pedido, terminal: quem.terminal, conta: quem.conta };
       resumo = `Abrir uma missão no pacote ${d.pacote.nome} (${d.pacote.id}) para ${c.agente_nome} (@${c.agente})?`;
     } else if (b?.tipo === "mensagem") {
       const m = Number.isSafeInteger(Number(b.missao)) ? await d.missao(Number(b.missao)) : null;
@@ -69,6 +72,7 @@ async function rota(d: DepsTerminal, metodo: string, caminho: string, b: any, qu
       resumo = `Mandar esta mensagem à missão ${m.id} (${m.titulo})?`;
     } else return nao("pedido", 400, "tipo de pedido desconhecido: use abrir ou mensagem");
     const p = await d.criarPedido({ tipo: cartao.tipo, conta: quem.conta, terminal: quem.terminal, missao, resumo, cartao });
+    if (!missao) d.avisar?.({ resumo, terminal: quem.terminal, conta: quem.conta });
     return { ferramenta: cartao.tipo === "abrir" ? "abrir" : "responder", resumo: `pedido ${p.id}, cartão ${p.aprovacao}`,
       res: { status: 201, corpo: { pedido: p.id, estado: "pendente", aprovar_em: missao ? link(missao) : `${d.origem}/${d.pacote.id}/` } } };
   }

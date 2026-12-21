@@ -87,7 +87,7 @@ const depsConcluir = { agentes, criarMissao, mandarMensagem: async (id: number, 
 {
   const pb = await import("./pedidos-banco.ts");
   await pb.retomarPedidos(q, depsConcluir).catch((e) => console.error(`pedidos do terminal: ${e.message}`));
-  setInterval(() => void pb.expirarPedidos(q, depsConcluir).catch(() => {}), 10 * 60_000).unref();
+  setInterval(() => void pb.expirarPedidos(q, depsConcluir).catch(() => {}), 60_000).unref();
 }
 await escutarEventos();
 
@@ -137,6 +137,7 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
           pacote: { id: INSTANCIA?.id ?? "atlas", nome: INSTANCIA?.nome ?? "Atlas" }, origem: config.entrada.origem,
           agentes, missoes: () => pb.missoesParaOTerminal(q), missao: (n) => pb.missaoParaOTerminal(q, n),
           criarPedido: (p) => pb.criarPedido(q, p), pedido: (n, conta) => pb.lerPedido(q, n, conta),
+          avisar: (a) => { for (const o of ouvintes) if (o.missao === null) o.res.write(`event: aviso\ndata: ${JSON.stringify(a)}\n\n`); },
           registrarTrilha: (x) => pb.registrarTrilhaDoTerminal(q, x),
         }, req.method ?? "GET", caminho, req.method === "POST" ? await corpo(req) : {}, { conta: contaAtual() ?? "", terminal });
         return r ? json(res, r.status, r.corpo) : json(res, 404, { erro: "não encontrado" });
@@ -145,7 +146,7 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
       const r = await pedidoInterno({
         agentes, criarMissao,
         missaoDaChave: async (c) => Number((await q<any>(`SELECT id FROM atlas.missoes WHERE pedido_chave=$1`, [c]))[0]?.id) || null,
-        aprovacao: async (id) => (await q<any>(`SELECT categoria, estado, conta, decidida_em, missao_id, pedido FROM atlas.aprovacoes WHERE id=$1`, [id]))[0],
+        aprovacao: async (id) => (await q<any>(`SELECT ferramenta, categoria, estado, conta, decidida_em, missao_id, pedido FROM atlas.aprovacoes WHERE id=$1`, [id]))[0],
         anotarPedido: async (id, dados) => {
           await q(`INSERT INTO atlas.eventos (missao_id, tipo, dados, conta) SELECT $1::bigint, 'pedido', $2::jsonb, $3
                     WHERE NOT EXISTS (SELECT 1 FROM atlas.eventos WHERE missao_id=$1::bigint AND tipo='pedido' AND dados->>'sentido'='recebido')`, [id, JSON.stringify(dados), contaAtual()]);

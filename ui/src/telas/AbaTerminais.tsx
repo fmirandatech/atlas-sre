@@ -19,6 +19,7 @@ export function AbaTerminais() {
   const l = useDados<any>(() => entrada("/entrada/terminais"), 0, [versao]);
   const terminais: { id: number; nome: string; criado_em: string; usado_em: string }[] = l.dados?.terminais ?? [];
   const desconectar = async (x: { id: number; nome: string }) => {
+    if (!window.confirm(t("terminais.confirmar", { nome: x.nome }))) return;
     setMsg("");
     try { await entrada(`/entrada/terminais/${x.id}/revogar`, {}); setMsg(`"${x.nome}" desconectado: a chave dele não vale mais.`); setVersao((v) => v + 1); }
     catch (e: any) { setMsg(e.message); }
@@ -31,10 +32,10 @@ export function AbaTerminais() {
         {l.erro && <p className="pequeno">{String(l.erro)}</p>}
         {!terminais.length ? <p className="pequeno fraco">{t("terminais.vazio")}</p> : (
           <Tabela classe="cfg-terminais" rotulo={t("terminais.aba")}>
-            <thead><tr><th>Terminal</th><th>Conectado</th><th>Último uso</th><th></th></tr></thead>
+            <thead><tr><th>{t("terminais.col.nome")}</th><th>{t("terminais.col.conectado")}</th><th>{t("terminais.col.uso")}</th><th></th></tr></thead>
             <tbody>{terminais.map((x) => (
               <tr key={x.id}><td>{x.nome}</td><td>{desde(x.criado_em)}</td><td>{desde(x.usado_em)}</td>
-                <td><button onClick={() => void desconectar(x)}>desconectar</button></td></tr>))}
+                <td><button onClick={() => void desconectar(x)}>{t("terminais.desconectar")}</button></td></tr>))}
             </tbody>
           </Tabela>)}
       </Painel>

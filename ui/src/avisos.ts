@@ -10,6 +10,11 @@ export function avisoDoEvento(e: { tipo: string; missao_id: string | number; dad
   return { titulo: `Missão ${e.missao_id} pede permissão`, corpo: String(e.dados?.resumo ?? "um pedido espera você no Atlas").slice(0, 200), destino: `#missao-${e.missao_id}` };
 }
 
+/** O cartão sem missão (o pedido de um terminal para abrir uma missão): avisa e leva à Central. Pura. */
+export function avisoDoPedido(d: { resumo: string; terminal: string; conta: string }): Aviso {
+  return { titulo: `O terminal ${d.terminal} (conta ${d.conta}) pede aprovação`, corpo: String(d.resumo).slice(0, 200), destino: "#ponte" };
+}
+
 /** "(n) título" quando há pedidos esperando; o título limpo quando não há. Pura. */
 export function tituloComPendentes(titulo: string, n: number): string {
   const limpo = titulo.replace(/^\(\d+\)\s*/, "");
