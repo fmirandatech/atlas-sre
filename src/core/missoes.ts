@@ -62,6 +62,12 @@ export class MissaoDuplicada extends Error {
   constructor(id: number) { super(`já existe a missão ${id} em andamento sobre isto`); this.id = id; }
 }
 
+/** Pedidos do agente negados ou sem resposta: a entrega fica parcial. Mensagem do terminal negada não conta (não era do agente). */
+export async function recusasDaMissao(id: number): Promise<number> {
+  const [{ n }] = await q<any>(`SELECT count(*)::int AS n FROM atlas.aprovacoes WHERE missao_id=$1 AND estado IN ('negada','expirada') AND ferramenta <> 'terminal'`, [id]);
+  return n;
+}
+
 export async function criarMissao(n: NovaMissao): Promise<number> {
   if (n.contexto_tipo && n.contexto_ref) {
     const [ativa] = await q<any>(
@@ -224,8 +230,7 @@ async function rodarInterno(mBruto: any, retomar: { sessao: string; texto: strin
     try {
       const [est] = await q<any>(`SELECT estado FROM atlas.missoes WHERE id=$1`, [m.id]);
       const ex = await q<any>(`SELECT ferramenta, entrega, alvo, ok, mensagem, url FROM atlas.execucoes WHERE missao_id=$1 ORDER BY em`, [m.id]);
-      const [{ n }] = await q<any>(`SELECT count(*)::int AS n FROM atlas.aprovacoes WHERE missao_id=$1 AND estado IN ('negada','expirada')`, [m.id]);
-      await q(`UPDATE atlas.missoes SET entrega=$2 WHERE id=$1`, [m.id, calcularEntrega(est?.estado ?? "concluida", ex, n)]);
+      await q(`UPDATE atlas.missoes SET entrega=$2 WHERE id=$1`, [m.id, calcularEntrega(est?.estado ?? "concluida", ex, await recusasDaMissao(m.id))]);
     } catch (e: any) { console.error(`entrega da missão ${m.id}: ${e.message}`); }
     // Registro do pacote (ex.: nota no Obsidian), em segundo plano.
     const [fim] = await q<any>(`SELECT * FROM atlas.missoes WHERE id=$1`, [m.id]);

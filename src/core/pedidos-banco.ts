@@ -46,8 +46,10 @@ export async function concluirPedido(q: Q, d: DepsConcluir, aprovacao: number, r
     `SELECT p.*, a.estado AS decisao, a.conta AS quem FROM atlas.pedidos p JOIN atlas.aprovacoes a ON a.id=p.aprovacao_id
       WHERE a.id=$1 AND p.estado IN ('pendente','assumido')`, [aprovacao]);
   if (!p || p.decisao === "pendente") return;
+  // Só quem muda o estado registra na trilha: duas conclusões ao mesmo tempo deixam uma linha só.
   const fim = async (estado: string, extra: { motivo?: string; missao?: number } = {}) => {
-    await q(`UPDATE atlas.pedidos SET estado=$2, motivo=$3, missao_id=COALESCE($4, missao_id), concluido_em=now() WHERE id=$1`, [p.id, estado, extra.motivo ?? null, extra.missao ?? null]);
+    const [mudou] = await q(`UPDATE atlas.pedidos SET estado=$2, motivo=$3, missao_id=COALESCE($4, missao_id), concluido_em=now() WHERE id=$1 AND estado IN ('pendente','assumido') RETURNING id`, [p.id, estado, extra.motivo ?? null, extra.missao ?? null]);
+    if (!mudou) return;
     // A decisão sobre o cartão entra na trilha do terminal, com a conta de quem decidiu.
     await registrarTrilhaDoTerminal(q, { conta: p.quem ?? p.conta_pediu, terminal: p.origem?.terminal ?? "terminal", ferramenta: "decisão", entrada: { pedido: Number(p.id), aprovacao },
       resumo: `pedido ${p.id}: ${estado}${extra.missao ? `, missão ${extra.missao}` : ""}${extra.motivo ? ` (${extra.motivo})` : ""}`, erro: estado === "falhou" });
@@ -57,16 +59,16 @@ export async function concluirPedido(q: Q, d: DepsConcluir, aprovacao: number, r
   // seguro pela chave; uma mensagem pode, nesse caso raro, chegar duas vezes.
   const [vez] = await q(`UPDATE atlas.pedidos SET estado='assumido', conta_aprovou=$2 WHERE id=$1 AND (estado='pendente' OR ($3 AND estado='assumido')) RETURNING id`, [p.id, p.quem, retomando]);
   if (!vez) return;
+  // Uma mensagem que ficou pela metade não é reenviada (chegaria duas vezes): a pessoa confere a missão.
+  if (retomando && p.estado === "assumido" && p.tipo === "mensagem") return void await fim("falhou", { motivo: "o Atlas reiniciou no meio da entrega; confira na missão se a mensagem chegou" });
   const c: CartaoDoTerminal = p.cartao;
   try {
     if (p.tipo === "abrir") {
       // Confere de novo: o agente pode ter saído do pacote, ou o teto dele ter baixado, desde o pedido.
-      const v = conferirPedido({ agente: c.agente, modo: c.modo, pedido: c.pedido }, d.agentes());
+      const v = conferirPedido({ agente: c.agente, modo: c.modo, pedido: c.pedido }, d.agentes(), { jaLimitado: true });
       if (!v.ok) return void await fim("falhou", { motivo: v.erro });
       const id = await comConta(p.quem, () => d.criarMissao({ pedido: v.pedido, agente: v.agente, autonomia: v.modo, origem: "terminal", pedido_chave: `terminal:${p.id}` }));
-      await q(`INSERT INTO atlas.eventos (missao_id, tipo, agente, dados, conta) SELECT $1::bigint, 'pedido', 'terminal', $2::jsonb, $3
-                WHERE NOT EXISTS (SELECT 1 FROM atlas.eventos WHERE missao_id=$1::bigint AND tipo='pedido' AND dados->>'sentido'='recebido')`,
-        [id, JSON.stringify({ sentido: "recebido", origem: p.origem, agente: v.agente, agente_nome: v.agente_nome, modo: v.modo, modo_nome: v.modo_nome, aprovacao }), p.quem]);
+      await anotarRecebido(q, id, { sentido: "recebido", origem: p.origem, agente: v.agente, agente_nome: v.agente_nome, modo: v.modo, modo_nome: v.modo_nome, aprovacao }, p.quem, "terminal");
       return void await fim("aberta", { missao: id });
     }
     const [m] = await q<any>(`SELECT autonomia FROM atlas.missoes WHERE id=$1`, [p.missao_alvo]);
@@ -94,6 +96,12 @@ export async function expirarPedidos(q: Q, d: DepsConcluir): Promise<void> {
     `UPDATE atlas.aprovacoes a SET estado='expirada', decidida_em=now(), observacao='sem resposta em 24 horas'
        FROM atlas.pedidos p WHERE p.aprovacao_id=a.id AND a.estado='pendente' AND a.pedida_em < now() - $1::interval RETURNING a.id`, [PRAZO_CARTAO]);
   for (const x of l) await concluirPedido(q, d, Number(x.id));
+}
+
+/** De onde veio o pedido, na trilha da missão aberta: uma vez só, mesmo com entregas ao mesmo tempo (índice único). */
+export async function anotarRecebido(q: Q, missao: number, dados: Record<string, unknown>, conta: string | null, agente: string | null = null): Promise<void> {
+  await q(`INSERT INTO atlas.eventos (missao_id, tipo, agente, dados, conta) VALUES ($1, 'pedido', $2, $3, $4)
+           ON CONFLICT (missao_id) WHERE tipo='pedido' AND dados->>'sentido'='recebido' DO NOTHING`, [missao, agente, JSON.stringify(dados), conta]);
 }
 
 export async function registrarTrilhaDoTerminal(q: Q, x: { conta: string; terminal: string; ferramenta: string; entrada: unknown; resumo: string; erro: boolean }): Promise<void> {

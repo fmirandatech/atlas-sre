@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { montarTrilha, paraCsv } from "../src/core/trilha.ts";
+import { montarTrilha, paraCsv, textoEntrePacotes } from "../src/core/trilha.ts";
 
 const ev = (id: number, tipo: string, agente: string | null, dados: any, extra: any = {}) => ({ id, missao_id: 4, em: `2026-12-17T10:00:0${id}Z`, tipo, agente, dados, conta: null, ...extra });
 
@@ -57,4 +57,10 @@ test("pedido entre pacotes aparece na trilha dos dois lados, com a conta de quem
   assert.equal(enviado.tipo, "pedido"); assert.equal(enviado.conta, "ana");
   assert.equal(enviado.detalhe, "abriu a missão 7 no pacote Loja (loja), para Revisor (@revisor), no modo: planeja; aprovação 12");
   assert.equal(recebido.detalhe, "aberta a pedido do pacote Atlas (atlas), missão 3, para Revisor (@revisor), no modo: planeja; aprovação 12");
+});
+
+test("a frase do pedido entre pacotes pode vir do vocabulário da tela", () => {
+  const frase = (chave: string, v: Record<string, unknown>) => `${chave}|${v.missao ?? v.origem_pacote}|${v.agente}`;
+  assert.equal(textoEntrePacotes({ sentido: "enviado", pacote: "loja", agente: "revisor", missao: 7, aprovacao: 1 }, frase), "trilha.pedido.enviado|7|revisor");
+  assert.equal(textoEntrePacotes({ sentido: "recebido", origem: { tipo: "terminal", terminal: "t", conta: "ana" }, agente: "revisor", aprovacao: 1 }, frase).split("|")[0], "trilha.pedido.terminal");
 });

@@ -51,3 +51,11 @@ test("conexão vencida não confirma; chave revogada, parada há 90 dias ou de c
   await c.alterarConta(q, conta, { senha: "outra senha bem comprida" });   // trocar a senha revoga todas
   assert.equal(await t.contaDaChave(q, d), null);
 });
+
+test("trocar a senha também anula a conexão já confirmada e ainda não trocada", { skip: pular }, async () => {
+  const conta = await preparar();
+  const cx = await t.criarConexao(q, "meio do caminho", "192.0.2.5");
+  await t.confirmarConexao(q, conta, cx.codigo);
+  await c.alterarConta(q, conta, { senha: "mais uma senha comprida" });
+  assert.equal((await t.trocar(q, cx.troca)).estado, "invalida");
+});
