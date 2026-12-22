@@ -180,6 +180,7 @@ Atlas is one command bridge, assembled differently for each role: DevOps/SRE, de
 
 **Next**
 - **Atlas from the terminal, for admins:** configuration through cards that only an admin approves ([#28](https://github.com/fmirandatech/atlas-sre/issues/28)), and a key bound to one package when you take over a session ([#27](https://github.com/fmirandatech/atlas-sre/issues/27)).
+- **One AI account per package.** People who work for several companies at once run each package on that company's own account (a Claude login, an API key or a cloud provider), at the same time, with contexts that never mix ([#44](https://github.com/fmirandatech/atlas-sre/issues/44)).
 - **Taking over a session from another computer,** with an `atlas assumir` command on your own machine ([#8](https://github.com/fmirandatech/atlas-sre/issues/8)).
 - **Bilingual interface** (en-US and pt-BR) through the vocabulary catalog ([#29](https://github.com/fmirandatech/atlas-sre/issues/29)).
 - **More panels by role.** For architects: architecture decision records, pull requests that touch architecture, and dependencies. For managers: a weekly summary across packages and AI cost.
