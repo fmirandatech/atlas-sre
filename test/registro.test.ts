@@ -103,3 +103,19 @@ test("validarPastaDoPacote: symlink é resolvido e pastas sensíveis do HOME sã
 test("registro: dois pacotes no mesmo banco são recusados", () => {
   assert.throws(() => validarRegistro(ok({ banco: "atlas_a" })), /banco/);
 });
+
+test("mensageiro: the registry keeps who may send to whom, only with packages that exist, and saving keeps it", async () => {
+  const { gravarRegistro } = await import("../src/registro.ts");
+  const r = validarRegistro({ pacotes: [
+    { id: "loja", nome: "Loja", pasta: a, banco: "atlas_loja", porta_core: 9101, porta_web: 9102, mensageiro: { manda_para: ["infra"] } },
+    { id: "infra", nome: "Infra", pasta: b, banco: "atlas_infra", porta_core: 9201, porta_web: 9202, mensageiro: { recebe_de: ["loja"] } },
+  ] });
+  assert.deepEqual(r[0].mensageiro, { manda_para: ["infra"], recebe_de: [] });
+  assert.deepEqual(r[1].mensageiro, { manda_para: [], recebe_de: ["loja"] });
+  assert.throws(() => validarRegistro({ pacotes: [{ id: "loja", nome: "Loja", pasta: a, banco: "atlas_loja", porta_core: 9101, porta_web: 9102, mensageiro: { manda_para: ["nao-existe"] } }] }), /nao-existe/);
+  assert.throws(() => validarRegistro({ pacotes: [{ id: "loja", nome: "Loja", pasta: a, banco: "atlas_loja", porta_core: 9101, porta_web: 9102, mensageiro: { manda_para: ["loja"] } }] }), /si mesmo|próprio/);
+  const arq = join(base, "com-mensageiro.yaml");
+  gravarRegistro(r, arq);
+  assert.deepEqual(lerRegistro(arq)[0].mensageiro, { manda_para: ["infra"], recebe_de: [] });
+  assert.equal(validarRegistro(ok())[0].mensageiro, undefined);
+});

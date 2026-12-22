@@ -17,13 +17,15 @@ import { montarConversa, deveEnviar, tetoDaCaixa, estaCompondo, type ItemConvers
 import { useArroba } from "../arroba-caixa.tsx";
 import { rolador } from "../rolagem.ts";
 import { acompanhaConversa } from "../layout-logica.ts";
-import { teclasDoCartao } from "../permissao-logica.ts";
+import { teclasDoCartao, atalhoDecide } from "../permissao-logica.ts";
 import { useAvatares } from "../Tripulacao.tsx";
 import { CopiaDaMissao } from "../Entregas.tsx";
 import { AUTONOMIAS } from "../../../src/core/autonomia.ts";
 import { Aprovacao, AprovarPlano, AssumirNoTerminal, NoDiario, ComentarioParaPostar, DespacharExecucao } from "./Missao.tsx";
 import { blocosDoFollowup } from "../followup.ts";
 import { chamadoDaMissao } from "../entrega.tsx";
+import { PedidosAPacotes } from "../CartaoMensageiro.tsx";
+import { fioDosPedidos } from "../mensageiro-logica.ts";
 
 const MODOS = ["propoe", "aceita-edicoes", "leitura", "plano", "auto", "livre"];
 const ROTULO_ATIVIDADE: Record<string, string> = { pensando: "pensando", escrevendo: "escrevendo", ferramenta: "usando", falando: "respondendo" };
@@ -134,7 +136,7 @@ export function Conversa({ d, eventos, recarregar }: { d: any; eventos: Evento[]
   };
   const interromper = async () => { await postar("core", `/missoes/${id}/interromper`); recarregar(); };
   const decidir = async (decisao: "aprovar" | "sempre" | "negar") => {
-    const a = pendentes[0]; if (!a) return;
+    const a = pendentes[0]; if (!a || !atalhoDecide(a)) return;
     if (decisao === "sempre" && !(Array.isArray(a.sugestoes) && a.sugestoes.length)) return;
     // Com um motivo escrito no cartão de outro pacote, a tecla não aprova (o botão também não): o texto se perderia.
     if (a.pedido && decisao === "aprovar" && document.querySelector<HTMLInputElement>(`.aprovacao[data-aprovacao="${a.id}"] input`)?.value.trim()) return;
@@ -240,6 +242,7 @@ export function Conversa({ d, eventos, recarregar }: { d: any; eventos: Evento[]
         )}
         {!viva && chave && blocoJira && <div className="cv-acao"><ComentarioParaPostar missaoId={id} chave={chave} inicial={blocoJira} /></div>}
         {!viva && d.entrega?.tipo === "diagnostico" && chave && <div className="cv-acao"><DespacharExecucao missao={d} chave={chave} /></div>}
+        {d.mensageiro?.length ? <div className="cv-acao"><h4>{vt("mensageiro.lista.titulo")}</h4><PedidosAPacotes lista={fioDosPedidos(d.mensageiro)} /></div> : null}
       </div>
 
       <div className="cv-rodape">

@@ -120,6 +120,7 @@ flowchart LR
 - **Uma tela inicial por pessoa.** Os painéis seguem o seu papel e podem ser reordenados; um painel só aparece onde o pacote tem dados para ele. Com um remoto no GitHub ou no GitLab e o `gh` ou o `glab` com login, aparecem os pull requests esperando a sua revisão, os seus, os parados, o CI do branch principal e as issues da sprint atual.
 - **Integrações à vista.** Para cada pacote, uma tela mostra o repositório e o estado do CLI, onde o projeto organiza o trabalho e quais servidores MCP os agentes recebem, com um interruptor para desligar cada um naquele pacote.
 - **Contas.** Um administrador e contas de operador que só veem os pacotes liberados para elas.
+- **Pedidos entre pacotes.** Um agente de um pacote pode pedir algo a outro pacote, mesmo quando as pessoas de cada lado são diferentes. Uma pessoa aprova cada passo: o envio, a abertura da missão do outro lado (com o agente sugerido) e a liberação da resposta, que ela pode editar e que nunca leva segredo. O administrador abre o caminho nos dois lados. Veja [docs/PACOTES.md](docs/PACOTES.md).
 - **Temas.** Dois embutidos, e os seus num arquivo YAML. Veja [Temas](#temas).
 - **Extras de operações.** Quando o pacote tem fonte para elas, aparecem mais áreas: alertas, um vigia de pipelines de CI, serviços agendados, um inventário de infraestrutura e um mapa 3D dos ambientes. Um pacote também pode ser estendido com código; esse formato mais antigo está em [docs/PACOTES.md](docs/PACOTES.md).
 

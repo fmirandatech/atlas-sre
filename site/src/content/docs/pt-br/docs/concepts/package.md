@@ -30,6 +30,8 @@ As missões recebem o servidor MCP do Atlas e os do `.mcp.json` do projeto. Os s
 ## Um pedido que cruza pacotes
 Do pacote Atlas, o assistente pode pedir para abrir uma missão em outro pacote que a sua conta enxerga. Você aprova um cartão com o pacote, o agente, o modo e o texto completo; o assistente recebe só o número e o link da missão, e as duas trilhas registram o pedido.
 
+Um agente de qualquer pacote também pode pedir algo a outro pacote, com uma pessoa aprovando cada passo dos dois lados: veja [Pedidos entre pacotes](/pt-br/docs/guides/requests-between-packages/).
+
 ## Não é um sandbox
 Isolamento de pacote quer dizer processos, bancos, credenciais e pastas de trabalho separados. O agente roda com o seu usuário, e as regras de permissão são o que fica entre ele e o resto dos seus arquivos. Defina-as com isso em mente.
 

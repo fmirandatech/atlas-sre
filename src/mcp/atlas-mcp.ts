@@ -251,7 +251,10 @@ for (const i of integracoes) {
 // Plano 6A: CLIs e arquivos da pasta são do harness (terminal e ferramentas nativas, com as permissões dele).
 
 // Plano 7: no pacote Atlas (a sala de controle), as ferramentas de configuração do Imediato.
-if (INSTANCIA?.id === "atlas") {
+// Where this mission came from. A mission opened by the Mensageiro never asks on its own (issue #15, decision 2) and
+// gets none of the Atlas package's configuration tools, which reach other packages.
+const [{ origem: ORIGEM_DA_MISSAO = null } = {}] = MISSAO ? await q<any>(`SELECT origem FROM atlas.missoes WHERE id=$1`, [MISSAO]) : [];
+if (INSTANCIA?.id === "atlas" && ORIGEM_DA_MISSAO !== "mensageiro") {
   const { acoesDaCasa } = await import("./ferramentas-casa.ts");
   const { homedir } = await import("node:os");
   const { execFile } = await import("node:child_process");
@@ -369,6 +372,40 @@ if (INSTANCIA?.id === "atlas") {
       cor: z.string().optional().describe("#rrggbb"), autonomia_max: z.enum(["leitura", "plano", "propoe", "aceita-edicoes", "auto", "livre"]).optional(), instrucoes: z.string().describe("como ele trabalha"),
     }, rodar("atlas_criar_agente")),
   );
+}
+
+// Mensageiro (issue #15): ask another package (card 1 here), list what was asked, or, in a mission it opened, answer.
+if (MISSAO && INSTANCIA) {
+  const { ferramentasDoMensageiro } = await import("./ferramentas-mensageiro.ts");
+  const { CARTAO } = await import("../core/mensageiro.ts");
+  const mb = await import("../core/mensageiro-banco.ts");
+  const { lerRegistro } = await import("../registro.ts");
+  const fm = ferramentasDoMensageiro({
+    pacote: INSTANCIA.id, missao: MISSAO, origemDaMissao: ORIGEM_DA_MISSAO ?? "operador",
+    podeEscrever: async () => podeEscreverAgora(await missaoAtual()),
+    registro: () => { try { return lerRegistro(); } catch { return []; } },
+    confirmar: async (resumo, pedido: any) => {
+      const r = await pedirAoOperador({ ferramenta: "atlas_pedir_a_pacote", resumo, comando: pedido.texto, categoria: CARTAO.ida, classe: "local", pedido });
+      const [a] = r.id ? await q<any>(`SELECT conta FROM atlas.aprovacoes WHERE id=$1`, [r.id]) : [];
+      return { aprovada: r.aprovada, observacao: r.observacao, id: Number(r.id), conta: a?.conta ?? null };
+    },
+    registrarIda: (p) => mb.registrarIda(q, { ...p, missao: MISSAO }),
+    chaveAnterior: async (id, destino) => (await q<any>(`SELECT chave FROM atlas.mensageiro_enviados WHERE id=$1 AND destino=$2 AND missao_id=$3`, [id, destino, MISSAO]))[0]?.chave ?? null,
+    listar: () => mb.listarEnviados(q, MISSAO),
+    responder: (texto) => mb.registrarRespostaDoAgente(q, MISSAO, texto),
+  });
+  const rodarM = (n: string) => async (a: any) => { try { return ok(await fm[n](a ?? {})); } catch (e: any) { return erro(`Não foi possível: ${e?.message ?? e}`); } };
+  if (fm.atlas_pedir_a_pacote) acoes.push(
+    tool("atlas_pedir_a_pacote", `Pede algo a outro pacote do Atlas, quando o que é preciso é de lá (um banco, um acesso, uma revisão). ${OP} aprova aqui num cartão com o texto completo; lá, uma pessoa decide se abre o pedido e confere a resposta, que volta a esta missão. Não espera a resposta. Nunca escreva um segredo no pedido.`, {
+      pacote: z.string().describe("id do pacote de destino"), pedido: z.string().describe("o pedido completo, com o contexto que o outro lado precisa (até 8000 caracteres)"),
+      motivo: z.string().optional().describe("por que este pacote precisa disso, em uma frase"), continua: z.number().int().optional().describe("o número de um pedido anterior desta missão ao mesmo pacote, para continuar a conversa"),
+    }, rodarM("atlas_pedir_a_pacote")),
+    tool("atlas_pedidos_a_pacotes", "Os pedidos que esta missão fez a outros pacotes, o estado de cada um, o motivo quando houver e a resposta que voltou.", {}, rodarM("atlas_pedidos_a_pacotes")));
+  if (fm.atlas_responder_pedido) acoes.push(
+    tool("atlas_responder_pedido", "Responde ao pedido que abriu esta missão, escrevendo para quem pediu. Uma pessoa deste pacote confere e pode editar antes de a resposta voltar. Nunca escreva uma senha, um token ou uma chave: diga onde a credencial está.", {
+      feito: z.string().describe("o que foi feito"), precisa_fazer: z.array(z.string()).describe("o que eles precisam fazer, passo a passo"),
+      como_conferir: z.string().describe("como eles conferem que deu certo"), limites: z.string().describe("o que ficou de fora ou não foi possível"),
+    }, rodarM("atlas_responder_pedido")));
 }
 
 const servidor = createSdkMcpServer({ name: "atlas", version: "2.0.0", tools: [...await ferramentasDeLeitura(() => doPacote.ferramentas()), ...acoes] });

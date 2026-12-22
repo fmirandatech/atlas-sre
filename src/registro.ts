@@ -8,7 +8,9 @@ import { homedir } from "node:os";
 import { basename, join, resolve, sep } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 
-export interface PacoteDoRegistro { id: string; nome: string; pasta: string; banco: string; porta_core: number; porta_web: number; atras_da_entrada?: boolean }
+/** Mensageiro (issue #15): who this package may send requests to and receive them from. Edited only by the admin, here, outside any project folder. */
+export interface CaminhoDoMensageiro { manda_para: string[]; recebe_de: string[] }
+export interface PacoteDoRegistro { id: string; nome: string; pasta: string; banco: string; porta_core: number; porta_web: number; atras_da_entrada?: boolean; mensageiro?: CaminhoDoMensageiro }
 
 export const CAMINHO_REGISTRO = process.env.ATLAS_REGISTRO || join(homedir(), ".config", "atlas", "pacotes.yaml");
 
@@ -21,6 +23,15 @@ function porta(v: unknown, campo: string, id: string): number {
   const n = Number(v);
   if (!Number.isInteger(n) || n < 1024 || n > 65535) throw new Error(`pacote "${id}": ${campo} inválida (${String(v)}); use um número entre 1024 e 65535`);
   return n;
+}
+
+function lerCaminho(m: any, id: string): CaminhoDoMensageiro {
+  const lista = (v: unknown, campo: string) => {
+    if (v === undefined || v === null) return [];
+    if (!Array.isArray(v) || !v.every((x) => RE_ID.test(String(x)))) throw new Error(`pacote "${id}": mensageiro.${campo} tem de ser uma lista de ids de pacote`);
+    return [...new Set(v.map(String))];
+  };
+  return { manda_para: lista(m?.manda_para, "manda_para"), recebe_de: lista(m?.recebe_de, "recebe_de") };
 }
 
 /** Valida o conteúdo do pacotes.yaml. Pura: lança Error citando o item problemático. */
@@ -44,7 +55,13 @@ export function validarRegistro(bruto: unknown): PacoteDoRegistro[] {
     if (!RE_BANCO.test(banco)) throw new Error(`pacote "${id}": nome de banco inválido: "${banco}"`);
     const doBanco = out.find((p) => p.banco === banco);
     if (doBanco) throw new Error(`pacotes.yaml: o banco ${banco} está em ${doBanco.id} e em ${id}; cada pacote tem o seu`);
-    out.push({ id, nome, pasta, banco, porta_core: porta(x?.porta_core, "porta_core", id), porta_web: porta(x?.porta_web, "porta_web", id), ...(x?.atras_da_entrada === true ? { atras_da_entrada: true } : {}) });
+    out.push({ id, nome, pasta, banco, porta_core: porta(x?.porta_core, "porta_core", id), porta_web: porta(x?.porta_web, "porta_web", id), ...(x?.atras_da_entrada === true ? { atras_da_entrada: true } : {}),
+      ...(x?.mensageiro ? { mensageiro: lerCaminho(x.mensageiro, id) } : {}) });
+  }
+  // The Mensageiro path only names packages that exist, and never the package itself.
+  for (const p of out) for (const alvo of [...(p.mensageiro?.manda_para ?? []), ...(p.mensageiro?.recebe_de ?? [])]) {
+    if (alvo === p.id) throw new Error(`pacote "${p.id}": o mensageiro não manda nem recebe de si mesmo`);
+    if (!out.some((o) => o.id === alvo)) throw new Error(`pacote "${p.id}": o mensageiro cita o pacote "${alvo}", que não existe no registro`);
   }
   const usadas = new Map<number, string>();
   for (const p of out) for (const n of [p.porta_core, p.porta_web]) {

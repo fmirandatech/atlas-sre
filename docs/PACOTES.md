@@ -7,6 +7,31 @@ Um pacote é uma pasta de projeto registrada no Atlas. Você cria um pela conver
 
 O resto vem do que a pasta já tem: o `CLAUDE.md`, os agentes de `.claude/agents`, o `.mcp.json` e o `.mise.toml` (ferramentas e variáveis de ambiente do projeto).
 
+## Pedidos entre pacotes (Mensageiro)
+
+Um agente de um pacote pode pedir algo a outro pacote, por exemplo um banco novo à infraestrutura, mesmo quando as contas dos dois são de pessoas diferentes. Cada passo passa por uma pessoa:
+
+1. No pacote que pede, um cartão mostra o pedido inteiro antes de ele sair.
+2. No pacote que recebe, um cartão mostra de onde veio, sugere o agente pelo cargo e pela descrição (a pessoa pode trocar) e o modo. Aprovado, a missão abre lá, com os acessos de lá, e o agente recebe o texto como um pedido a avaliar, não como uma ordem.
+3. Quando a missão termina, um cartão mostra a resposta, escrita para quem pediu: o que foi feito, o que é preciso fazer, como conferir e os limites. A pessoa pode editar antes de mandar. Uma resposta que pareça conter senha, token ou chave é recusada: a resposta diz onde a credencial está, e o administrador a entrega à mão.
+4. No pacote que pediu, a resposta chega à missão como instruções a avaliar. Se a missão já terminou, um cartão decide se ela continua. Os cartões de permissão desse pacote continuam valendo.
+
+Negado um pedido ou uma resposta, o motivo volta ao pacote que pediu, e o cartão avisa disso. Os cartões do pacote que recebe vencem em 7 dias. Uma missão aberta pelo Mensageiro não manda outro pedido sozinha; para continuar a conversa, o pacote que pediu manda um pedido novo ligado ao anterior, de novo com o cartão.
+
+O caminho entre dois pacotes é aberto pelo administrador nos dois lados, no registro dos pacotes (`~/.config/atlas/pacotes.yaml`), fora da pasta de qualquer projeto:
+
+```yaml
+pacotes:
+  - id: loja
+    # ...
+    mensageiro: { manda_para: [infra] }
+  - id: infra
+    # ...
+    mensageiro: { recebe_de: [loja] }
+```
+
+Sem as duas declarações, o pedido não sai. O pacote que pede só fica sabendo o que o outro decidiu, o motivo e a resposta aprovada; nunca o número da missão de lá, o agente escolhido ou o que a missão fez.
+
 ## Extensão por código (formato mais antigo)
 O restante desta página descreve como estender o Atlas com código, para ambientes de operações: inventário, sensores, ferramentas de leitura e ações com travas. Este formato é anterior ao pacote por pasta e o rumo é ele dar lugar a declarações no `.atlas/pacote.yaml`.
 

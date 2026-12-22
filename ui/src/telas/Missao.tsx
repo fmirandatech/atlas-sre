@@ -26,6 +26,8 @@ import { EtiquetaEntrega, chamadoDaMissao, pedidoDeExecucao } from "../entrega.t
 import { Despachar } from "./Missoes.tsx";
 import { AUTONOMIAS, ROTULO_ESFORCO } from "../../../src/core/autonomia.ts";
 import { textoEntrePacotes } from "../../../src/core/trilha.ts";
+import { CorpoMensageiro, type EscolhaMensageiro } from "../CartaoMensageiro.tsx";
+import { ehMensageiro, envioDoCartao } from "../mensageiro-logica.ts";
 
 /** Atalho para a nota da missão no Diário de bordo (se o pacote registrou uma). */
 export function NoDiario({ id }: { id: number }) {
@@ -208,16 +210,26 @@ function PedidoEmPacote({ p }: { p: any }) {
 export function Aprovacao({ a, aoDecidir }: { a: any; aoDecidir?: () => void }) {
   const [obs, setObs] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [escolha, setEscolha] = useState<EscolhaMensageiro>({});
+  const [erroCartao, setErroCartao] = useState("");
+  const mensageiro = ehMensageiro(a);
   const decidir = async (decisao: "aprovar" | "negar" | "sempre") => {
-    setEnviando(true);
-    try { await postar("core", `/aprovacoes/${a.id}`, { decisao, observacao: obs || undefined }); aoDecidir?.(); }
+    let corpo: Record<string, unknown> = { decisao, observacao: obs || undefined };
+    if (mensageiro && decisao !== "sempre") {
+      const e = envioDoCartao(a, decisao, { obs, ...escolha });
+      if (!e.ok) { setErroCartao(e.erro); return; }
+      corpo = e.corpo;
+    }
+    setEnviando(true); setErroCartao("");
+    try { await postar("core", `/aprovacoes/${a.id}`, corpo); aoDecidir?.(); }
+    catch (err: any) { setErroCartao(String(err?.message ?? err)); }
     finally { setEnviando(false); }
   };
   const prod = a.classe === "prod" || a.classe === "fora do inventário";
   const harness = a.categoria === "harness";
   const sempre = opcaoSempre(a);
   // Pedido a outro pacote: uma ressalva escrita ao aprovar não chegaria ao agente de lá. Com texto, só se nega.
-  const soNega = !!a.pedido && !!obs.trim();
+  const soNega = !!a.pedido && !!obs.trim() && a.categoria !== "mensageiro-continuar";
   if (a.ferramenta === "plano") return (
     <div className="aprovacao" style={{ marginBottom: 8 }}>
       <h4>Plano para aprovar{a.missao_titulo ? ` · missão ${a.missao_id}: ${a.missao_titulo}` : ""}</h4>
@@ -228,7 +240,7 @@ export function Aprovacao({ a, aoDecidir }: { a: any; aoDecidir?: () => void }) 
   return (
     <div className="aprovacao" data-aprovacao={a.id} style={{ marginBottom: 8 }}>
       <h4>{harness ? "O agente pede permissão" : "Pedido de aprovação"}{a.missao_titulo ? ` · missão ${a.missao_id}: ${a.missao_titulo}` : ""}</h4>
-      {a.pedido ? <PedidoEmPacote p={a.pedido} /> : <div>{a.resumo}</div>}
+      {mensageiro ? <CorpoMensageiro a={a} escolha={escolha} mudar={setEscolha} /> : a.pedido ? <PedidoEmPacote p={a.pedido} /> : <div>{a.resumo}</div>}
       {a.comando && !a.pedido && (a.categoria === "harness" && /^(Edit|MultiEdit|Write)$/.test(a.ferramenta)
         ? <pre className="cmd diferenca">{String(a.comando).split("\n").map((l: string, i: number) => <span key={i} className={l.startsWith("+") && !l.startsWith("+++") ? "mais" : l.startsWith("-") && !l.startsWith("---") ? "menos" : l.startsWith("@@") ? "trecho" : undefined}>{l}{"\n"}</span>)}</pre>
         : <pre className="cmd">{a.host && a.ferramenta === "ssh_comando" ? `ssh ${a.host}  ` : ""}{a.comando}</pre>)}
@@ -246,6 +258,7 @@ export function Aprovacao({ a, aoDecidir }: { a: any; aoDecidir?: () => void }) 
         <button className="pilula" style={{ ["--cor" as any]: COR.alerta }} disabled={enviando} onClick={() => decidir("negar")}>negar</button>
       </div>
       {soNega && <div className="pequeno" role="status">{t("missao.pedido-em-pacote.com-motivo")}</div>}
+      {erroCartao && <div className="pequeno" role="alert">{erroCartao}</div>}
       {sempre && <div id={`sempre-${a.id}`} className="pequeno fraco explica-sempre">
         "{sempre.botao[0].toUpperCase() + sempre.botao.slice(1)}" <b>{sempre.efeito}</b>. {sempre.alcance}
       </div>}
