@@ -382,6 +382,7 @@ if (MISSAO && INSTANCIA) {
   const { lerRegistro } = await import("../registro.ts");
   const fm = ferramentasDoMensageiro({
     pacote: INSTANCIA.id, missao: MISSAO, origemDaMissao: ORIGEM_DA_MISSAO ?? "operador",
+    podeEscrever: async () => podeEscreverAgora(await missaoAtual()),
     registro: () => { try { return lerRegistro(); } catch { return []; } },
     confirmar: async (resumo, pedido: any) => {
       const r = await pedirAoOperador({ ferramenta: "atlas_pedir_a_pacote", resumo, comando: pedido.texto, categoria: CARTAO.ida, classe: "local", pedido });

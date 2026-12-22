@@ -10,6 +10,8 @@ import { pareceSegredo } from "../core/segredos.ts";
 
 export interface DepsFerramentasMensageiro {
   pacote: string; missao: number; origemDaMissao: string;
+  /** May this mission change things now? Not in read-only missions nor in the plan phase: then it cannot ask either. */
+  podeEscrever: () => Promise<boolean>;
   registro: () => { id: string; nome: string; mensageiro?: { manda_para: string[]; recebe_de: string[] } }[];
   confirmar: (resumo: string, pedido: object) => Promise<{ aprovada: boolean; observacao?: string | null; id: number; conta: string | null }>;
   registrarIda: (p: { chave: string; pai: string | null; aprovacao: number; destino: string; destino_nome: string; texto: string; motivo: string | null; conta: string }) => Promise<number>;
@@ -33,6 +35,7 @@ export function ferramentasDoMensageiro(d: DepsFerramentasMensageiro): Record<st
   };
   return {
     async atlas_pedir_a_pacote({ pacote, pedido, motivo, continua }) {
+      if (!(await d.podeEscrever())) return "Não dá: esta missão é só de leitura, ou está na fase de plano. Pedir a outro pacote é uma ação, como as que mudam o ambiente: ponha o pedido no plano, e a pessoa aprova o plano ou muda o modo.";
       const regs = d.registro(), destino = String(pacote ?? "");
       const fechado = caminhoAberto(regs, d.pacote, destino);
       if (fechado) {
