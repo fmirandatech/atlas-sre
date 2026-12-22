@@ -23,6 +23,9 @@ function classificar(nome: string, e: any): { tipo: TipoTrilha; detalhe: string;
 
 /** As frases do pedido entre pacotes. Na tela, vêm do vocabulário (mesmas chaves, em ui/src/vocabulario.ts). */
 export const FRASES_PEDIDO: Record<string, string> = {
+  "mensageiro.estado.aberto": "aberto lá", "mensageiro.estado.negado": "não aberto", "mensageiro.estado.expirado": "venceu sem resposta",
+  "mensageiro.estado.respondido": "respondido", "mensageiro.estado.resposta-negada": "resposta não liberada", "mensageiro.estado.nao-entregue": "não entregue",
+  "mensageiro.estado.enviado": "esperando uma pessoa de lá", "mensageiro.estado.aprovado": "na fila de entrega",
   "trilha.mensageiro.enviado": "pediu ao pacote {destino_nome}: pedido {pedido}",
   "trilha.mensageiro.entregue": "o pedido {pedido} chegou ao pacote {destino_nome}",
   "trilha.mensageiro.retorno": "o pacote {destino_nome} respondeu ao pedido {pedido}: {estado}",
@@ -39,15 +42,19 @@ export function textoEntrePacotes(d: any, frase: Frase = fraseDaTrilha): string 
   const o = d.origem ?? {};
   const v = { missao: d.missao, pacote: d.pacote, pacote_nome: d.pacote_nome ?? d.pacote, agente: d.agente, agente_nome: d.agente_nome ?? d.agente, modo: d.modo_nome ?? d.modo,
     aprovacao: d.aprovacao, origem_pacote: o.pacote, origem_nome: o.pacote_nome ?? o.pacote, origem_missao: o.missao ? `, missão ${o.missao}` : "", terminal: o.terminal, conta: o.conta,
-    destino_nome: d.destino_nome, pedido: d.pedido, estado: d.estado, aprovou: d.aprovou };
+    destino_nome: d.destino_nome, pedido: d.pedido, aprovou: d.aprovou,
+    estado: d.estado ? frase(`mensageiro.estado.${String(d.estado).replace(/_/g, "-")}`, {}) : "" };
   if (String(d.sentido).startsWith("mensageiro-")) return frase(`trilha.${String(d.sentido).replace("-", ".")}`, v);
   if (d.sentido === "enviado") return frase("trilha.pedido.enviado", v);
   return frase(o.tipo === "terminal" ? "trilha.pedido.terminal" : "trilha.pedido.recebido", v);
 }
 
 /** Uma chamada do programa atlas a este pacote (atlas.trilha_terminal), como linha da trilha. Pura. */
-export function itemDoTerminal(r: { id: number | string; em: Date | string; conta: string; terminal: string; ferramenta: string; resumo: string; erro: boolean; tipo?: string }): ItemTrilha {
-  return { id: -Number(r.id), em: r.em instanceof Date ? r.em.toISOString() : String(r.em), missao_id: null as any, agente: r.terminal, conta: r.conta,
+export function itemDoTerminal(r: { id: number | string; em: Date | string; conta: string; terminal: string; ferramenta: string; resumo: string; erro: boolean; tipo?: string; entrada?: any }): ItemTrilha {
+  // A Mensageiro reply decision keeps the agent's text and the one sent (or withheld).
+  const e = r.entrada, textos = e && (e.resposta_agente || e.resposta_enviada)
+    ? { resultado: { resumo: `Texto do agente:\n${e.resposta_agente ?? "-"}\n\nTexto enviado:\n${e.resposta_enviada ?? "(não enviado)"}`, erro: false } } : {};
+  return { ...textos, id: -Number(r.id), em: r.em instanceof Date ? r.em.toISOString() : String(r.em), missao_id: null as any, agente: r.terminal, conta: r.conta,
     tipo: r.tipo === "mensageiro" ? "mensageiro" : "terminal", ferramenta: r.ferramenta, detalhe: `${r.ferramenta}: ${r.resumo}`, ...(r.erro ? { resultado: { resumo: r.resumo, erro: true } } : {}) };
 }
 

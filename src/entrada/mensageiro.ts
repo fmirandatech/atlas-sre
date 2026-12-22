@@ -16,7 +16,7 @@ function doOutro(r: { status: number; corpo: any }, quem: string): Resposta | nu
   if (r.status >= 200 && r.status < 300) return null;
   if (r.status >= 400 && r.status < 500) return recusa(r.status, r.corpo?.erro ?? `o pacote ${quem} recusou`);
   if ([0, 502, 503, 504].includes(r.status)) return recusa(502, `o pacote ${quem} não respondeu`, { tentar: true });
-  return recusa(502, `o pacote ${quem} falhou: ${r.corpo?.erro ?? r.status}`);
+  return recusa(502, `o pacote ${quem} falhou ao tratar o pedido`);   // never the internal error: it goes to the other package
 }
 
 /** The origin `de` asks to deliver request `chave`. */
@@ -44,6 +44,6 @@ export async function avisarMensageiro(d: DepsEntradaMensageiro, de: string, cha
   const ruimB = doOutro(rec, de); if (ruimB) return ruimB;
   const x = rec.corpo, origem = regs.find((p) => p.id === x.origem);
   if (!origem) return recusa(404, "o pacote de origem não está mais no registro");
-  const r = await d.core(origem, "POST", "/interno/mensageiro/retorno", { chave, estado: x.estado, motivo: x.motivo, resposta: x.resposta, aprovou: x.aprovou, pacote: de, pacote_nome: destino.nome }, null);
+  const r = await d.core(origem, "POST", "/interno/mensageiro/retorno", { chave, estado: x.estado, motivo: x.motivo, resposta: x.resposta, pacote: de, pacote_nome: destino.nome }, null);
   return doOutro(r, origem.id) ?? { status: 200, corpo: { ok: true } };
 }

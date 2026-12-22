@@ -151,6 +151,7 @@ export const CATALOGO_BASE = {
   "mensageiro.ida.continua": "Continuação do pedido {n}.",
   "mensageiro.ida.efeito": "Aprovando, o pedido vai ao outro pacote. Lá, uma pessoa decide se abre e confere a resposta antes de ela voltar a esta missão.",
   "mensageiro.motivo": "Motivo: {motivo}",
+  "mensageiro.erro.ressalva": "Uma ressalva não chegaria a ninguém: para mudar algo, negue com o motivo.",
   "mensageiro.motivo-vai": "Se negar, o motivo que você escrever será enviado ao pacote {pacote}.",
   "mensageiro.pedido.titulo": "Pedido do pacote {pacote}",
   "mensageiro.pedido.aprovou": "Aprovado lá por",

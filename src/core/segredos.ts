@@ -23,15 +23,21 @@ const PADROES: [string, RegExp][] = [
 // symbols mixed into a single word; or, after "=", a bare word that ends the line, as in a config file.
 const ROTULADA = /\b(senha|password|passwd|pwd|secret|segredo|token|api[_-]?key)\b\s*([:=])\s*["']?([^\s"'<>()*]{8,})(.*)$/im;
 function rotuladaComValor(texto: string): string | null {
-  const m = texto.match(ROTULADA);
-  if (!m) return null;
-  const [, rotulo, sinal, valor, resto] = m;
-  const misturado = /\d/.test(valor) || /\p{Lu}/u.test(valor) || /[^\p{L}\d/._-]/u.test(valor);
-  const comoConfiguracao = sinal === "=" && !resto.trim() && !valor.includes("/");
-  return misturado || comoConfiguracao ? `${rotulo.toLowerCase()} escrita no texto` : null;
+  // Every label counts: "senha: guardada no cofre" first must not hide a real one later.
+  for (const m of texto.matchAll(new RegExp(ROTULADA.source, "gim"))) {
+    const [, rotulo, sinal, valor, resto] = m;
+    const misturado = /\d/.test(valor) || /\p{Lu}/u.test(valor) || /[^\p{L}\d/._-]/u.test(valor);
+    const comoConfiguracao = sinal === "=" && !resto.trim() && !valor.includes("/");
+    if (misturado || comoConfiguracao) return `${rotulo.toLowerCase()} escrita no texto`;
+  }
+  return null;
 }
 
+// Invisible characters inside a token ("AKIA" + zero-width + "...") must not hide it from the patterns.
+const INVISIVEIS = /[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
+
 export function pareceSegredo(texto: string): string | null {
-  for (const [nome, re] of PADROES) if (re.test(texto)) return nome;
-  return rotuladaComValor(texto);
+  const limpo = texto.replace(INVISIVEIS, "");
+  for (const [nome, re] of PADROES) if (re.test(limpo)) return nome;
+  return rotuladaComValor(limpo);
 }

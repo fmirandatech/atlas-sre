@@ -1,6 +1,7 @@
 /** Mensageiro cards on screen (issue #15): what each card sends when decided, and the thread of requests. Pure. */
 import { AUTONOMIAS } from "../../src/core/autonomia.ts";
 import { pareceSegredo } from "../../src/core/segredos.ts";
+import { t } from "./vocabulario.ts";
 
 export const ehMensageiro = (a: { categoria?: string | null }) => String(a.categoria ?? "").startsWith("mensageiro-");
 /** The modes a person can pick on card 2: never "livre", nor the legacy one. */
@@ -11,11 +12,11 @@ export function envioDoCartao(a: { categoria?: string | null }, decisao: "aprova
   const obs = e.obs.trim();
   if (decisao === "negar") return { ok: true, corpo: { decisao, ...(obs ? { observacao: obs } : {}) } };
   // Approving with a note would send nothing of it: only a denial carries a reason (it goes to the other package).
-  if (obs && a.categoria !== "mensageiro-continuar") return { ok: false, erro: "Uma ressalva não chegaria a ninguém: para mudar algo, negue com o motivo." };
+  if (obs && a.categoria !== "mensageiro-continuar") return { ok: false, erro: t("mensageiro.erro.ressalva") };
   if (a.categoria === "mensageiro-pedido") return { ok: true, corpo: { decisao, ...(e.agente ? { agente: e.agente } : {}), ...(e.modo ? { modo: e.modo } : {}) } };
   if (a.categoria === "mensageiro-resposta") {
     const s = e.texto !== undefined ? pareceSegredo(e.texto) : null;
-    if (s) return { ok: false, erro: `A resposta parece conter um segredo (${s}). Diga onde a credencial está, nunca qual é.` };
+    if (s) return { ok: false, erro: t("mensageiro.resposta.segredo", { tipo: s }) };
     return { ok: true, corpo: { decisao, ...(e.texto !== undefined ? { texto: e.texto } : {}) } };
   }
   return { ok: true, corpo: { decisao } };

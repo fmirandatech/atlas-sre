@@ -10,7 +10,7 @@ function core(extra: Partial<DepsRotasMensageiro> = {}) {
   const d: DepsRotasMensageiro = {
     lerIda: async (c) => c === CH ? { chave: CH, pai: null, texto: "crie o banco", motivo: "lançamento", conta: "ana", missao: 7, destino: "infra" } : null,
     receberPedido: async (p) => { feito.push(["receber", p]); return { novo: true }; },
-    lerRecebido: async (c) => c === CH ? { chave: CH, origem: "loja", estado: "respondido", motivo: null, resposta: "ok", aprovou: "bia" } : null,
+    lerRecebido: async (c) => c === CH ? { chave: CH, origem: "loja", estado: "respondido", motivo: null, resposta: "ok" } : null,
     receberRetorno: async (r) => { feito.push(["retorno", r]); return true; },
     ...extra,
   };
@@ -29,7 +29,7 @@ test("core: the origin shows only an approved request; the destination accepts a
 });
 
 test("core: the destination tells only what has been decided; the origin takes back a known state", async () => {
-  const pendente = core({ lerRecebido: async () => ({ chave: CH, origem: "loja", estado: null, motivo: null, resposta: null, aprovou: null }) });
+  const pendente = core({ lerRecebido: async () => ({ chave: CH, origem: "loja", estado: null, motivo: null, resposta: null }) });
   assert.equal((await mensageiroInterno(pendente.d, "GET", `/interno/mensageiro/recebido/${CH}`, {}))?.status, 409);
   const { d, feito } = core();
   assert.equal((await mensageiroInterno(d, "POST", "/interno/mensageiro/retorno", { chave: CH, estado: "respondido", resposta: "ok", motivo: null, aprovou: "bia", pacote: "infra", pacote_nome: "Infra" }))?.status, 200);
@@ -45,7 +45,7 @@ const regs = [
 ];
 function entrada(respostas: Record<string, { status: number; corpo: any }> = {}, r: any[] = regs) {
   const chamadas: any[] = [];
-  const d: DepsEntradaMensageiro = { registro: () => r as any, core: async (p, m, c, corpo) => { chamadas.push([p.id, m, c, corpo]); return respostas[`${p.id} ${m} ${c.split("/").slice(0, 4).join("/")}`] ?? { status: 200, corpo: m === "GET" && c.includes("/ida/") ? { chave: CH, pai: null, texto: "crie o banco", motivo: "x", conta: "ana", missao: 7, destino: "infra" } : m === "GET" ? { chave: CH, origem: "loja", estado: "respondido", motivo: null, resposta: "ok", aprovou: "bia" } : { ok: true } }; } };
+  const d: DepsEntradaMensageiro = { registro: () => r as any, core: async (p, m, c, corpo) => { chamadas.push([p.id, m, c, corpo]); return respostas[`${p.id} ${m} ${c.split("/").slice(0, 4).join("/")}`] ?? { status: 200, corpo: m === "GET" && c.includes("/ida/") ? { chave: CH, pai: null, texto: "crie o banco", motivo: "x", conta: "ana", missao: 7, destino: "infra" } : m === "GET" ? { chave: CH, origem: "loja", estado: "respondido", motivo: null, resposta: "ok" } : { ok: true } }; } };
   return { d, chamadas };
 }
 
@@ -69,8 +69,22 @@ test("entrada: a path not opened on both sides is refused, and nothing reaches t
 test("entrada: takes back to the origin what the destination decided, read in the destination core", async () => {
   const { d, chamadas } = entrada();
   assert.equal((await avisarMensageiro(d, "infra", CH)).status, 200);
-  assert.deepEqual(chamadas[1], ["loja", "POST", "/interno/mensageiro/retorno", { chave: CH, estado: "respondido", motivo: null, resposta: "ok", aprovou: "bia", pacote: "infra", pacote_nome: "Infra" }]);
+  assert.deepEqual(chamadas[1], ["loja", "POST", "/interno/mensageiro/retorno", { chave: CH, estado: "respondido", motivo: null, resposta: "ok", pacote: "infra", pacote_nome: "Infra" }]);   // never who decided
   const pendente = entrada({ "infra GET /interno/mensageiro/recebido": { status: 409, corpo: { erro: "ainda não decidido" } } });
   assert.equal((await avisarMensageiro(pendente.d, "infra", CH)).status, 409);
   assert.equal(pendente.chamadas.length, 1);
+});
+
+test("core: the destination checks the reason and the request again, for invisibles and secrets", async () => {
+  const { d, feito } = core();
+  const ok = { chave: CH, pai: null, origem: { pacote: "loja", pacote_nome: "Loja", missao: 7 }, aprovou: "ana", texto: "crie o banco", motivo: null };
+  assert.equal((await mensageiroInterno(d, "POST", "/interno/mensageiro/receber", { ...ok, motivo: "x\u202ey" }))?.status, 400);
+  assert.equal((await mensageiroInterno(d, "POST", "/interno/mensageiro/receber", { ...ok, texto: "senha=Xk9mP2qLz7" }))?.status, 400);
+  assert.equal(feito.length, 0);
+});
+
+test("entrada: a destination failure goes back as a fixed sentence, never the internal error", async () => {
+  const { d } = entrada({ "infra POST /interno/mensageiro/receber": { status: 500, corpo: { erro: "duplicate key value violates unique constraint" } } });
+  const r = await enviarMensageiro(d, "loja", CH);
+  assert.doesNotMatch(JSON.stringify(r.corpo), /duplicate|constraint/);
 });

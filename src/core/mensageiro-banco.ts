@@ -5,7 +5,7 @@
  * Pure rules live in mensageiro.ts.
  */
 import { CARTAO, PRAZO_DESTINO, RESPOSTA_MAX, respostaDoResultado, respostaParaAOrigem, sugerirAgente, textoMarcado, type OrigemMensageiro } from "./mensageiro.ts";
-import { conferirPedido, conferirTexto, MODOS_DE_PEDIDO } from "./pedidos.ts";
+import { conferirPedido, MODOS_DE_PEDIDO, temInvisivel } from "./pedidos.ts";
 import { pareceSegredo } from "./segredos.ts";
 import { comConta } from "./conta-atual.ts";
 import { registrarEvento } from "./eventos.ts";
@@ -72,24 +72,36 @@ const ORDEM_RETORNO: Record<string, number> = { aprovado: 0, enviado: 1, aberto:
 export async function receberRetorno(q: Q, d: DepsMensageiro, r: { chave: string; estado: string; resposta: string | null; motivo: string | null; aprovou: string | null; pacote: string; pacote_nome: string }): Promise<boolean> {
   if (!(r.estado in ORDEM_RETORNO) || ["aprovado", "enviado", "nao_entregue"].includes(r.estado)) return false;
   const [e] = await q<any>(
-    `UPDATE atlas.mensageiro_enviados SET estado=$2, resposta=COALESCE($3, resposta), motivo_retorno=$4, aprovou_destino=$5, atualizado_em=now()
+    `UPDATE atlas.mensageiro_enviados SET estado=$2, resposta=COALESCE($3, resposta), motivo_retorno=$4, aprovou_destino=$5, resposta_entregue=false, atualizado_em=now()
       WHERE chave=$1 AND destino=$6 AND estado IN (${Object.keys(ORDEM_RETORNO).filter((k) => ORDEM_RETORNO[k] < ORDEM_RETORNO[r.estado]).map((k) => `'${k}'`).join(",")})
       RETURNING id, missao_id, destino_nome`,
-    [r.chave, r.estado, r.estado === "respondido" ? String(r.resposta ?? "").slice(0, RESPOSTA_MAX) : null, r.motivo, r.aprovou, r.pacote]);
+    [r.chave, r.estado, r.estado === "respondido" ? String(r.resposta ?? "").slice(0, RESPOSTA_MAX) : null, r.motivo, null, r.pacote]);
   if (!e) return false;
-  const missao = Number(e.missao_id), texto = respostaParaAOrigem({ ...r, pacote_nome: e.destino_nome });
-  if (!missao) return true;
-  await registrarEvento(q, missao, "pedido", { sentido: "mensageiro-retorno", estado: r.estado, destino: r.pacote, destino_nome: e.destino_nome, pedido: Number(e.id), motivo: r.motivo, aprovou: r.aprovou }, "atlas-mcp");
-  if (d.ativa(missao)) { await d.mandarMensagem(missao, texto); return true; }
-  // The mission has ended: nobody from the destination makes it run again; a person here decides (card 4).
-  if (r.estado === "respondido" && await d.podeContinuar(missao)) {
-    const [c] = await q<any>(
-      `INSERT INTO atlas.aprovacoes (missao_id, ferramenta, resumo, comando, classe, categoria, pedido) VALUES ($1,'mensageiro',$2,$3,'local',$4,$5) RETURNING id`,
-      [missao, `Continuar a missão ${missao} com a resposta do pacote ${e.destino_nome}?`, texto, CARTAO.continuar, JSON.stringify({ chave: r.chave, destino: r.pacote, destino_nome: e.destino_nome, resposta: r.resposta, aprovou: r.aprovou })]);
-    await q(`UPDATE atlas.mensageiro_enviados SET aprovacao_continuar_id=$2 WHERE chave=$1`, [r.chave, c.id]);
-    await registrarEvento(q, missao, "aprovacao", { id: Number(c.id), estado: "pendente", ferramenta: "mensageiro", resumo: `Continuar a missão ${missao} com a resposta do pacote ${e.destino_nome}?` }, "atlas-mcp");
-  }
+  if (!e.missao_id) return true;
+  await registrarEvento(q, Number(e.missao_id), "pedido", { sentido: "mensageiro-retorno", estado: r.estado, destino: r.pacote, destino_nome: e.destino_nome, pedido: Number(e.id), motivo: r.motivo }, "atlas-mcp");
+  await entregarAMissao(q, d, r.chave);
   return true;
+}
+
+/** Hands what came back to the origin mission, once: a message if it is running; otherwise, for a reply, card 4. */
+async function entregarAMissao(q: Q, d: DepsMensageiro, chave: string): Promise<void> {
+  const [e] = await q<any>(`UPDATE atlas.mensageiro_enviados SET resposta_entregue=true WHERE chave=$1 AND NOT resposta_entregue AND estado IN ('aberto','negado','expirado','respondido','resposta_negada') RETURNING id, missao_id, destino, destino_nome, estado, resposta, motivo_retorno`, [chave]);
+  if (!e?.missao_id) return;
+  const missao = Number(e.missao_id), texto = respostaParaAOrigem({ estado: e.estado, pacote: e.destino, pacote_nome: e.destino_nome, resposta: e.resposta, motivo: e.motivo_retorno });
+  try {
+    if (d.ativa(missao)) { await d.mandarMensagem(missao, texto); return; }
+    // The mission has ended: nobody from the destination makes it run again; a person here decides (card 4).
+    if (e.estado === "respondido" && await d.podeContinuar(missao)) {
+      const [c] = await q<any>(
+        `INSERT INTO atlas.aprovacoes (missao_id, ferramenta, resumo, comando, classe, categoria, pedido) VALUES ($1,'mensageiro',$2,$3,'local',$4,$5) RETURNING id`,
+        [missao, `Continuar a missão ${missao} com a resposta do pacote ${e.destino_nome}?`, texto, CARTAO.continuar, JSON.stringify({ chave, destino: e.destino, destino_nome: e.destino_nome, resposta: e.resposta })]);
+      await q(`UPDATE atlas.mensageiro_enviados SET aprovacao_continuar_id=$2 WHERE chave=$1`, [chave, c.id]);
+      await registrarEvento(q, missao, "aprovacao", { id: Number(c.id), estado: "pendente", ferramenta: "mensageiro", resumo: `Continuar a missão ${missao} com a resposta do pacote ${e.destino_nome}?` }, "atlas-mcp");
+    }
+  } catch (err) {
+    await q(`UPDATE atlas.mensageiro_enviados SET resposta_entregue=false WHERE chave=$1 AND aprovacao_continuar_id IS NULL`, [chave]);   // try again next round
+    throw err;
+  }
 }
 
 /** Card 4 decided: approved, the mission continues with the reply, under the account of who approved here. */
@@ -146,9 +158,9 @@ export async function escolherNoCartao(q: Q, aprovacao: number, e: { agente?: st
   if (a.categoria === CARTAO.resposta) {
     // Edited or not, what goes back is checked: the agent's own text too.
     const bruto = e.texto ?? a.pedido?.resposta_final ?? a.pedido?.resposta ?? "";
-    const t = conferirTexto(bruto);
-    if (!t.ok && !/limite/.test(t.erro)) return { erro: t.erro };
     const texto = String(bruto).replace(/\r\n/g, "\n").trim();
+    if (!texto) return { erro: "a resposta está vazia" };
+    if (temInvisivel(texto)) return { erro: "a resposta tem caracteres invisíveis, que não apareceriam no cartão; escreva de novo sem eles" };
     if (texto.length > RESPOSTA_MAX) return { erro: `a resposta tem ${texto.length} caracteres e o limite é ${RESPOSTA_MAX}` };
     const s = pareceSegredo(texto);
     if (s) return { erro: `a resposta parece conter um segredo (${s}). Diga onde a credencial está, nunca qual é; o administrador entrega à mão` };
@@ -184,7 +196,13 @@ async function abrirMissao(q: Q, d: DepsMensageiro, chave: string): Promise<void
     return;
   }
   const texto = textoMarcado({ texto: v.pedido, motivo: r.motivo, origem: r.origem, aprovou: r.aprovou_origem, anterior: c.anterior });
-  const id = await comConta(r.conta_decidiu, () => d.criarMissao({ pedido: texto, agente: v.agente, autonomia: v.modo, origem: "mensageiro", pedido_chave: `mensageiro:${chave}` }));
+  let id: number;
+  try { id = await comConta(r.conta_decidiu, () => d.criarMissao({ pedido: texto, agente: v.agente, autonomia: v.modo, origem: "mensageiro", pedido_chave: `mensageiro:${chave}` })); }
+  catch (e: any) {
+    console.error(`mensageiro: o pedido ${chave} não abriu: ${e?.message ?? e}`);
+    await q(`UPDATE atlas.mensageiro_recebidos SET estado='negado', motivo_retorno=$2, aviso_pendente=true, aviso_proxima_em=now(), atualizado_em=now() WHERE chave=$1 AND missao_id IS NULL`, [chave, "o pedido foi aprovado, mas não pôde ser aberto neste pacote"]);
+    return;
+  }
   const [mudou] = await q(`UPDATE atlas.mensageiro_recebidos SET missao_id=$2 WHERE chave=$1 AND missao_id IS NULL RETURNING id`, [chave, id]);
   if (mudou) await comConta(r.conta_decidiu, () => registrarEvento(q, Number(id), "pedido", { sentido: "mensageiro-recebido", origem: r.origem, aprovou: r.aprovou_origem, agente: v.agente, agente_nome: v.agente_nome, modo: v.modo, modo_nome: v.modo_nome }, null));
 }
@@ -196,15 +214,22 @@ export async function registrarRespostaDoAgente(q: Q, missao: number, texto: str
 
 /** The first time the mission ends: card 3, prefilled with the agent's reply (or the final result, in the same shape). */
 export async function aoTerminarMissao(q: Q, missao: number, fim: { resultado: string | null; erro: string | null }): Promise<void> {
-  const [r] = await q<any>(`UPDATE atlas.mensageiro_recebidos SET estado='respondendo', atualizado_em=now() WHERE missao_id=$1 AND estado='aberto' RETURNING chave, origem, resposta_agente`, [missao]);
+  const [r] = await q<any>(`UPDATE atlas.mensageiro_recebidos SET estado='respondendo', atualizado_em=now(), resposta_agente = COALESCE(resposta_agente, $2) WHERE missao_id=$1 AND estado='aberto' RETURNING chave`,
+    [missao, respostaDoResultado(fim.resultado, fim.erro)]);
+  if (r) await levantarCartaoDeResposta(q, r.chave);
+}
+
+/** Card 3 for a request in "respondendo" that has none yet. Safe to call again (a crash between the two writes). */
+async function levantarCartaoDeResposta(q: Q, chave: string): Promise<void> {
+  const [r] = await q<any>(`SELECT chave, origem, missao_id, resposta_agente FROM atlas.mensageiro_recebidos WHERE chave=$1 AND estado='respondendo' AND aprovacao_resposta_id IS NULL`, [chave]);
   if (!r) return;
-  const resposta = r.resposta_agente ?? respostaDoResultado(fim.resultado, fim.erro);
   const resumo = `Mandar esta resposta ao pacote ${r.origem.pacote_nome} (${r.origem.pacote})?`;
   const [a] = await q<any>(
     `INSERT INTO atlas.aprovacoes (missao_id, ferramenta, resumo, comando, classe, categoria, pedido) VALUES ($1,'mensageiro',$2,$3,'local',$4,$5) RETURNING id`,
-    [missao, resumo, resposta, CARTAO.resposta, JSON.stringify({ chave: r.chave, origem: r.origem, resposta })]);
-  await q(`UPDATE atlas.mensageiro_recebidos SET aprovacao_resposta_id=$2 WHERE chave=$1`, [r.chave, a.id]);
-  await registrarEvento(q, missao, "aprovacao", { id: Number(a.id), estado: "pendente", ferramenta: "mensageiro", resumo }, null);
+    [r.missao_id, resumo, r.resposta_agente, CARTAO.resposta, JSON.stringify({ chave: r.chave, origem: r.origem, resposta: r.resposta_agente })]);
+  const [ligou] = await q(`UPDATE atlas.mensageiro_recebidos SET aprovacao_resposta_id=$2 WHERE chave=$1 AND aprovacao_resposta_id IS NULL RETURNING id`, [chave, a.id]);
+  if (!ligou) { await q(`DELETE FROM atlas.aprovacoes WHERE id=$1`, [a.id]); return; }   // another round got there first
+  if (r.missao_id) await registrarEvento(q, Number(r.missao_id), "aprovacao", { id: Number(a.id), estado: "pendente", ferramenta: "mensageiro", resumo }, null);
 }
 
 /** Card 3 decided: released (the edited text, if any), withheld with its reason, or expired. Goes back once. */
@@ -214,9 +239,10 @@ export async function concluirResposta(q: Q, aprovacao: number): Promise<void> {
   const estado = a.estado === "aprovada" ? "respondido" : a.estado === "negada" ? "resposta_negada" : "expirado";
   const [r] = await q<any>(
     `UPDATE atlas.mensageiro_recebidos SET estado=$2, resposta_enviada=$3, motivo_retorno=$4, conta_decidiu=$5, aviso_pendente=true, aviso_proxima_em=now(), atualizado_em=now()
-      WHERE aprovacao_resposta_id=$1 AND estado='respondendo' RETURNING chave, origem`,
+      WHERE aprovacao_resposta_id=$1 AND estado='respondendo' RETURNING chave, origem, resposta_agente`,
     [aprovacao, estado, estado === "respondido" ? (a.pedido.resposta_final ?? a.pedido.resposta) : null, estado === "resposta_negada" ? a.observacao : null, a.conta]);
-  if (r) await trilha(q, { conta: a.conta ?? "-", quem: `pacote ${r.origem.pacote}`, ferramenta: "decisão", resumo: `resposta ao pacote ${r.origem.pacote}: ${estado}${a.observacao ? ` (${a.observacao})` : ""}`, entrada: { chave: r.chave } });
+  if (r) await trilha(q, { conta: a.conta ?? "-", quem: `pacote ${r.origem.pacote}`, ferramenta: "decisão", resumo: `resposta ao pacote ${r.origem.pacote}: ${estado}${a.observacao ? ` (${a.observacao})` : ""}`,
+    entrada: { chave: r.chave, resposta_agente: r.resposta_agente, resposta_enviada: estado === "respondido" ? (a.pedido.resposta_final ?? a.pedido.resposta) : null } });
 }
 
 export async function paraAvisar(q: Q, limite = 20) {
@@ -234,10 +260,11 @@ export async function marcarAviso(q: Q, chave: string, ok: boolean, visto?: Date
 
 /** What the entrada takes back to the origin: the state, its reason and, only when released, the reply. */
 export async function lerRecebido(q: Q, chave: string) {
-  const [r] = await q<any>(`SELECT chave, origem, estado, motivo_retorno, resposta_enviada, conta_decidiu FROM atlas.mensageiro_recebidos WHERE chave=$1`, [chave]);
+  const [r] = await q<any>(`SELECT chave, origem, estado, motivo_retorno, resposta_enviada FROM atlas.mensageiro_recebidos WHERE chave=$1`, [chave]);
   if (!r) return null;
   const estado = r.estado === "respondendo" ? "aberto" : r.estado === "pendente" ? null : r.estado;
-  return { chave: r.chave, origem: r.origem.pacote as string, estado, motivo: r.motivo_retorno, resposta: r.estado === "respondido" ? r.resposta_enviada : null, aprovou: r.conta_decidiu };
+  // State, reason and the released reply: never who decided here.
+  return { chave: r.chave, origem: r.origem.pacote as string, estado, motivo: r.motivo_retorno, resposta: r.estado === "respondido" ? r.resposta_enviada : null };
 }
 
 /** Destination cards (and card 4 at the origin) expire after 7 days. */
@@ -251,13 +278,20 @@ export async function expirarMensageiro(q: Q, d: DepsMensageiro): Promise<void> 
   }
 }
 
-/** At core start: conclude what was decided while it was down, and open missions a crash left halfway. */
+/** One item failing never holds the others back. */
+async function cadaUm<T>(lista: T[], f: (x: T) => Promise<void>): Promise<void> {
+  for (const x of lista) { try { await f(x); } catch (e: any) { console.error(`mensageiro: ${e?.message ?? e}`); } }
+}
+
+/** At core start, and every few minutes: conclude what was decided while the core was down, and finish what a crash left halfway. */
 export async function retomarMensageiro(q: Q, d: DepsMensageiro): Promise<void> {
-  for (const x of await q<any>(`SELECT r.aprovacao_id FROM atlas.mensageiro_recebidos r JOIN atlas.aprovacoes a ON a.id=r.aprovacao_id WHERE r.estado='pendente' AND a.estado <> 'pendente'`)) await concluirPedido(q, d, Number(x.aprovacao_id));
-  for (const x of await q<any>(`SELECT chave FROM atlas.mensageiro_recebidos WHERE estado='aberto' AND missao_id IS NULL`)) await abrirMissao(q, d, x.chave);
-  for (const x of await q<any>(`SELECT r.aprovacao_resposta_id FROM atlas.mensageiro_recebidos r JOIN atlas.aprovacoes a ON a.id=r.aprovacao_resposta_id WHERE r.estado='respondendo' AND a.estado <> 'pendente'`)) await concluirResposta(q, Number(x.aprovacao_resposta_id));
-  for (const x of await q<any>(`SELECT id FROM atlas.aprovacoes WHERE categoria=$1 AND estado='aprovada' AND NOT (pedido ? 'concluido')`, [CARTAO.continuar])) await concluirContinuar(q, d, Number(x.id));
+  await cadaUm(await q<any>(`SELECT r.aprovacao_id FROM atlas.mensageiro_recebidos r JOIN atlas.aprovacoes a ON a.id=r.aprovacao_id WHERE r.estado='pendente' AND a.estado <> 'pendente'`), (x) => concluirPedido(q, d, Number(x.aprovacao_id)));
+  await cadaUm(await q<any>(`SELECT chave FROM atlas.mensageiro_recebidos WHERE estado='aberto' AND missao_id IS NULL`), (x) => abrirMissao(q, d, x.chave));
+  await cadaUm(await q<any>(`SELECT r.aprovacao_resposta_id FROM atlas.mensageiro_recebidos r JOIN atlas.aprovacoes a ON a.id=r.aprovacao_resposta_id WHERE r.estado='respondendo' AND a.estado <> 'pendente'`), (x) => concluirResposta(q, Number(x.aprovacao_resposta_id)));
+  await cadaUm(await q<any>(`SELECT id FROM atlas.aprovacoes WHERE categoria=$1 AND estado='aprovada' AND NOT (pedido ? 'concluido')`, [CARTAO.continuar]), (x) => concluirContinuar(q, d, Number(x.id)));
+  await cadaUm(await q<any>(`SELECT chave FROM atlas.mensageiro_recebidos WHERE estado='respondendo' AND aprovacao_resposta_id IS NULL`), (x) => levantarCartaoDeResposta(q, x.chave));
+  await cadaUm(await q<any>(`SELECT chave FROM atlas.mensageiro_enviados WHERE NOT resposta_entregue AND estado IN ('aberto','negado','expirado','respondido','resposta_negada')`), (x) => entregarAMissao(q, d, x.chave));
   // A mission that ended without raising card 3 (a crash between the end and the card): raise it now.
-  for (const x of await q<any>(`SELECT m.id, m.resultado, m.erro FROM atlas.mensageiro_recebidos r JOIN atlas.missoes m ON m.id=r.missao_id WHERE r.estado='aberto' AND m.estado IN ('concluida','falhou','cancelada')`))
-    await aoTerminarMissao(q, Number(x.id), { resultado: x.resultado, erro: x.erro });
+  await cadaUm(await q<any>(`SELECT m.id, m.resultado, m.erro FROM atlas.mensageiro_recebidos r JOIN atlas.missoes m ON m.id=r.missao_id WHERE r.estado='aberto' AND m.estado IN ('concluida','falhou','cancelada')`),
+    (x) => aoTerminarMissao(q, Number(x.id), { resultado: x.resultado, erro: x.erro }));
 }
