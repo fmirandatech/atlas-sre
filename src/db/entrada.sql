@@ -75,3 +75,20 @@ CREATE TABLE IF NOT EXISTS entrada.conexoes (
   confirmada_em timestamptz,
   entregue      boolean NOT NULL DEFAULT false
 );
+
+-- New versions of Atlas (issue #53): the last answer from GitHub and the administrator's choices. One row only.
+CREATE TABLE IF NOT EXISTS entrada.atualizacao (
+  unica          boolean PRIMARY KEY DEFAULT true CHECK (unica),
+  ligada         boolean NOT NULL DEFAULT true,       -- the daily check
+  canal          text CHECK (canal IN ('estavel','beta')),   -- NULL = follows the installed version
+  verificado_em  timestamptz,                         -- last answer
+  tentado_em     timestamptz,                         -- last attempt, answered or not
+  erro           text,
+  releases       jsonb NOT NULL DEFAULT '[]'::jsonb
+);
+-- "Later", per account and per version.
+CREATE TABLE IF NOT EXISTS entrada.atualizacao_adiada (
+  conta   text PRIMARY KEY REFERENCES entrada.contas(nome) ON DELETE CASCADE ON UPDATE CASCADE,
+  versao  text NOT NULL,
+  ate     timestamptz NOT NULL
+);

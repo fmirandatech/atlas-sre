@@ -20,6 +20,7 @@ import { rotaDoTerminal } from "./terminal-rotas.ts";
 import { enviarMensageiro, avisarMensageiro } from "./mensageiro.ts";
 import { chamarCore, conferirEntrega, entregar, type DepsEntrega } from "./entregas.ts";
 import type { Tema } from "../temas/tema.ts";
+import type { Atualizacao } from "./atualizacao.ts";
 
 export interface Armazem {
   sessaoValida(id: string | undefined): Promise<Conta | null>;
@@ -89,6 +90,8 @@ export interface DepsEntrada {
   extras?: string[];         // ATLAS_ENTRADA_ORIGENS_EXTRAS: outras origens aceitas (ex.: o Caddy da rede local)
   /** O tema padrão da instalação, já validado: veste as páginas de login e de boas-vindas e dá o vocabulário delas (plano 12). */
   temaDasPaginas?: () => Tema | null;
+  /** The notice of a new version (issue #53). Administrator only. */
+  atualizacao?: Atualizacao;
 }
 
 const PAGINAS = join(dirname(fileURLToPath(import.meta.url)), "paginas");
@@ -384,6 +387,24 @@ export function criarEntrada(d: DepsEntrada): Server {
     if (d.onboarding && await d.onboarding.atender(req, res, url, conta, json, lerJson)) return;
     if (m === "GET" && r === "/entrada/pacotes") {
       return json(res, 200, { pacotes: d.registro().filter((p) => podeVer(conta, p.id)).map((p) => ({ id: p.id, nome: p.nome })) });
+    }
+    // New version of Atlas: only announces and postpones; updating is still done in the terminal.
+    if (d.atualizacao && (r === "/entrada/atualizacao" || r.startsWith("/entrada/atualizacao/"))) {
+      if (conta.papel !== "admin") return json(res, 403, { erro: "só o administrador cuida da versão do Atlas" });
+      const a = d.atualizacao;
+      if (m === "GET" && r === "/entrada/atualizacao") return json(res, 200, await a.ver(conta.nome));
+      if (m !== "POST") return json(res, 404, { erro: "não encontrado" });
+      const b = await lerJson(req);
+      try {
+        if (r === "/entrada/atualizacao/procurar") await a.procurar();
+        else if (r === "/entrada/atualizacao/depois") await a.adiar(conta.nome, String(b?.versao ?? ""));
+        else if (r === "/entrada/atualizacao/config") {
+          const mudanca = { ...(b?.ligada !== undefined ? { ligada: b.ligada } : {}), ...(b?.canal !== undefined ? { canal: b.canal } : {}) };
+          await a.configurar(mudanca);
+          await d.armazem.evento("atualizacao-config", conta.nome, ip, mudanca);
+        } else return json(res, 404, { erro: "não encontrado" });
+      } catch (e: any) { return json(res, 400, { erro: e.message }); }
+      return json(res, 200, await a.ver(conta.nome));
     }
     if (r === "/entrada/contas" || r.startsWith("/entrada/contas/")) {
       if (conta.papel !== "admin") return json(res, 403, { erro: "só o administrador gerencia contas" });

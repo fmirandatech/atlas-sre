@@ -11,6 +11,7 @@ import { atalhosDaBarra, faixaDaLargura, tecladoAberto, consumirEsc, alturaDeRef
 import { definirChamados } from "./chamados.ts";
 import { definirRegrasDeNome } from "./nomes.ts";
 import { usePacotes, SeletorPacote, Sino } from "./pacotes.tsx";
+import { FaixaDaVersao, useAcompanharVersao } from "./versao.tsx";
 import { Tripulacao } from "./Tripulacao.tsx";
 import { avisoDoEvento, avisoDoPedido, notificar, tituloComPendentes, pedirNotificacaoNoPrimeiroClique } from "./avisos.ts";
 import { Trilha } from "./telas/Trilha.tsx";
@@ -291,6 +292,7 @@ function App() {
   definirChamados(sobre.dados?.chamados);
   definirRegrasDeNome(sobre.dados?.nomes);
   const reg = usePacotes();
+  useAcompanharVersao();
   const estacoes = estacoesComNome();
   const visiveis = estacoes.filter((e) => !e.requer || recursos.includes(e.requer));
   const barra = atalhosDaBarra(estacoes, recursos);
@@ -352,7 +354,7 @@ function App() {
         <div className="resto" aria-hidden="true" />
       </nav>
 
-      <main className="conteudo"><div key={rota} className={`troca-estacao ${transicao ? "com-transicao" : ""}`}>{tela}</div></main>
+      <main className="conteudo"><FaixaDaVersao /><div key={rota} className={`troca-estacao ${transicao ? "com-transicao" : ""}`}>{tela}</div></main>
       <Transicao alvo={transicao} />
 
       <div className="cotovelo-baixo" aria-hidden="true" />

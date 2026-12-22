@@ -336,3 +336,31 @@ test("entrada em dois endereços (a máquina e a rede): pede origem https e acei
   assert.ok(o.has("https://atlas.exemplo") && o.has("http://localhost:8780") && o.has("http://127.0.0.1:8780"));
   assert.ok(!origensDaEntrada("https://atlas.exemplo", "192.0.2.28", 8780).has("http://localhost:8780"));
 });
+
+test("new version: only the administrator sees it, postpones, checks and changes the settings", async () => {
+  const feito: any[] = [];
+  const atualizacao: any = {
+    async ver(conta: string) { return { atual: "0.1.0", conta }; }, async rodada() {},
+    async procurar() { feito.push("procurar"); },
+    async adiar(conta: string, versao: string) { if (versao !== "0.2.0") throw new Error("essa não é a versão oferecida"); feito.push([conta, versao]); },
+    async configurar(m: any) { feito.push(m); },
+  };
+  const s = criarEntrada({ armazem, registro: () => [], segredo: () => SEG, origem: ORIGEM, proxyConfiavel: false, endereco: "127.0.0.1", atualizacao });
+  await new Promise<void>((r) => s.listen(0, "127.0.0.1", r));
+  const antes = base; base = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+  try {
+    const adm = await armazem.abrirSessao("adm", false), ana = await armazem.abrirSessao("ana", false);
+    const post = (rota: string, cookie: string, corpo: object = {}, origin = ORIGEM) => pedir(rota, { metodo: "POST", cookie, cabecalhos: { origin, "content-type": "application/json" }, corpo: JSON.stringify(corpo) });
+    assert.equal((await pedir("/entrada/atualizacao")).status, 401);
+    assert.equal((await pedir("/entrada/atualizacao", { cookie: ana })).status, 403);
+    for (const r of ["procurar", "depois", "config"]) assert.equal((await post(`/entrada/atualizacao/${r}`, ana, { versao: "0.2.0" })).status, 403);
+    assert.equal((await post("/entrada/atualizacao/procurar", adm, {}, "http://mal.exemplo")).status, 403);
+    assert.deepEqual(feito, []);
+    assert.deepEqual(JSON.parse((await pedir("/entrada/atualizacao", { cookie: adm })).corpo), { atual: "0.1.0", conta: "adm" });
+    assert.equal((await post("/entrada/atualizacao/procurar", adm)).status, 200);
+    assert.equal((await post("/entrada/atualizacao/depois", adm, { versao: "0.2.0" })).status, 200);
+    assert.equal((await post("/entrada/atualizacao/depois", adm, { versao: "9.9.9" })).status, 400);
+    assert.equal((await post("/entrada/atualizacao/config", adm, { ligada: false, canal: "beta", outro: 1 })).status, 200);
+    assert.deepEqual(feito, ["procurar", ["adm", "0.2.0"], { ligada: false, canal: "beta" }]);
+  } finally { base = antes; s.closeAllConnections(); s.close(); }
+});

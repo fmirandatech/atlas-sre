@@ -151,6 +151,7 @@ O Atlas entrega ferramentas de verdade a um agente de IA na sua máquina. Isto �
 **O que sai da sua máquina**
 
 - Os prompts, os arquivos que o agente lê e a saída dos comandos que ele roda vão para o seu provedor de modelo, exatamente como iriam com o Claude Code no terminal. O seu `~/.claude/CLAUDE.md` pessoal, se existir, entra nas instruções do agente.
+- Uma vez por dia, o Atlas pede ao GitHub a lista pública das versões dele, para avisar o administrador quando há uma nova. O pedido não leva nada sobre a sua instalação, e dá para desligar na Configuração.
 - Qualquer outra coisa só sai pelas ferramentas que você conectou: os CLIs `gh` e `glab`, os servidores MCP e os comandos que o agente rodar.
 
 Achou uma vulnerabilidade? Veja o [SECURITY.md](SECURITY.md).

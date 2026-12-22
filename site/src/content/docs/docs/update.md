@@ -13,6 +13,8 @@ git pull
 ./instalar.sh
 ```
 
+When a new version is out, the administrator sees a notice at the top of the screen and in the bell, with what changed. **Configuração › Atlas** (settings) shows the installed version, a button to check right away, the choice between final versions only or test versions too, and a switch to turn the check off. Atlas asks GitHub once a day which versions were published, and the request carries nothing about your installation.
+
 The installer updates the dependencies, the interface, the services and the database of each running package, and restarts everything on the new code. Your accounts, missions, packages and settings stay as they are. If a mission is running, it stops first and tells you, so it does not cut the agent off.
 
 ## Adjusting the services

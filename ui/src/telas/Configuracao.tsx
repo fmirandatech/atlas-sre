@@ -16,6 +16,7 @@ import { AbaTerminais } from "./AbaTerminais.tsx";
 import { AbaIntegracoes } from "./AbaIntegracoes.tsx";
 import { lerNomeHost, descreverNome, temConvencao } from "../nome-host.ts";
 import { SeletorTema } from "./SeletorTema.tsx";
+import { PainelDaVersao } from "../versao.tsx";
 import { InterruptorMovimento } from "../InterruptorMovimento.tsx";
 
 /** Selo PRD / HML pelo nome do host (convenção do banco); fora da convenção, nada. */
@@ -547,6 +548,7 @@ function AbaAtlas() {
   );
   return (
     <div className="grade">
+      <PainelDaVersao />
       <Painel titulo="Atlas" cor={COR.frota} classe="c7" acoes={<button className="pilula" style={{ ["--cor" as any]: COR.saude }} disabled={!f} onClick={salvar}>salvar</button>}>
         <div className="formulario">
           <label className="campo largo">Operador (quem aprova no portão; aparece nos prompts)
