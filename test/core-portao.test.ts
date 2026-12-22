@@ -41,3 +41,40 @@ test("o classificador padrão lê a forma ssh host \"comando\"", () => {
   assert.equal(classificadorPadrao(`ssh HOST-01 ${JSON.stringify("uptime")}`).category, "ssh-readonly");
   assert.equal(classificadorPadrao(`ssh HOST-01 ""`).category, "empty");
 });
+
+test("a command with more than one line is never a simple read, even if a package classifier says so", () => {
+  const aprovado = { hostsAprovados: ["HOST-01"] };
+  for (const comando of ["df -h\nalgo-estranho", "uptime\r\nalgo-estranho", "cat /tmp/a \\\nalgo-estranho"]) {
+    assert.deepEqual([p({ comando, ...aprovado }).decisao, p({ comando, ...aprovado }).categoria], ["pedir", "ssh-mutating"], comando);
+    assert.equal(p({ comando, ...aprovado, classeHost: "protegido" }).decisao, "negar", comando);
+  }
+  assert.equal(p({ comando: "df -h\n", ...aprovado }).decisao, "liberar");   // only a trailing line break
+  definirClassificador(() => ({ decision: "allow", reason: "leitura", category: "ssh-readonly" }));
+  try { assert.equal(p({ comando: "df -h\nalgo-estranho", ...aprovado }).decisao, "pedir"); }
+  finally { definirClassificador(null); }
+});
+
+test("a read command with an option that changes the host, writes a file or reaches another host asks", () => {
+  for (const comando of [
+    "ip link set eth0 down", "ip addr add 192.0.2.9/24 dev eth0", "ip a flush dev eth0", "ip route del default",
+    "date -s 2020-01-01", "date --set=2020-01-01", "date -us 10:00", "date 010100002020", "hostname outro", "hostname -F /tmp/x",
+    "journalctl --vacuum-size=1K", "journalctl --vac 1K", "journalctl --rotate", "journalctl -u nginx --flush", "journalctl --cursor-file=/tmp/x",
+    "ss -K dst 192.0.2.1", "ss -tK", "ss --kill", "ss -D /tmp/x", "systemctl status -H outro nginx", "systemctl show --host=outro",
+    "df-outro", "uptime.sh",
+    // the same options, written so that only the shell reveals them
+    "journalctl '--rotate'", 'journalctl "--rotate"', "journalctl \\--rotate", "journalctl {--rotate,-q}", "journalctl --since=x$IFS--rotate", "ss '-K'", "systemctl status '-Houtro'",
+  ]) {
+    assert.equal(p({ comando, hostsAprovados: ["HOST-01"] }).decisao, "pedir", comando);
+    assert.equal(p({ comando, classeHost: "protegido", hostsAprovados: ["HOST-01"] }).decisao, "negar", comando);
+  }
+});
+
+test("everyday reads still pass on an authorized host", () => {
+  for (const comando of [
+    "ip a", "ip addr", "ip addr show dev eth0", "ip link show", "ip route", "ip route get 192.0.2.1", "ip route list",
+    "date", "date -u", "date +%F", "date '+%F %T'", "date -u +%s", "hostname", "hostname -f", "hostname -I",
+    "journalctl -u nginx -n 100 --no-pager", "journalctl --since '1 hour ago' -p err", "journalctl --disk-usage", "journalctl -xeu nginx",
+    "ss -tlnp", "ss -s", "ss state established", "systemctl status nginx --no-pager", "systemctl list-units --failed",
+    "uptime", "free -m", "du -x --max-depth=1 /var", "top -b -n 1", "docker ps -a", "kubectl get pods -A", "cat /etc/hosts",
+  ]) assert.equal(p({ comando, hostsAprovados: ["HOST-01"] }).decisao, "liberar", comando);
+});
