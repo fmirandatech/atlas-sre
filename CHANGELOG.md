@@ -1,0 +1,55 @@
+# Changelog
+
+## 0.1.0-beta.1 (2026-12-22)
+
+The first published version of Atlas SRE. It is a beta: try it, and tell us what breaks. *[Português abaixo](#português)*
+
+### English
+
+Atlas SRE is a command bridge for your AI agents. You dispatch missions to a crew of agents, answer their permission requests on screen, and keep a trail of what they did. It runs on your machine, with Claude Code as the engine.
+
+**What you get**
+
+- **A crew per project.** Agents with a name, a job and a ceiling on how much freedom they can get, plus a catalog of ready-made ones.
+- **Missions you steer.** Follow the agent live, send a message halfway, interrupt, continue, or ask for a plan first and approve it.
+- **Permissions as cards.** What Claude Code would ask in the terminal shows up in the browser, with the full command or the diff. A person answers.
+- **An audit trail.** Commands, edits, reads and decisions are recorded per mission, with filters and export.
+- **Packages.** Each project has its own processes, database, credentials and working folder. An agent can ask something of another package, and a person approves each step.
+- **Atlas from the terminal.** The `atlas` command lets the AI in your terminal use Atlas with your account.
+- **Themes.** Two built in, and yours in a YAML file.
+
+**Good to know before installing**
+
+- It needs Linux with systemd, and a Claude Code login or an Anthropic API key. macOS and Windows are not supported yet.
+- The interface is in Brazilian Portuguese. English is on the roadmap.
+- Packages are separated, but they are not a sandbox: agents run as your user, under the permission rules.
+- Updating is still done in the terminal, with `git pull` and `./instalar.sh`.
+
+**If you already ran Atlas from the code:** the mode that approved changes automatically outside production is gone. Packages that used it now propose, and a person answers.
+
+[Install](https://github.com/fmirandatech/atlas-sre#quick-start) · [Report a problem](https://github.com/fmirandatech/atlas-sre/issues/new/choose) · [Report a vulnerability](https://github.com/fmirandatech/atlas-sre/blob/main/SECURITY.md)
+
+### Português
+
+O Atlas SRE é uma ponte de comando para os seus agentes de IA. Você despacha missões para uma equipe de agentes, responde aos pedidos de permissão na tela e guarda uma trilha do que eles fizeram. Roda na sua máquina, com o Claude Code como motor.
+
+**O que você encontra**
+
+- **Uma equipe por projeto.** Agentes com nome, cargo e um teto para a liberdade que podem receber, e um catálogo de agentes prontos.
+- **Missões que você conduz.** Acompanhe o agente ao vivo, mande uma mensagem no meio, interrompa, continue, ou peça antes um plano e aprove.
+- **Permissões em cartões.** O que o Claude Code perguntaria no terminal aparece no navegador, com o comando completo ou a diferença da edição. Quem responde é uma pessoa.
+- **Uma trilha de auditoria.** Comandos, edições, leituras e decisões ficam registrados por missão, com filtros e exportação.
+- **Pacotes.** Cada projeto tem processos, banco, credenciais e pasta de trabalho próprios. Um agente pode pedir algo a outro pacote, e uma pessoa aprova cada passo.
+- **O Atlas pelo terminal.** O comando `atlas` deixa a IA do seu terminal usar o Atlas com a sua conta.
+- **Temas.** Dois embutidos, e o seu num arquivo YAML.
+
+**Bom saber antes de instalar**
+
+- Precisa de Linux com systemd e de um login do Claude Code ou uma chave da API da Anthropic. macOS e Windows ainda não são atendidos.
+- A interface está em português do Brasil. O inglês está no roteiro.
+- Os pacotes são separados, mas não são um sandbox: os agentes rodam com o seu usuário, sob as regras de permissão.
+- A atualização ainda é feita no terminal, com `git pull` e `./instalar.sh`.
+
+**Se você já rodava o Atlas pelo código:** o modo que aprovava mudanças sozinho fora de produção saiu. Os pacotes que o usavam agora propõem, e uma pessoa responde.
+
+[Instalar](https://github.com/fmirandatech/atlas-sre/blob/main/README.pt-BR.md#início-rápido) · [Relatar um problema](https://github.com/fmirandatech/atlas-sre/issues/new/choose) · [Relatar uma vulnerabilidade](https://github.com/fmirandatech/atlas-sre/blob/main/SECURITY.md)
