@@ -47,4 +47,4 @@ Os arquivos estão em `catalogo/agentes/` no repositório.
 ## Montar a equipe
 O Copiloto, o agente do pacote Atlas, oferece montar uma equipe quando cria um pacote. Toda mudança que ele propõe espera a sua confirmação na tela.
 
-<figure class="soon"><span>Captura de tela em breve:</span> a tela Equipe de um pacote, com o cargo e o modo máximo de cada agente.</figure>
+![A tela Equipe de um pacote: cinco agentes, cada um com cargo, descrição e modo máximo](@assets/equipe.png)

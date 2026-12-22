@@ -19,6 +19,8 @@ O seu tema é um único `tema.yaml` em `~/.config/atlas/temas/<id>/`. Os valores
 ## Escolher um tema
 Em Configuração › Atlas › Aparência, com prévia na hora. Atrás da entrada única, a escolha fica na sua conta e vale em todos os pacotes.
 
+![A seção Aparência com a prévia do tema Console de bordo, antes de salvar](@assets/aparencia.png)
+
 ## Movimento
 O Atlas respeita o "reduzir movimento" do sistema, e cada pessoa também pode desligar o movimento na seção Aparência.
 
