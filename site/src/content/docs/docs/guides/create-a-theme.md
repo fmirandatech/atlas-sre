@@ -2,7 +2,7 @@
 title: Create a theme
 description: From the example theme to your own saved theme, with a live preview, inheritance from a built-in theme, and what to do when a theme is refused.
 sourceFile: docs/TEMAS.md
-sourceCommit: "60aa971"
+sourceCommit: "2da4073"
 sidebar:
   order: 3
 ---

@@ -2,7 +2,7 @@
 title: Access from other devices
 description: Put a TLS proxy in front of the entrance to use Atlas on the local network, on a server with a domain, or behind a proxy on another machine.
 sourceFile: docs/INSTALAR.md
-sourceCommit: "46f5249"
+sourceCommit: "6411ead"
 sidebar:
   order: 2
 ---

@@ -2,7 +2,7 @@
 title: Postgres admin
 description: "The Postgres admin role without superuser: what it can do, how an older installation is demoted, and how to do it by hand."
 sourceFile: docs/INSTALAR.md
-sourceCommit: "46f5249"
+sourceCommit: "6411ead"
 sidebar:
   order: 4
 ---
