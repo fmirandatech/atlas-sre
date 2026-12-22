@@ -1,6 +1,6 @@
 {
   "name": "atlas-sre",
-  "version": "1.0.0",
+  "version": "0.0.0",
   "description": "Atlas SRE: uma ponte de comando para agentes de IA. Você despacha missões para uma equipe de agentes, responde aos pedidos de permissão na tela e tem a trilha de tudo o que foi feito, com um pacote isolado por projeto.",
   "license": "Apache-2.0",
   "type": "module",
