@@ -7,7 +7,7 @@ Um pacote é uma pasta de projeto registrada no Atlas. Você cria um pela conver
 
 O resto vem do que a pasta já tem: o `CLAUDE.md`, os agentes de `.claude/agents`, o `.mcp.json` e o `.mise.toml` (ferramentas e variáveis de ambiente do projeto).
 
-### Pedidos de um pacote a outro (Mensageiro)
+## Pedidos entre pacotes (Mensageiro)
 
 Um agente de um pacote pode pedir algo a outro pacote, por exemplo um banco novo à infraestrutura, mesmo quando as contas dos dois são de pessoas diferentes. Cada passo passa por uma pessoa:
 
