@@ -75,3 +75,12 @@ test("aprovar com um motivo escrito não vale para o cartão de missão em pacot
   assert.equal(decisaoRecusada("missao-em-pacote", "aprovar", "   "), null);
   assert.equal(decisaoRecusada("harness", "aprovar", "ok"), null);
 });
+
+test("Mensageiro cards: approving with a note is refused too (it would not reach anyone); denying with a reason is fine", async () => {
+  const { decisaoRecusada } = await import("../src/core/pedidos.ts");
+  for (const c of ["mensageiro-ida", "mensageiro-pedido", "mensageiro-resposta"]) {
+    assert.match(decisaoRecusada(c, "aprovar", "só se der") ?? "", /negue/, c);
+    assert.equal(decisaoRecusada(c, "negar", "fora do escopo"), null, c);
+  }
+  assert.equal(decisaoRecusada("mensageiro-continuar", "aprovar", "ok"), null);
+});

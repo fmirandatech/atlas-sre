@@ -64,6 +64,9 @@ test("destination: the agent's reply becomes card 3 when the mission ends; the p
   assert.equal(cartoes.length, 1);
   assert.equal(cartoes[0].pedido.resposta, "## O que foi feito\nCriei o usuário leitor.");
   assert.match(await mb.escolherNoCartao(q, cartoes[0].id, { texto: "senha: Tr0ub4dor&3xyz" }) ?? "", /senha/);
+  // approving without editing still goes through the detector: the agent's own text is checked too
+  await q(`UPDATE atlas.aprovacoes SET pedido = pedido || '{"resposta":"token ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'::jsonb WHERE id=$1`, [cartoes[0].id]);
+  assert.match(await mb.escolherNoCartao(q, cartoes[0].id, {}) ?? "", /GitHub/);
   assert.equal(await mb.escolherNoCartao(q, cartoes[0].id, { texto: "## O que foi feito\nCriei o usuário leitor; a senha está no cofre." }), null);
   await decidir(cartoes[0].id, "aprovada");
   await mb.concluirResposta(q, cartoes[0].id);

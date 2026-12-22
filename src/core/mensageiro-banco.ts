@@ -44,12 +44,12 @@ export async function paraEnviar(q: Q, limite = 20) {
 }
 
 /** Delivered, or try again in a minute; after 7 days of failures, gives up as not delivered (and says so in the mission). */
-export async function marcarEnvio(q: Q, chave: string, ok: boolean, motivo?: string): Promise<void> {
+export async function marcarEnvio(q: Q, chave: string, ok: boolean, motivo?: string, definitivo = false): Promise<void> {
   if (ok) { await q(`UPDATE atlas.mensageiro_enviados SET estado='enviado', atualizado_em=now() WHERE chave=$1 AND estado='aprovado'`, [chave]); return; }
   const [r] = await q<any>(
     `UPDATE atlas.mensageiro_enviados SET tentativas=tentativas+1, proxima_em=now() + $2::interval, atualizado_em=now(),
-       estado = CASE WHEN criado_em < now() - $3::interval THEN 'nao_entregue' ELSE estado END, motivo_retorno = COALESCE($4, motivo_retorno)
-     WHERE chave=$1 AND estado='aprovado' RETURNING estado, missao_id, destino_nome`, [chave, ESPERA, DESISTE, motivo ?? null]);
+       estado = CASE WHEN $5 OR criado_em < now() - $3::interval THEN 'nao_entregue' ELSE estado END, motivo_retorno = COALESCE($4, motivo_retorno)
+     WHERE chave=$1 AND estado='aprovado' RETURNING estado, missao_id, destino_nome`, [chave, ESPERA, DESISTE, motivo ?? null, definitivo]);
   if (r?.estado === "nao_entregue" && r.missao_id) await registrarEvento(q, Number(r.missao_id), "pedido", { sentido: "mensageiro-retorno", estado: "nao_entregue", destino_nome: r.destino_nome, motivo: motivo ?? null }, "atlas-mcp");
 }
 
@@ -132,17 +132,19 @@ export async function receberPedido(q: Q, d: DepsMensageiro, p: { chave: string;
  * Returns why it is refused, or null. A reply that looks like it carries a secret is refused.
  */
 export async function escolherNoCartao(q: Q, aprovacao: number, e: { agente?: string; modo?: string; texto?: string }): Promise<string | null> {
-  const [a] = await q<any>(`SELECT categoria, estado FROM atlas.aprovacoes WHERE id=$1`, [aprovacao]);
+  const [a] = await q<any>(`SELECT categoria, estado, pedido FROM atlas.aprovacoes WHERE id=$1`, [aprovacao]);
   if (!a || a.estado !== "pendente") return "este cartão já foi decidido";
   if (a.categoria === CARTAO.pedido) {
     if (e.modo !== undefined && !MODOS_DE_PEDIDO.includes(String(e.modo))) return `modo desconhecido; use ${MODOS_DE_PEDIDO.join(", ")}`;
     await q(`UPDATE atlas.aprovacoes SET pedido = pedido || $2::jsonb WHERE id=$1`, [aprovacao, JSON.stringify({ ...(e.agente ? { agente: String(e.agente) } : {}), ...(e.modo ? { modo: String(e.modo) } : {}) })]);
     return null;
   }
-  if (a.categoria === CARTAO.resposta && e.texto !== undefined) {
-    const t = conferirTexto(e.texto);
+  if (a.categoria === CARTAO.resposta) {
+    // Edited or not, what goes back is checked: the agent's own text too.
+    const bruto = e.texto ?? a.pedido?.resposta_final ?? a.pedido?.resposta ?? "";
+    const t = conferirTexto(bruto);
     if (!t.ok && !/limite/.test(t.erro)) return t.erro;
-    const texto = String(e.texto).replace(/\r\n/g, "\n").trim();
+    const texto = String(bruto).replace(/\r\n/g, "\n").trim();
     if (texto.length > RESPOSTA_MAX) return `a resposta tem ${texto.length} caracteres e o limite é ${RESPOSTA_MAX}`;
     const s = pareceSegredo(texto);
     if (s) return `a resposta parece conter um segredo (${s}). Diga onde a credencial está, nunca qual é; o administrador entrega à mão`;
