@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.0-beta.2](https://github.com/fmirandatech/atlas-sre/compare/v0.1.0-beta.1...v0.1.0-beta.2) (2026-12-22)
+
+
+### New
+
+* **entrada:** tell the administrator when a new version is out ([038672a](https://github.com/fmirandatech/atlas-sre/commit/038672a228582529f3290cf9179eea82eadbe275)), refs [#53](https://github.com/fmirandatech/atlas-sre/issues/53)
+
 ## 0.1.0-beta.1 (2026-12-22)
 
 The first published version of Atlas SRE. It is a beta: try it, and tell us what breaks. *[Português abaixo](#português)*
