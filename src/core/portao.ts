@@ -21,7 +21,26 @@ import type { Classificacao } from "./pacote.ts";
  * o resto é tratado como mudança (pede aprovação). O pacote pode trocar por um
  * classificador do ambiente (o pacote pode trazer o seu).
  */
-const LEITURA = /^(df|du|free|uptime|uname|hostname|date|id|whoami|cat|head|tail|ls|stat|wc|lsblk|findmnt|ps|top -b|journalctl|ss|ip (a|addr|route|link)|systemctl (status|show|is-active|is-enabled|list-units|list-timers)|docker (ps|images|info|inspect|system df|service (ls|ps|inspect)|node (ls|inspect)|stack (ls|ps))|crictl (ps|images|pods|stats)|kubectl (get|describe|top|logs))\b/;
+const LEITURA = /^(df|du|free|uptime|uname|hostname|date|id|whoami|cat|head|tail|ls|stat|wc|lsblk|findmnt|ps|top -b|journalctl|ss|ip (a|addr|route|link)|systemctl (status|show|is-active|is-enabled|list-units|list-timers)|docker (ps|images|info|inspect|system df|service (ls|ps|inspect)|node (ls|inspect)|stack (ls|ps))|crictl (ps|images|pods|stats)|kubectl (get|describe|top|logs))(?=\s|$)/;
+/**
+ * Reads that some option turns into something else: change the host, write a file or reach another host. For these the
+ * whole command has to match, with only the options listed here; anything else asks. Long options are complete on
+ * purpose, because these programs also accept them abbreviated.
+ */
+const TEXTO = String.raw`(?:'(?!-)[^']*'|"(?!-)[^"]*"|[^\s'"-][^\s'"]*)`;
+const inteiro = (cmd: string, opcoes: string) => new RegExp(`^${cmd}(?:\\s+(?:${opcoes}))*$`);
+const SO_ASSIM: [RegExp, RegExp][] = [
+  [/^ip\s/, /^ip (a|addr|route|link)(\s+(show|list|ls)(\s.*)?|\s+get\s.*)?$/],
+  [/^date\b/, inteiro("date", String.raw`-u|-R|-I\w*|--utc|\+\S+|'\+[^']*'|"\+[^"]*"`)],
+  [/^hostname\b/, inteiro("hostname", "-[AIdfis]+")],
+  [/^journalctl\b/, inteiro("journalctl", String.raw`-[abefklmqrx]*(?:[bnoptuFSU]\S*)?|--(?:since|until|unit|user-unit|identifier|priority|lines|output|boot|grep|field)(?:=\S*(?:'[^']*'|"[^"]*")?)?|--(?:no-pager|no-hostname|all|catalog|dmesg|disk-usage|follow|full|list-boots|merge|quiet|reverse|system|user|utc)|${TEXTO}`)],
+  [/^ss\b/, inteiro("ss", String.raw`-[HOVZabdeilmnoprstuwx460]+|${TEXTO}`)],
+  [/^systemctl\b/, inteiro("systemctl", String.raw`-[al]+|-[npt]\s*\S+|--(?:all|failed|full|no-legend|no-pager|plain|quiet|user|value)|--(?:lines|output|property|state|type)(?:=\S+)?|${TEXTO}`)],
+];
+/** What the shell would rewrite ($x, \x, {a,b}) can hide an option, so it does not fit any form either. */
+const leituraSimples = (c: string) => LEITURA.test(c) && SO_ASSIM.every(([quando, forma]) => !quando.test(c) || (!/[$\\{]/.test(c) && forma.test(c)));
+/** A line break separates commands in the shell, like ";". One at the end changes nothing. */
+const variasLinhas = (c: string) => /[\n\r]/.test(c.trim());
 const PERIGOSO = /[;&|`<>]|\$\(|\b(rm|mv|dd|mkfs|kill|pkill|reboot|shutdown|poweroff|prune|delete|purge|scale|update|restart|stop|start|apply|patch|tee|chmod|chown|truncate|sed\s+-i)\b/;
 const PROIBIDO = /\brm\s+-[a-z]*r[a-z]*f?\s+\/(\s|$)|\bmkfs\b|\bdd\b[^"]*\bof=\/dev\//;
 
@@ -32,7 +51,7 @@ export function classificadorPadrao(cmd: string): Classificacao {
   interno = interno.trim();
   if (!interno) return { decision: "deny", reason: "comando vazio", category: "empty" };
   if (PROIBIDO.test(interno)) return { decision: "deny", reason: "comando destrutivo", category: "hard-deny" };
-  if (!PERIGOSO.test(interno) && LEITURA.test(interno)) return { decision: "allow", reason: "leitura simples", category: "ssh-readonly", host: m?.[1] };
+  if (!PERIGOSO.test(interno) && !variasLinhas(interno) && leituraSimples(interno)) return { decision: "allow", reason: "leitura simples", category: "ssh-readonly", host: m?.[1] };
   return { decision: "deny", reason: "não reconhecido como leitura", category: "ssh-mutating", host: m?.[1] };
 }
 
@@ -63,7 +82,9 @@ export function decidirPortao(p: PedidoComando): DecisaoPortao {
     return { decisao: "negar", motivo: "host com nome inválido", categoria: "host-invalido" };
   }
   // O classificador avalia o comando como seria executado: ssh <host> "<comando>".
-  const c = classificar(`ssh ${p.host} ${JSON.stringify(p.comando)}`);
+  let c = classificar(`ssh ${p.host} ${JSON.stringify(p.comando)}`);
+  // Whatever classifier is in use, more than one line is more than one command.
+  if (c.category === "ssh-readonly" && variasLinhas(p.comando)) c = { decision: "deny", reason: "mais de uma linha", category: "ssh-mutating", host: p.host };
   if (NEGAR_SEMPRE.has(c.category)) return { decisao: "negar", motivo: c.reason, categoria: c.category };
 
   const muda = c.category !== "ssh-readonly";
