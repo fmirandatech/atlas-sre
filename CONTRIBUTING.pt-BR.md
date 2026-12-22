@@ -37,6 +37,7 @@ Nunca faça commit de `config.env`, `atlas.config.yaml`, `secrets.env` ou de qua
 - A maior parte da lógica fica em funções puras, para testar sem banco, rede ou modelo. Ponha a decisão numa função pura, teste, e deixe fina a parte que toca o mundo de fora.
 - Mudança de comportamento vem com teste. Correção de bug vem com um teste que falha sem ela.
 - Alguns testes leem a documentação e os arquivos de tema. Se você mudar um guia, rode os testes.
+- Todo pull request roda o CI: testes do núcleo, testes de banco num Postgres temporário, build da interface e do site, mensagens dos commits e busca de segredos. Para quem é de fora do projeto, um mantenedor aprova cada execução antes.
 
 ## O que o projeto defende
 

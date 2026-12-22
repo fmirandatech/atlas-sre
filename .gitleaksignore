@@ -1,0 +1,3 @@
+# Invented examples in the test that proves secrets are refused. One line per finding, by commit.
+fce33d1e044bbd1ea6dd5871a3d36911fc94d790:test/mensageiro.test.ts:slack-bot-token:66
+fce33d1e044bbd1ea6dd5871a3d36911fc94d790:test/mensageiro.test.ts:jwt:68
