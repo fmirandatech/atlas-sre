@@ -5,7 +5,7 @@ import { t } from "./vocabulario.ts";
 export const ROTULO_TRILHA: Record<string, string> = {
   comando: "comando", edicao: "edição", leitura: "leitura", busca: "busca", web: "web",
   ferramenta: "ferramenta", permissao: "permissão", operador: "operador", subagente: "subagente",
-  get pedido() { return t("trilha.tipo.pedido"); }, get terminal() { return t("trilha.tipo.terminal"); },
+  get pedido() { return t("trilha.tipo.pedido"); }, get terminal() { return t("trilha.tipo.terminal"); }, get mensageiro() { return t("trilha.tipo.mensageiro"); },
 };
 
 // As classes do tipo levam o prefixo "tipo-": "leitura" sozinha é a classe de largura de leitura.

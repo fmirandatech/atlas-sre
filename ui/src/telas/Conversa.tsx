@@ -24,6 +24,8 @@ import { AUTONOMIAS } from "../../../src/core/autonomia.ts";
 import { Aprovacao, AprovarPlano, AssumirNoTerminal, NoDiario, ComentarioParaPostar, DespacharExecucao } from "./Missao.tsx";
 import { blocosDoFollowup } from "../followup.ts";
 import { chamadoDaMissao } from "../entrega.tsx";
+import { PedidosAPacotes } from "../CartaoMensageiro.tsx";
+import { fioDosPedidos } from "../mensageiro-logica.ts";
 
 const MODOS = ["propoe", "aceita-edicoes", "leitura", "plano", "auto", "livre"];
 const ROTULO_ATIVIDADE: Record<string, string> = { pensando: "pensando", escrevendo: "escrevendo", ferramenta: "usando", falando: "respondendo" };
@@ -240,6 +242,7 @@ export function Conversa({ d, eventos, recarregar }: { d: any; eventos: Evento[]
         )}
         {!viva && chave && blocoJira && <div className="cv-acao"><ComentarioParaPostar missaoId={id} chave={chave} inicial={blocoJira} /></div>}
         {!viva && d.entrega?.tipo === "diagnostico" && chave && <div className="cv-acao"><DespacharExecucao missao={d} chave={chave} /></div>}
+        {d.mensageiro?.length ? <div className="cv-acao"><h4>{vt("mensageiro.lista.titulo")}</h4><PedidosAPacotes lista={fioDosPedidos(d.mensageiro)} /></div> : null}
       </div>
 
       <div className="cv-rodape">
