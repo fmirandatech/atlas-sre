@@ -26,6 +26,13 @@ Atlas never asks for your Claude account password, and it does not read, store o
 macOS and Windows are not supported yet.
 
 ## Install
+In one line:
+```bash
+curl -fsSL https://atlas.postbridges.io/install.sh | bash
+```
+That script ([read it first, if you like](https://atlas.postbridges.io/install.sh)) clones the repository into `~/atlas-sre`, or updates it if it is already there, and runs `./instalar.sh`. To use another folder: `curl -fsSL https://atlas.postbridges.io/install.sh | ATLAS_DIR=~/src/atlas bash`.
+
+Or, step by step:
 ```bash
 git clone https://github.com/fmirandatech/atlas-sre.git
 cd atlas-sre

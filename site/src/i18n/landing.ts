@@ -110,7 +110,7 @@ export const landing: Record<Lang, LandingCopy> = {
 			badges: ['Apache-2.0', 'Linux + systemd', 'Beta'],
 			card: {
 				title: 'Approval request: install Atlas SRE on this machine',
-				body: 'Clone the repository and run the installer. It asks for sudo once, to install and start Postgres.',
+				body: 'Downloads Atlas into ~/atlas-sre and runs its installer. It asks for sudo once, to install and start Postgres.',
 				copy: 'Copy',
 				copied: 'Copied',
 				tags: ['your machine', '127.0.0.1'],
@@ -118,7 +118,8 @@ export const landing: Record<Lang, LandingCopy> = {
 				install: 'Install',
 				docs: 'Read the docs',
 				star: 'Star on GitHub',
-				note: 'Re-running the installer is safe: it picks up where it stopped.',
+				note: 'Running it again is safe: it updates and picks up where it stopped.',
+				readScript: 'Read the script first',
 			},
 			shotAlt: 'The Atlas home screen: the crew at the top, missions in progress, and a permission request waiting for an answer',
 			shotCaption: 'Central, the home screen: the crew on top, a request waiting for you, missions running and CI on the main branch. The interface is in Brazilian Portuguese.',
@@ -236,7 +237,7 @@ export const landing: Record<Lang, LandingCopy> = {
 				{
 					title: 'Run the installer',
 					body: 'It installs Node 24 for your user, Postgres if missing, generated passwords you never see, and the services.',
-					code: 'git clone https://github.com/fmirandatech/atlas-sre.git\ncd atlas-sre\n./instalar.sh',
+					code: 'curl -fsSL https://atlas.postbridges.io/install.sh | bash',
 				},
 				{
 					title: 'Open localhost:8780 and meet the Copilot',
@@ -331,7 +332,7 @@ export const landing: Record<Lang, LandingCopy> = {
 			badges: ['Apache-2.0', 'Linux + systemd', 'Beta'],
 			card: {
 				title: 'Pedido de aprovação: instalar o Atlas SRE nesta máquina',
-				body: 'Clone o repositório e rode o instalador. Ele pede sudo uma vez, para instalar e ligar o Postgres.',
+				body: 'Baixa o Atlas em ~/atlas-sre e roda o instalador. Ele pede sudo uma vez, para instalar e ligar o Postgres.',
 				copy: 'Copiar',
 				copied: 'Copiado',
 				tags: ['a sua máquina', '127.0.0.1'],
@@ -339,7 +340,8 @@ export const landing: Record<Lang, LandingCopy> = {
 				install: 'Instalar',
 				docs: 'Ler a documentação',
 				star: 'Dar estrela no GitHub',
-				note: 'Rodar o instalador de novo é seguro: ele continua de onde parou.',
+				note: 'Rodar de novo é seguro: ele atualiza e continua de onde parou.',
+				readScript: 'Ler o script antes',
 			},
 			shotAlt: 'A tela inicial do Atlas: a equipe no topo, as missões em andamento e um pedido de permissão esperando resposta',
 			shotCaption: 'A Central, tela inicial: a equipe no topo, um pedido aguardando você, as missões rodando e o CI do branch principal.',
@@ -456,7 +458,7 @@ export const landing: Record<Lang, LandingCopy> = {
 				{
 					title: 'Rode o instalador',
 					body: 'Ele instala o Node 24 para o seu usuário, o Postgres se faltar, senhas geradas que você nunca vê, e os serviços.',
-					code: 'git clone https://github.com/fmirandatech/atlas-sre.git\ncd atlas-sre\n./instalar.sh',
+					code: 'curl -fsSL https://atlas.postbridges.io/install.sh | bash',
 				},
 				{
 					title: 'Abra localhost:8780 e conheça o Copiloto',
