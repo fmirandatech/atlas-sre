@@ -48,7 +48,7 @@ test("destination: the request becomes a card with the suggested agent; approved
   assert.match(ms[0].pedido, /^Pedido vindo do pacote Loja \(loja\), missão 7/);
   const lido = await mb.lerRecebido(q, chave);
   assert.deepEqual([lido?.estado, lido?.aprovou], ["aberto", "bia"]);
-  assert.equal((await mb.paraAvisar(q)).some((x: any) => x.chave === chave), true);
+  assert.equal((await q<any>(`SELECT aviso_pendente FROM atlas.mensageiro_recebidos WHERE chave=$1`, [chave]))[0].aviso_pendente, true);   // the origin is told
 });
 
 test("destination: the agent's reply becomes card 3 when the mission ends; the person edits it; secrets are refused; the reply goes back once", { skip: pular }, async () => {
@@ -108,7 +108,7 @@ test("origin: sent, then delivered; the reply reaches a running mission as instr
   const chave = randomUUID();
   await mb.registrarIda(q, { chave, pai: null, missao, aprovacao: ap.id, destino: "infra", destino_nome: "Infra", texto: "crie o banco", motivo: null, conta: "ana" });
   assert.equal((await mb.lerIda(q, chave))?.texto, "crie o banco");
-  assert.equal((await mb.paraEnviar(q)).some((x: any) => x.chave === chave), true);
+  assert.equal((await q<any>(`SELECT estado, proxima_em <= now() AS pronta FROM atlas.mensageiro_enviados WHERE chave=$1`, [chave]))[0].pronta, true);
   await mb.marcarEnvio(q, chave, true);
   ativas.add(missao);
   await mb.receberRetorno(q, d, { chave, estado: "respondido", resposta: "## O que foi feito\nok", motivo: null, aprovou: "bia", pacote: "infra", pacote_nome: "Infra" });

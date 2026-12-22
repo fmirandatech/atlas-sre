@@ -18,6 +18,9 @@
 .pedido-em-pacote dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 8px 0; }
 .pedido-em-pacote dt { color: var(--texto-fraco); } .pedido-em-pacote dd { margin: 0; overflow-wrap: anywhere; }
 .pedido-em-pacote pre.cmd { max-height: 40vh; overflow-y: auto; }
+.pedido-em-pacote select { max-width: 100%; }
+.resposta-mensageiro { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; margin: 6px 0; }
+.pedidos-a-pacotes > div { margin: 6px 0; }
 /* Observação e botões: no tel, um por linha e na largura inteira; do tab em diante, numa linha só. */
 .aprovacao-botoes { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 .aprovacao-botoes input { width: 100%; box-sizing: border-box; }

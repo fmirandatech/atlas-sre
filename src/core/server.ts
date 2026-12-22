@@ -265,7 +265,7 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
         && (!busca || `${i.detalhe} ${i.ferramenta} ${i.resultado?.resumo ?? ""}`.toLowerCase().includes(busca)));
       // As chamadas do terminal (sem missão) entram na mesma linha do tempo.
       const { itemDoTerminal } = await import("./trilha.ts");
-      const doTerminal = (await q<any>(`SELECT id, em, conta, terminal, ferramenta, resumo, erro FROM atlas.trilha_terminal WHERE em > now() - make_interval(days => $1) ORDER BY id`, [dias]))
+      const doTerminal = (await q<any>(`SELECT id, em, conta, terminal, ferramenta, resumo, erro, tipo FROM atlas.trilha_terminal WHERE em > now() - make_interval(days => $1) ORDER BY id`, [dias]))
         .map(itemDoTerminal).filter((i) => (!tipo || i.tipo === tipo) && (!agente || i.agente === agente) && (!busca || i.detalhe.toLowerCase().includes(busca)));
       itens = [...itens, ...doTerminal].sort((x, y) => x.em.localeCompare(y.em));
       itens = itens.slice(-2000).reverse();
@@ -439,9 +439,10 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
         const aprovacoes = await q(`SELECT * FROM atlas.aprovacoes WHERE missao_id=$1 ORDER BY id`, [id]);
         const anexos = await q(`SELECT id, nome, categoria, resumo, fase, bytes FROM atlas.anexos WHERE missao_id=$1 ORDER BY criado_em`, [id]);
         const execucoes = await q(`SELECT em, ferramenta, entrega, alvo, chamadas, ok, mensagem, url FROM atlas.execucoes WHERE missao_id=$1 ORDER BY em`, [id]);
+        const mensageiro = await (await import("./mensageiro-banco.ts")).listarEnviados(q, id);
         const motor = MOTORES[m.motor];
         return json(res, 200, {
-          ...m, eventos, aprovacoes, anexos, execucoes, ativa: estaAtiva(id), capacidades: motor?.capacidades,
+          ...m, eventos, aprovacoes, anexos, execucoes, mensageiro, ativa: estaAtiva(id), capacidades: motor?.capacidades,
           terminal: m.sessao && motor?.comandoTerminal ? cmdComPacote(motor.comandoTerminal(m.sessao, (await import("./trabalho.ts")).cwdDaMissao(pastaDaTripulacao(), m.pasta_trabalho) ?? undefined), INSTANCIA?.id) : null,
           assumir: m.sessao && motor?.comandoTerminal ? { modo: configAssumir().modo, rotulo: rotuloDoModo() } : null,
         });
