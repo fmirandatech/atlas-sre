@@ -47,4 +47,4 @@ The files are in `catalogo/agentes/` in the repository.
 ## Assembling a crew
 The Copilot, the agent of the Atlas package, offers to assemble a crew when it creates a package. Every change it proposes waits for your confirmation on screen.
 
-<figure class="soon"><span>Screenshot coming soon:</span> the crew screen (Equipe) of a package, with each agent’s job title and maximum mode.</figure>
+![The crew screen (Equipe) of a package: five agents, each with a job title, a description and a maximum mode](@assets/equipe.png)

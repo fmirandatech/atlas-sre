@@ -9,13 +9,14 @@ import central from '../../../docs/assets/central.png';
 import missao from '../../../docs/assets/missao.png';
 import trilha from '../../../docs/assets/trilha.png';
 import temas from '../../../docs/assets/temas.png';
+import pacotes from '../../../docs/assets/pacotes.png';
 import demo from '../../../docs/assets/demo.gif';
 
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const t = landing[lang];
 const base = lang === 'en' ? '' : '/pt-br';
-const shots = { central, missao, trilha } as const;
+const shots = { central, missao, trilha, pacotes } as const;
 const installCmd = `curl -fsSL ${SITE_URL}/install.sh | bash`;
 const installLines = [installCmd];
 const roadmap = lang === 'en' ? links.roadmapEn : links.roadmapPt;

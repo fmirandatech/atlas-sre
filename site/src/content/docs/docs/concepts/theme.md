@@ -19,6 +19,8 @@ Your own theme is a single `tema.yaml` in `~/.config/atlas/temas/<id>/`. Values 
 ## Picking a theme
 In Configuração › Atlas › Aparência (Settings › Atlas › Appearance), with a live preview. Behind the entrance, the choice is saved in your account and applies to every package.
 
+![The Appearance section previewing the ship console theme, before saving](@assets/aparencia.png)
+
 ## Motion
 Atlas respects the system's "reduce motion" setting, and each person can also turn motion off in the Appearance section.
 

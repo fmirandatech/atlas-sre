@@ -63,6 +63,8 @@ Em `http://localhost:8780`:
 
 Depois, abra o pacote, vá a **Missões**, escolha um agente e peça algo.
 
+![A Central logo depois do primeiro acesso, com os primeiros passos: o agente conectado, criar o pacote de um projeto e responder um pedido de permissão](assets/primeiros-passos.png)
+
 ## Onde fica cada coisa
 
 | Caminho | O que é |

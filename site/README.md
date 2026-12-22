@@ -34,9 +34,8 @@ npm run preview    # serves dist/ on 127.0.0.1
 
 ## Screenshots still to capture
 On a test VM, with made-up data (see `docs/assets/LEIAME.md`):
-- the crew screen (Equipe) of a package, with job titles and maximum modes (`concepts/crew`);
-- Configuração › Pacotes with two or three made-up packages and their services (`concepts/package` and the landing's isolation pillar, which has no image until then);
-- the first access: admin account, role, "connect your agent", first Copilot conversation;
-- Configuração › Atlas › Aparência with a custom theme, the preview, and a refused theme.
+- redo `primeiros-passos.png`, `equipe.png`, `pacotes.png` and `aparencia.png` at 1440 × 900, density 2 (the December 2026 captures are 1568 × 761);
+- the first access screens: admin account, role, "connect your agent", and a first Copilot conversation;
+- Configuração › Atlas › Aparência with a custom theme and a refused theme.
 
 The files in the repository's `docs/` folder (`INSTALAR.md`, `PACOTES.md`, `TEMAS.md`) are still the source the tests read. Keep them and these pages in step until one of them is retired.

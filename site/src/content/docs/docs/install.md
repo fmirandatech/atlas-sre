@@ -59,3 +59,5 @@ At `http://localhost:8780`:
 
 Then open the package, go to **Missões** (missions), pick an agent and ask for something. "Explain this project to me" is a good first mission.
 
+![The home screen right after the first access, with the first steps: agent connected, create a project package, answer a permission request](@assets/primeiros-passos.png)
+
