@@ -2,7 +2,7 @@
 import { Picture } from 'astro:assets';
 import Diagram from './Diagram.astro';
 import { landing, links, type Lang } from '../i18n/landing';
-import { CONTACT_EMAIL, SPONSOR_URL, CHANGELOG_URL, COMMUNITY_URL, COMMUNITY_NAME } from '../consts';
+import { SITE_URL, CONTACT_EMAIL, SPONSOR_URL, CHANGELOG_URL, COMMUNITY_URL, COMMUNITY_NAME } from '../consts';
 // Screenshots are read from the repository's docs/assets (single copy).
 import hero from '../../../docs/assets/hero.png';
 import central from '../../../docs/assets/central.png';
@@ -16,8 +16,8 @@ const { lang } = Astro.props;
 const t = landing[lang];
 const base = lang === 'en' ? '' : '/pt-br';
 const shots = { central, missao, trilha } as const;
-const installLines = ['git clone https://github.com/fmirandatech/atlas-sre.git', 'cd atlas-sre', './instalar.sh'];
-const installCmd = installLines.join(' && ');
+const installCmd = `curl -fsSL ${SITE_URL}/install.sh | bash`;
+const installLines = [installCmd];
 const roadmap = lang === 'en' ? links.roadmapEn : links.roadmapPt;
 ---
 <a class="skip" href="#main">{t.skip}</a>
@@ -71,7 +71,7 @@ const roadmap = lang === 'en' ? links.roadmapEn : links.roadmapPt;
 				<a class="btn btn-line" href={`${base}/docs/`}>{t.hero.card.docs}</a>
 				<a class="star" href={links.repo}>{t.hero.card.star}</a>
 			</div>
-			<p class="card-note">{t.hero.card.note}</p>
+			<p class="card-note">{t.hero.card.note} <a href="/install.sh">{t.hero.card.readScript}</a></p>
 		</div>
 	</section>
 
