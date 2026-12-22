@@ -97,6 +97,14 @@ export const PAGES = [
 			'Testes',
 		],
 	},
+	{
+		source: 'PACOTES.md',
+		out: 'guides/requests-between-packages.md',
+		title: 'Pedidos entre pacotes',
+		description: 'Um pacote pede algo a outro pelo Mensageiro, com uma pessoa aprovando cada passo e o caminho aberto pelo administrador nos dois lados.',
+		order: 5,
+		sections: ['Pedidos entre pacotes (Mensageiro)'],
+	},
 ];
 
 /** Sections deliberately left out, with the page of the site that covers them. */
