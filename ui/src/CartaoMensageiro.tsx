@@ -20,6 +20,11 @@ export function CorpoMensageiro({ a, escolha, mudar }: { a: any; escolha: Escolh
     if (a.categoria === "mensageiro-resposta" && escolha.texto === undefined) mudar({ ...escolha, texto: p.resposta_final ?? p.resposta ?? "" });
   }, [a.id]);
   const origem = p.origem ? `${p.origem.pacote_nome} (${p.origem.pacote})` : "";
+  // The select shows only real agents (no teams): keep the choice on one that is listed, so what is seen is what is sent.
+  useEffect(() => {
+    const ids: string[] = (ags.dados?.agentes ?? []).filter((x: any) => x.tipo !== "time").map((x: any) => x.id);
+    if (a.categoria === "mensageiro-pedido" && ids.length && !ids.includes(escolha.agente ?? "")) mudar({ ...escolha, agente: ids.includes(p.agente_sugerido) ? p.agente_sugerido : ids[0] });
+  }, [ags.dados]);
 
   if (a.categoria === "mensageiro-ida") return (
     <div className="pedido-em-pacote">

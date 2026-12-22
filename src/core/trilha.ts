@@ -24,6 +24,7 @@ function classificar(nome: string, e: any): { tipo: TipoTrilha; detalhe: string;
 /** As frases do pedido entre pacotes. Na tela, vêm do vocabulário (mesmas chaves, em ui/src/vocabulario.ts). */
 export const FRASES_PEDIDO: Record<string, string> = {
   "trilha.mensageiro.enviado": "pediu ao pacote {destino_nome}: pedido {pedido}",
+  "trilha.mensageiro.entregue": "o pedido {pedido} chegou ao pacote {destino_nome}",
   "trilha.mensageiro.retorno": "o pacote {destino_nome} respondeu ao pedido {pedido}: {estado}",
   "trilha.mensageiro.recebido": "aberta a pedido do pacote {origem_nome} ({origem_pacote}){origem_missao}, aprovado lá por {aprovou}, para {agente_nome} (@{agente}), no modo: {modo}",
   "trilha.pedido.enviado": "abriu a missão {missao} no pacote {pacote_nome} ({pacote}), para {agente_nome} (@{agente}), no modo: {modo}; aprovação {aprovacao}",

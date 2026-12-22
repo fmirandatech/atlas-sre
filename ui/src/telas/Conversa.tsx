@@ -17,7 +17,7 @@ import { montarConversa, deveEnviar, tetoDaCaixa, estaCompondo, type ItemConvers
 import { useArroba } from "../arroba-caixa.tsx";
 import { rolador } from "../rolagem.ts";
 import { acompanhaConversa } from "../layout-logica.ts";
-import { teclasDoCartao } from "../permissao-logica.ts";
+import { teclasDoCartao, atalhoDecide } from "../permissao-logica.ts";
 import { useAvatares } from "../Tripulacao.tsx";
 import { CopiaDaMissao } from "../Entregas.tsx";
 import { AUTONOMIAS } from "../../../src/core/autonomia.ts";
@@ -136,7 +136,7 @@ export function Conversa({ d, eventos, recarregar }: { d: any; eventos: Evento[]
   };
   const interromper = async () => { await postar("core", `/missoes/${id}/interromper`); recarregar(); };
   const decidir = async (decisao: "aprovar" | "sempre" | "negar") => {
-    const a = pendentes[0]; if (!a) return;
+    const a = pendentes[0]; if (!a || !atalhoDecide(a)) return;
     if (decisao === "sempre" && !(Array.isArray(a.sugestoes) && a.sugestoes.length)) return;
     // Com um motivo escrito no cartão de outro pacote, a tecla não aprova (o botão também não): o texto se perderia.
     if (a.pedido && decisao === "aprovar" && document.querySelector<HTMLInputElement>(`.aprovacao[data-aprovacao="${a.id}"] input`)?.value.trim()) return;

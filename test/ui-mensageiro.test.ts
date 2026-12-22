@@ -26,3 +26,10 @@ test("the thread: follow-ups under the request they continue", () => {
   const f = fioDosPedidos([{ id: 1, chave: "a", pai: null }, { id: 2, chave: "b", pai: null }, { id: 3, chave: "c", pai: "a" }, { id: 4, chave: "d", pai: "c" }] as any);
   assert.deepEqual(f.map((x) => [x.id, x.nivel]), [[1, 0], [3, 1], [4, 2], [2, 0]]);
 });
+
+test("keyboard: no shortcut on Mensageiro cards, which need the person's choice or edit", async () => {
+  const { teclasDoCartao, atalhoDecide } = await import("../ui/src/permissao-logica.ts");
+  assert.equal(teclasDoCartao({ categoria: "mensageiro-resposta" }), "");
+  assert.equal(atalhoDecide({ categoria: "mensageiro-pedido" }), false);
+  assert.equal(atalhoDecide({ categoria: "harness" }), true);
+});
