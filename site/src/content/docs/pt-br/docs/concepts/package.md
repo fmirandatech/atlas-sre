@@ -38,7 +38,7 @@ Isolamento de pacote quer dizer processos, bancos, credenciais e pastas de traba
 ## Contas
 O administrador vê todos os pacotes; uma conta de operador vê só os pacotes liberados para ela.
 
-<figure class="soon"><span>Captura de tela em breve:</span> Configuração › Pacotes, com os serviços de cada pacote.</figure>
+![Configuração › Pacotes: o pacote Atlas e dois pacotes de exemplo, cada um com a sua pasta, o seu endereço e o seu estado](@assets/pacotes.png)
 
 ## Estender um pacote com código
 Para ambientes de operações (inventário, sensores, ferramentas de leitura e ações com travas) existe um formato mais antigo, por código. Veja [Estender um pacote com código](/pt-br/docs/guides/extend-a-package/).

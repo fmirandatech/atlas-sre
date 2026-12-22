@@ -2,7 +2,7 @@
 title: Update
 description: How to update an Atlas installation without losing accounts, missions, packages or settings.
 sourceFile: docs/INSTALAR.md
-sourceCommit: "367a196"
+sourceCommit: "46f5249"
 sidebar:
   order: 3
 ---

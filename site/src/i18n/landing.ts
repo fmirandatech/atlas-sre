@@ -162,13 +162,11 @@ export const landing: Record<Lang, LandingCopy> = {
 					shot: 'trilha',
 					link: '/docs/concepts/trail/',
 				},
-				// TODO(screenshot): Configuração › Pacotes with two or three made-up packages
-				// and their services (test VM). Until then this pillar has no image.
 				{
 					title: 'Isolation between projects',
 					body: 'Each project is a package with its own processes, Postgres database, credentials and working folder. A mission in one package only sees that package. Agents that write code work in a git worktree on a new branch, never in your checkout.',
-					alt: '',
-					shot: null,
+					alt: 'Settings, packages: the Atlas package and two sample packages, each with its own folder and address',
+					shot: 'pacotes',
 					link: '/docs/concepts/package/',
 				},
 			],
@@ -384,12 +382,11 @@ export const landing: Record<Lang, LandingCopy> = {
 					shot: 'trilha',
 					link: '/pt-br/docs/concepts/trail/',
 				},
-				// TODO(screenshot): same capture as the English pillar above.
 				{
 					title: 'Isolamento entre projetos',
 					body: 'Cada projeto é um pacote, com processos, banco Postgres, credenciais e pasta de trabalho próprios. Uma missão de um pacote só enxerga aquele pacote. Os agentes que escrevem código trabalham num git worktree, num branch novo, nunca na sua pasta.',
-					alt: '',
-					shot: null,
+					alt: 'Configuração › Pacotes: o pacote Atlas e dois pacotes de exemplo, cada um com a sua pasta e o seu endereço',
+					shot: 'pacotes',
 					link: '/pt-br/docs/concepts/package/',
 				},
 			],
