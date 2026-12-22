@@ -59,3 +59,11 @@ test("answering: the fixed shape; a secret is refused and the agent is told wher
   assert.match(await f.atlas_responder_pedido({ feito: "senha: Tr0ub4dor&3xyz", precisa_fazer: [], como_conferir: "", limites: "" }), /segredo/);
   assert.equal(respostas.length, 1);
 });
+
+test("the tool refuses a reason with invisible characters or a secret, and a request with a secret", async () => {
+  const { f, cartoes } = montar();
+  assert.match(await f.atlas_pedir_a_pacote({ pacote: "infra", pedido: "crie o banco", motivo: "ok\u{e0041}" }), /invis/);
+  assert.match(await f.atlas_pedir_a_pacote({ pacote: "infra", pedido: "a senha é: senha=Xk9mP2qLz7", motivo: "x" }), /segredo/);
+  assert.match(await f.atlas_pedir_a_pacote({ pacote: "infra", pedido: "crie o banco", motivo: "token ghp_" + "a".repeat(36) }), /segredo/);
+  assert.equal(cartoes.length, 0);
+});

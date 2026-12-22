@@ -95,7 +95,9 @@ const depsConcluir = { agentes, criarMissao, mandarMensagem: async (id: number, 
 // Mensageiro (issue #15): resume what was decided while the core was down; every 30 s, hand the outbox to the entrada
 // (requests to send, decisions and replies to take back); destination cards expire after 7 days.
 const depsMensageiro = {
-  agentes, criarMissao, ativa: (id: number) => estaAtiva(id), mandarMensagem: depsConcluir.mandarMensagem,
+  agentes, criarMissao, ativa: (id: number) => estaAtiva(id),
+  // The reply enters the conversation as the Mensageiro's, not as a person's.
+  mandarMensagem: async (id: number, texto: string) => (await intervir(id, texto, [], "mensageiro")) || (await continuar(id, texto, [], "mensageiro")),
   podeContinuar: async (id: number) => { const [m] = await q<any>(`SELECT sessao, motor FROM atlas.missoes WHERE id=$1`, [id]); return !!m?.sessao && !!MOTORES[m.motor]?.capacidades.retomarNoTerminal; },
 };
 async function chamarEntrada(rota: string, chave: string): Promise<{ status: number; corpo: any }> {
@@ -113,20 +115,28 @@ async function chamarEntrada(rota: string, chave: string): Promise<{ status: num
     if (ocupado || !INSTANCIA || !segredoDaEntrada()) return;
     ocupado = true;
     try {
+      // One failing item never holds the others back.
       for (const x of await mb.paraEnviar(q)) {
-        const r = await chamarEntrada("/entrada/interno/mensageiro/enviar", x.chave);
-        // Refused for good (path closed, request gone): stop and say so; down: try again later.
-        await mb.marcarEnvio(q, x.chave, r.status >= 200 && r.status < 300, r.corpo?.erro, r.status >= 400 && r.status < 500);
+        try {
+          const r = await chamarEntrada("/entrada/interno/mensageiro/enviar", x.chave);
+          // Refused for good (path closed, request gone): stop and say why (the entrada's own sentence); down: try later.
+          const definitivo = r.status >= 400 && r.status < 500;
+          await mb.marcarEnvio(q, x.chave, r.status >= 200 && r.status < 300, definitivo ? r.corpo?.erro : undefined, definitivo);
+        } catch (e: any) { console.error(`mensageiro, envio ${x.chave}: ${e.message}`); }
       }
       for (const x of await mb.paraAvisar(q)) {
-        const r = await chamarEntrada("/entrada/interno/mensageiro/avisar", x.chave);
-        await mb.marcarAviso(q, x.chave, r.status >= 200 && r.status < 300, x.atualizado_em);
+        try {
+          const r = await chamarEntrada("/entrada/interno/mensageiro/avisar", x.chave);
+          await mb.marcarAviso(q, x.chave, r.status >= 200 && r.status < 300, x.atualizado_em);
+        } catch (e: any) { console.error(`mensageiro, aviso ${x.chave}: ${e.message}`); }
       }
     } catch (e: any) { console.error(`mensageiro: ${e.message}`); }
     finally { ocupado = false; }
   };
   setInterval(() => void rodada(), 30_000).unref();
   setInterval(() => void mb.expirarMensageiro(q, depsMensageiro).catch(() => {}), 60 * 60_000).unref();
+  // Anything a crash left halfway (a card never raised, a reply never handed over) is picked up within 5 minutes.
+  setInterval(() => void mb.retomarMensageiro(q, depsMensageiro).catch((e) => console.error(`mensageiro: ${e.message}`)), 5 * 60_000).unref();
 }
 await escutarEventos();
 
@@ -265,7 +275,7 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
         && (!busca || `${i.detalhe} ${i.ferramenta} ${i.resultado?.resumo ?? ""}`.toLowerCase().includes(busca)));
       // As chamadas do terminal (sem missão) entram na mesma linha do tempo.
       const { itemDoTerminal } = await import("./trilha.ts");
-      const doTerminal = (await q<any>(`SELECT id, em, conta, terminal, ferramenta, resumo, erro, tipo FROM atlas.trilha_terminal WHERE em > now() - make_interval(days => $1) ORDER BY id`, [dias]))
+      const doTerminal = (await q<any>(`SELECT id, em, conta, terminal, ferramenta, resumo, erro, tipo, entrada FROM atlas.trilha_terminal WHERE em > now() - make_interval(days => $1) ORDER BY id`, [dias]))
         .map(itemDoTerminal).filter((i) => (!tipo || i.tipo === tipo) && (!agente || i.agente === agente) && (!busca || i.detalhe.toLowerCase().includes(busca)));
       itens = [...itens, ...doTerminal].sort((x, y) => x.em.localeCompare(y.em));
       itens = itens.slice(-2000).reverse();

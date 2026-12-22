@@ -48,7 +48,7 @@ test("destination: the request becomes a card with the suggested agent; approved
   assert.deepEqual([criadas.at(-1).agente, criadas.at(-1).autonomia], ["plantao", "propoe"]);   // the chosen agent; its ceiling still applies
   assert.match(ms[0].pedido, /^Pedido vindo do pacote Loja \(loja\), missão 7/);
   const lido = await mb.lerRecebido(q, chave);
-  assert.deepEqual([lido?.estado, lido?.aprovou], ["aberto", "bia"]);
+  assert.deepEqual([lido?.estado, (lido as any)?.aprovou], ["aberto", undefined]);   // the origin never learns who decided here
   assert.equal((await q<any>(`SELECT aviso_pendente FROM atlas.mensageiro_recebidos WHERE chave=$1`, [chave]))[0].aviso_pendente, true);   // the origin is told
 });
 
@@ -189,4 +189,47 @@ test("delivered requests show in the origin trail", { skip: pular }, async () =>
   await mb.registrarIda(q, { chave, pai: null, missao, aprovacao: null, destino: "infra", destino_nome: "Infra", texto: "x", motivo: null, conta: "ana" });
   await mb.marcarEnvio(q, chave, true);
   assert.equal((await q(`SELECT 1 FROM atlas.eventos WHERE missao_id=$1 AND tipo='pedido' AND dados->>'sentido'='mensageiro-entregue'`, [missao])).length, 1);
+});
+
+test("states that used to get stuck are resumed: a reply card that was never raised, a mission that failed to open, an undelivered reply at the origin", { skip: pular }, async () => {
+  const { mb, d, criarMissao } = await montar();
+  // destination: "respondendo" without its card (crash between the two writes)
+  const c1 = randomUUID();
+  const r = await mb.receberPedido(q, d, { chave: c1, pai: null, origem, aprovou: "ana", texto: "sem cartão", motivo: null });
+  await decidir(r.aprovacao, "aprovada"); await mb.concluirPedido(q, d, r.aprovacao);
+  await q(`UPDATE atlas.mensageiro_recebidos SET estado='respondendo' WHERE chave=$1`, [c1]);
+  await mb.retomarMensageiro(q, d);
+  assert.ok((await q<any>(`SELECT aprovacao_resposta_id FROM atlas.mensageiro_recebidos WHERE chave=$1`, [c1]))[0].aprovacao_resposta_id);
+  // destination: creating the mission throws: the request is closed with a fixed sentence, not left open
+  const c2 = randomUUID();
+  const quebra = { ...d, criarMissao: async () => { throw new Error("o motor não está configurado"); } };
+  const r2 = await mb.receberPedido(q, quebra, { chave: c2, pai: null, origem, aprovou: "ana", texto: "vai falhar", motivo: null });
+  await decidir(r2.aprovacao, "aprovada"); await mb.concluirPedido(q, quebra, r2.aprovacao);
+  const l2 = await mb.lerRecebido(q, c2);
+  assert.equal(l2?.estado, "negado"); assert.doesNotMatch(l2!.motivo!, /motor/);
+  assert.equal(l2?.aprovou, undefined);   // the origin never learns who decided
+  // origin: "respondido" recorded but the reply never reached the mission (crash before card 4)
+  const missao = Number(await criarMissao({ pedido: "origem 4", agente: "atlas", autonomia: "propoe" }));
+  const c3 = randomUUID();
+  await mb.registrarIda(q, { chave: c3, pai: null, missao, aprovacao: null, destino: "infra", destino_nome: "Infra", texto: "x", motivo: null, conta: "ana" });
+  await q(`UPDATE atlas.mensageiro_enviados SET estado='respondido', resposta='feito' WHERE chave=$1`, [c3]);
+  await mb.retomarMensageiro(q, d);
+  assert.equal((await q(`SELECT 1 FROM atlas.aprovacoes WHERE categoria='mensageiro-continuar' AND missao_id=$1`, [missao])).length, 1);
+  await mb.retomarMensageiro(q, d);
+  assert.equal((await q(`SELECT 1 FROM atlas.aprovacoes WHERE categoria='mensageiro-continuar' AND missao_id=$1`, [missao])).length, 1);   // once
+});
+
+test("the trail keeps both the agent's reply and the one sent", { skip: pular }, async () => {
+  const { mb, d } = await montar();
+  const chave = randomUUID();
+  const r = await mb.receberPedido(q, d, { chave, pai: null, origem, aprovou: "ana", texto: "trilha", motivo: null });
+  await decidir(r.aprovacao, "aprovada"); await mb.concluirPedido(q, d, r.aprovacao);
+  const [{ missao_id }] = await q<any>(`SELECT missao_id FROM atlas.mensageiro_recebidos WHERE chave=$1`, [chave]);
+  await mb.registrarRespostaDoAgente(q, missao_id, "do agente");
+  await mb.aoTerminarMissao(q, missao_id, { resultado: null, erro: null });
+  const [c] = await q<any>(`SELECT id FROM atlas.aprovacoes WHERE categoria='mensageiro-resposta' AND missao_id=$1`, [missao_id]);
+  await q(`UPDATE atlas.aprovacoes SET pedido = pedido || '{"resposta_final":"editada"}'::jsonb WHERE id=$1`, [c.id]);
+  await decidir(c.id, "aprovada"); await mb.concluirResposta(q, c.id);
+  const [tr] = await q<any>(`SELECT entrada FROM atlas.trilha_terminal WHERE tipo='mensageiro' AND entrada->>'chave'=$1 AND ferramenta='decisão' AND resumo LIKE 'resposta%'`, [chave]);
+  assert.deepEqual([tr.entrada.resposta_agente, tr.entrada.resposta_enviada], ["do agente", "editada"]);
 });

@@ -675,3 +675,5 @@ CREATE TABLE IF NOT EXISTS atlas.mensageiro_recebidos (
 CREATE INDEX IF NOT EXISTS mensageiro_recebidos_missao_idx ON atlas.mensageiro_recebidos (missao_id);
 -- Calls and decisions without a mission (terminal, Mensageiro) share one trail table; tipo says which.
 ALTER TABLE atlas.trilha_terminal ADD COLUMN IF NOT EXISTS tipo text NOT NULL DEFAULT 'terminal';
+-- The reply reached the origin mission (as a message, or as card 4): a crash before that is resumed at the next round.
+ALTER TABLE atlas.mensageiro_enviados ADD COLUMN IF NOT EXISTS resposta_entregue boolean NOT NULL DEFAULT false;

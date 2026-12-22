@@ -248,12 +248,12 @@ async function rodarInterno(mBruto: any, retomar: { sessao: string; texto: strin
   void processarFila();
 }
 
-export async function intervir(id: number, texto: string, anexos: string[] = []): Promise<boolean> {
+export async function intervir(id: number, texto: string, anexos: string[] = [], quem = "operador"): Promise<boolean> {
   const exec = ativas.get(id);
   if (!exec) return false;
   await vincularAnexos(anexos, id, "intervencao");
   const resumo = await resumoDosAnexos(anexos);
-  await registrarEvento(q, id, "intervencao", { texto, anexos: resumo }, "operador");
+  await registrarEvento(q, id, "intervencao", { texto, anexos: resumo }, quem);
   exec.enviar(texto + listaDeAnexos(resumo), await anexosProntos(anexos));
   return true;
 }
@@ -274,7 +274,8 @@ export async function interromper(id: number): Promise<boolean> {
   const [m] = await q<any>(`SELECT estado FROM atlas.missoes WHERE id=$1`, [id]);
   if (!m || ["concluida", "falhou", "cancelada"].includes(m.estado)) return false;
   await mudarEstado(id, "cancelada", { terminada_em: new Date(), erro: `interrompida por ${atlasConfig.operador}` });
-  await q(`UPDATE atlas.aprovacoes SET estado='expirada', decidida_em=now() WHERE missao_id=$1 AND estado='pendente'`, [id]);
+  // The Mensageiro reply card (and card 4) belong to the request, not to this run: interrupting keeps them.
+  await q(`UPDATE atlas.aprovacoes SET estado='expirada', decidida_em=now() WHERE missao_id=$1 AND estado='pendente' AND COALESCE(categoria,'') NOT IN ('mensageiro-resposta','mensageiro-continuar')`, [id]);
   if (exec) { interrompidas.add(id); await exec.interromper(); }
   const [fim] = await q<any>(`SELECT origem, resultado, erro FROM atlas.missoes WHERE id=$1`, [id]);
   await aoTerminarDoMensageiro(id, fim);
@@ -282,7 +283,7 @@ export async function interromper(id: number): Promise<boolean> {
 }
 
 /** Continua uma missão encerrada, na mesma sessão (só motores com retomada). */
-export async function continuar(id: number, texto: string, anexos: string[] = []): Promise<boolean> {
+export async function continuar(id: number, texto: string, anexos: string[] = [], quem = "operador"): Promise<boolean> {
   const [m] = await q<any>(`SELECT * FROM atlas.missoes WHERE id=$1`, [id]);
   if (!m || !m.sessao || ativas.has(id) || !MOTORES[m.motor].capacidades.retomarNoTerminal) return false;
   await vincularAnexos(anexos, id, "intervencao");
@@ -291,7 +292,7 @@ export async function continuar(id: number, texto: string, anexos: string[] = []
     await q(`UPDATE atlas.missoes SET fase='plano' WHERE id=$1`, [id]);
     await q(`UPDATE atlas.aprovacoes SET estado='expirada', decidida_em=now(), observacao='substituído pela conversa' WHERE missao_id=$1 AND ferramenta='plano' AND estado='pendente'`, [id]);
   }
-  await registrarEvento(q, id, "intervencao", { texto, anexos: await resumoDosAnexos(anexos) }, "operador");
+  await registrarEvento(q, id, "intervencao", { texto, anexos: await resumoDosAnexos(anexos) }, quem);
   await mudarEstado(id, "rodando");
   void rodar(m, { sessao: m.sessao, texto, anexos });
   return true;
@@ -308,7 +309,7 @@ export async function recuperarAoIniciar(): Promise<void> {
   // O plano e o cartão de um pedido do terminal não dependem de processo vivo: esperam a pessoa (pedidos-banco.ts).
   await q(`UPDATE atlas.aprovacoes a SET estado='expirada', decidida_em=now() WHERE estado='pendente' AND ferramenta <> 'plano'
              AND NOT EXISTS (SELECT 1 FROM atlas.pedidos p WHERE p.aprovacao_id=a.id)
-             AND a.categoria NOT IN ('mensageiro-pedido','mensageiro-resposta','mensageiro-continuar')`);
+             AND COALESCE(a.categoria,'') NOT IN ('mensageiro-pedido','mensageiro-resposta','mensageiro-continuar')`);
 }
 
 /** Decisão do operador sobre o plano: aprovar (executa na mesma sessão), refazer, ou recusar. */

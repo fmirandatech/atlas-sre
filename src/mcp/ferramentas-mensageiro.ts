@@ -5,7 +5,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { caminhoAberto, montarResposta, RESPOSTA_MAX } from "../core/mensageiro.ts";
-import { conferirTexto } from "../core/pedidos.ts";
+import { conferirMotivo, conferirTexto, temInvisivel } from "../core/pedidos.ts";
 import { pareceSegredo } from "../core/segredos.ts";
 
 export interface DepsFerramentasMensageiro {
@@ -23,6 +23,7 @@ export function ferramentasDoMensageiro(d: DepsFerramentasMensageiro): Record<st
   if (d.origemDaMissao === "mensageiro") return {
     async atlas_responder_pedido({ feito, precisa_fazer, como_conferir, limites }) {
       const texto = montarResposta({ feito: String(feito ?? ""), precisa_fazer: Array.isArray(precisa_fazer) ? precisa_fazer.map(String) : String(precisa_fazer ?? ""), como_conferir: String(como_conferir ?? ""), limites: String(limites ?? "") });
+      if (temInvisivel(texto)) return "Não gravei: a resposta tem caracteres invisíveis, que não apareceriam no cartão.";
       if (texto.length > RESPOSTA_MAX) return `A resposta passou de ${RESPOSTA_MAX} caracteres; resuma.`;
       const s = pareceSegredo(texto);
       if (s) return `Não gravei: a resposta parece conter um segredo (${s}). Diga onde a credencial está, nunca qual é; o administrador entrega à mão.`;
@@ -40,7 +41,11 @@ export function ferramentasDoMensageiro(d: DepsFerramentasMensageiro): Record<st
       }
       const t = conferirTexto(pedido);
       if (!t.ok) return `Não dá: ${t.erro}.`;
-      const m = motivo ? String(motivo).trim().slice(0, 500) || null : null;
+      const sp = pareceSegredo(t.texto);
+      if (sp) return `Não dá: o pedido parece conter um segredo (${sp}). Diga onde a credencial está, nunca qual é.`;
+      const cm = conferirMotivo(motivo);
+      if (!cm.ok) return `Não dá: ${cm.erro}.`;
+      const m = cm.texto;
       let pai: string | null = null;
       if (continua !== undefined && continua !== null) {
         pai = await d.chaveAnterior(Number(continua), destino);
