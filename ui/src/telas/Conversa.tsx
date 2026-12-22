@@ -20,7 +20,7 @@ import { acompanhaConversa } from "../layout-logica.ts";
 import { teclasDoCartao, atalhoDecide } from "../permissao-logica.ts";
 import { useAvatares } from "../Tripulacao.tsx";
 import { CopiaDaMissao } from "../Entregas.tsx";
-import { AUTONOMIAS } from "../../../src/core/autonomia.ts";
+import { AUTONOMIAS, modoAtual } from "../../../src/core/autonomia.ts";
 import { Aprovacao, AprovarPlano, AssumirNoTerminal, NoDiario, ComentarioParaPostar, DespacharExecucao } from "./Missao.tsx";
 import { blocosDoFollowup } from "../followup.ts";
 import { chamadoDaMissao } from "../entrega.tsx";
@@ -249,7 +249,7 @@ export function Conversa({ d, eventos, recarregar }: { d: any; eventos: Evento[]
         <div className="cv-estado">
           <span className={viva ? "cv-girando" : ""}>{viva ? "✻" : "·"}</span> {estadoAgora}{viva && d.iniciada_em ? ` · ${segundos(d.iniciada_em, agora)}` : ""}
           {Number(d.custo_usd) ? ` · US$ ${Number(d.custo_usd).toFixed(3)}` : ""}
-          <button className={`cv-modo ${d.autonomia === "livre" ? "livre" : ""}`} onClick={trocarModo} title="toque para trocar o modo (Shift+Tab no teclado)">modo: {AUTONOMIAS[d.autonomia] ?? d.autonomia}<span className="dica-teclado"> ⇧⇥</span></button>
+          <button className={`cv-modo ${d.autonomia === "livre" ? "livre" : ""}`} onClick={trocarModo} title="toque para trocar o modo (Shift+Tab no teclado)">modo: {AUTONOMIAS[modoAtual(d.autonomia)] ?? d.autonomia}<span className="dica-teclado"> ⇧⇥</span></button>
           {viva && <button className="cv-esc" onClick={interromper} title="interrompe o agente (Esc no teclado)">interromper<span className="dica-teclado"> (Esc)</span></button>}
         </div>
         {ax.lista.length > 0 && (

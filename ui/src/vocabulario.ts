@@ -244,7 +244,6 @@ export const CATALOGO_BASE = {
   "cfg-esteira.repo.explica": "Diga para que serve cada repositório: os agentes passam a saber onde fica a gerência de configuração, o provisionamento e o gitops,",
   "configuracao.ssh.vazio": "Escolha um host ou um grupo na lista, ou crie um grupo novo. Os grupos seguem a mesma ordem do Mapa: ambiente, depois grupo e subgrupo.",
   "configuracao.ssh.grupo": "O grupo entra antes das configurações compartilhadas do arquivo. Ambiente e tecnologia decidem onde ele aparece no Mapa.",
-  "configuracao.automatico.vale": "Só vale em missão iniciada com a autonomia \"automático fora de produção\", e só em host",
   "configuracao.agenda.titulo": "Agenda dos serviços",
   "configuracao.agenda.pausada": "Serviço pausado continua pausado; para ligar ou pausar, use a Infraestrutura.",
 

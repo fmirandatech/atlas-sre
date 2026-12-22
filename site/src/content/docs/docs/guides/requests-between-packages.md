@@ -2,7 +2,7 @@
 title: Requests between packages
 description: One package asks another through the Mensageiro, with a person approving each step and the path opened by the admin on both sides.
 sourceFile: docs/PACOTES.md
-sourceCommit: "baeb06c"
+sourceCommit: "5a68a1a"
 sidebar:
   order: 5
 ---

@@ -14,6 +14,7 @@
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
+import { modoAtual } from "./autonomia.ts";
 import type { Subagente } from "./motor.ts";
 import type { Perfil } from "./configuracao.ts";
 import type { TimeDef } from "./pacote.ts";
@@ -35,7 +36,7 @@ export interface Agente {
 
 export const PAPEIS_DE_PESSOA = ["devops", "dev", "techlead", "arquiteto", "gerente", "outro"];
 
-const AUTONOMIAS_VALIDAS = new Set(["leitura", "plano", "propoe", "auto-nao-prod", "aceita-edicoes", "auto", "livre"]);
+const AUTONOMIAS_VALIDAS = new Set(["leitura", "plano", "propoe", "aceita-edicoes", "auto", "livre"]);
 export const corValida = (c: unknown) => typeof c === "string" && /^#[0-9a-fA-F]{6}$/.test(c);
 export const avatarValido = (a: unknown) => typeof a === "string" && /^[a-z0-9][a-z0-9._-]{0,60}\.(png|jpe?g|webp|svg)$/i.test(a);
 
@@ -62,7 +63,8 @@ export function lerPapel(id: string, texto: string): Agente | null {
     ...(fm.cargo ? { cargo: String(fm.cargo).trim().slice(0, 80) } : {}),
     ...(corValida(fm.cor) ? { cor: String(fm.cor) } : {}),
     ...(avatarValido(fm.avatar) ? { avatar: String(fm.avatar) } : {}),
-    ...(AUTONOMIAS_VALIDAS.has(String(fm.autonomia_max)) ? { autonomiaMax: String(fm.autonomia_max) } : {}),
+    // A retired mode still is a ceiling: dropping it would leave the agent without one.
+    ...(AUTONOMIAS_VALIDAS.has(modoAtual(String(fm.autonomia_max))) ? { autonomiaMax: modoAtual(String(fm.autonomia_max)) } : {}),
     ...(() => { const l = (Array.isArray(fm.papeis) ? fm.papeis : fm.papeis ? [fm.papeis] : []).map(String).filter((x: string) => PAPEIS_DE_PESSOA.includes(x)); return l.length ? { papeis: l } : {}; })(),
     ...(fm.trabalho === "copia" ? { trabalho: "copia" as const } : {}),
   };

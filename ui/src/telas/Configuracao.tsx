@@ -577,54 +577,9 @@ function AbaAtlas() {
         <p className="fraco pequeno">Valendo agora: operador {a.dados?.valendo.operador} · motor {a.dados?.valendo.motores.padrao} · {a.dados?.valendo.missoes.simultaneas} missões · teto US$ {a.dados?.valendo.missoes.teto_usd}.</p>
       </Painel>
       <PainelAssumir />
-      <PainelAutomatico />
       {/* Aparência (plano 12): o seletor de tema; o interruptor "movimento" entra pelo extra. */}
       <SeletorTema extra={<InterruptorMovimento />} />
     </div>
-  );
-}
-
-/**
- * Aprovação automática fora de produção: só vale em missão com autonomia "automático fora de produção",
- * só em host não produtivo do inventário (não protegido), e só para o que está aqui. Produção, host
- * protegido ou desconhecido e escritas no GitLab, GitOps ou Vault sempre pedem.
- */
-function PainelAutomatico() {
-  const a = useDados(() => core("/config/automatico"), 0);
-  const [f, setF] = useState<any>(null);
-  const [msg, setMsg] = useState<{ erro?: boolean; texto: string } | null>(null);
-  const v = f ?? (a.dados?.atual ? { ...a.dados.atual, texto: a.dados.atual.comandos.join("\n") } : null);
-  if (!v) return <Painel titulo="Aprovação automática fora de produção" cor={COR.missao} classe="c12"><div className="vazio">{a.erro ?? "carregando…"}</div></Painel>;
-  const salvar = async () => {
-    setMsg(null);
-    try { await postar("core", "/config/automatico", { ligado: v.ligado, catalogo: v.catalogo, comandos: v.texto }); bipe("janela"); setF(null); a.recarregar(); setMsg({ texto: "Salvo. Vale para a próxima decisão do portão, sem reiniciar." }); }
-    catch (e: any) { setMsg({ erro: true, texto: e.message }); }
-  };
-  return (
-    <Painel titulo="Aprovação automática fora de produção" cor={COR.missao} classe="c12">
-      <p className="fraco pequeno" style={{ marginTop: 0 }}>
-        {t("configuracao.automatico.vale")} <b>não produtivo</b> do inventário que não esteja protegido.
-        Produção, host protegido ou fora do inventário e as escritas no GitLab, no GitOps e no Vault <b>sempre pedem</b> a sua aprovação.
-        Toda aprovação automática fica registrada na missão, com a regra usada.
-      </p>
-      <label style={{ display: "flex", gap: 8, alignItems: "center", margin: "6px 0" }}>
-        <input type="checkbox" checked={v.ligado} onChange={(e) => setF({ ...v, ligado: e.target.checked })} style={{ width: "auto" }} />
-        <b>ligada</b> <span className="fraco pequeno">{v.ligado ? "as missões com essa autonomia aprovam sozinhas o que está abaixo" : "desligada: tudo pede, como em \"propor ações\""}</span>
-      </label>
-      <label style={{ display: "flex", gap: 8, alignItems: "center", margin: "6px 0" }}>
-        <input type="checkbox" checked={v.catalogo} onChange={(e) => setF({ ...v, catalogo: e.target.checked })} style={{ width: "auto" }} />
-        ações do catálogo fechado (já recusam produção por conta própria) e o primeiro acesso de leitura a um host não produtivo
-      </label>
-      <label className="campo" style={{ marginTop: 6 }}>Comandos aceitos sem pedir (uma regra por linha; cada uma começa com ^ e termina com $, sem .* nem .+)
-        <textarea rows={Math.max(5, v.texto.split("\n").length + 1)} value={v.texto} onChange={(e) => setF({ ...v, texto: e.target.value })} spellCheck={false} style={{ fontFamily: "var(--dado)" }} />
-      </label>
-      <div className="fraco pequeno">Comando com encadeamento (<code>;</code> <code>&amp;&amp;</code> <code>|</code> <code>$(…)</code>) ou redirecionamento nunca é automático, mesmo que bata numa regra.</div>
-      <div style={{ display: "flex", gap: 8, marginTop: 8, alignItems: "center" }}>
-        <button className="pilula" style={{ ["--cor" as any]: COR.missao }} disabled={!f} onClick={salvar}>salvar</button>
-        {f && <button className="pilula contorno" onClick={() => { setF(null); setMsg(null); }}>descartar</button>}
-        {msg && <span className="pequeno" style={{ color: msg.erro ? "var(--alerta)" : "var(--ok)" }}>{msg.texto}</span>}
-      </div>
-    </Painel>
   );
 }
 

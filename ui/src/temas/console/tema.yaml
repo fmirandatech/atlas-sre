@@ -165,7 +165,6 @@ vocabulario:
   cfg-esteira.repo.explica: "Diga para que serve cada repositório: a frota passa a saber onde fica a gerência de configuração, o provisionamento e o gitops,"
   configuracao.ssh.vazio: "Escolha um host ou um grupo na lista, ou crie um grupo novo. Os grupos seguem a mesma ordem da Astrometria: ambiente, depois grupo e subgrupo."
   configuracao.ssh.grupo: "O grupo entra antes das configurações compartilhadas do arquivo. Ambiente e tecnologia decidem onde ele aparece na Astrometria."
-  configuracao.automatico.vale: "Só vale em missão despachada com a autonomia \"automático fora de produção\", e só em host"
   configuracao.agenda.titulo: "Agenda das estações"
   configuracao.agenda.pausada: "Estação pausada continua pausada; para ligar ou pausar, use a Frota."
   aba-integracoes.frota.ligar: "declarar estações na configuração do pacote"

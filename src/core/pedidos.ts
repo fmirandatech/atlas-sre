@@ -3,7 +3,7 @@
  * O que passa de um lado ao outro é o pedido aprovado; o destino não enxerga a origem, nem a origem o destino.
  * A entrega em si é da entrada (src/entrada/entregas.ts); aqui ficam as regras. Puro.
  */
-import { AUTONOMIAS } from "./autonomia.ts";
+import { AUTONOMIAS, modoAtual } from "./autonomia.ts";
 import { limitarAutonomia, ORDEM_AUTONOMIA } from "./tripulacao.ts";
 import { pareceSegredo } from "./segredos.ts";
 
@@ -54,13 +54,13 @@ export function conferirMotivo(v: unknown): { ok: true; texto: string | null } |
   return { ok: true, texto };
 }
 
-/** Com `jaLimitado` (na entrega), o modo é o que o cartão já mostrou, limitado pelo teto: pode ser um que não se pede
- * (auto-nao-prod), mas nunca "livre". */
+/** With `jaLimitado` (on delivery), the mode is the one the card showed, already limited by the ceiling. A card from
+ * before an update may carry a retired mode. Never "livre". */
 export function conferirPedido(b: { agente?: unknown; modo?: unknown; pedido?: unknown }, agentes: { id: string; nome: string; autonomiaMax?: string }[], o: { jaLimitado?: boolean } = {}): ({ ok: true } & PedidoConferido) | Erro {
   const t = conferirTexto(b?.pedido);
   if (!t.ok) return t;
   const pedido = t.texto;
-  const modo = String(b?.modo || "propoe");
+  const pedidoModo = String(b?.modo || "propoe"), modo = o.jaLimitado ? modoAtual(pedidoModo) : pedidoModo;
   if (modo === "livre") return nao('o modo "livre" não pode ser pedido por aqui: só a pessoa o escolhe, na tela da missão');
   if (!(o.jaLimitado ? ORDEM_AUTONOMIA : MODOS_DE_PEDIDO).includes(modo)) return nao(`modo desconhecido; use ${MODOS_DE_PEDIDO.join(", ")}`);
   const ag = agentes.find((a) => a.id === String(b?.agente ?? "").trim().replace(/^@/, ""));

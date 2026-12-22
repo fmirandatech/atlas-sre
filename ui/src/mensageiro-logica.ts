@@ -5,7 +5,7 @@ import { t } from "./vocabulario.ts";
 
 export const ehMensageiro = (a: { categoria?: string | null }) => String(a.categoria ?? "").startsWith("mensageiro-");
 /** The modes a person can pick on card 2: never "livre", nor the legacy one. */
-export const MODOS_DO_CARTAO = Object.keys(AUTONOMIAS).filter((m) => m !== "livre" && m !== "auto-nao-prod");
+export const MODOS_DO_CARTAO = Object.keys(AUTONOMIAS).filter((m) => m !== "livre");
 
 export function envioDoCartao(a: { categoria?: string | null }, decisao: "aprovar" | "negar", e: { obs: string; agente?: string; modo?: string; texto?: string }):
   { ok: true; corpo: Record<string, unknown> } | { ok: false; erro: string } {

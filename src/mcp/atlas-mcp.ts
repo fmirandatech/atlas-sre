@@ -18,8 +18,7 @@ import { tool, createSdkMcpServer } from "@anthropic-ai/claude-agent-sdk";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { q } from "../db/client.ts";
 import { decidirPortao, aguardarDecisao, definirClassificador } from "../core/portao.ts";
-import { podeEscrever, normalizarAutonomia, decidirAutomatico } from "../core/autonomia.ts";
-import { lerConfiguracao } from "../core/configuracao.ts";
+import { podeEscrever } from "../core/autonomia.ts";
 import { registrarEvento } from "../core/eventos.ts";
 import { atlasConfig } from "../core/configuracao.ts";
 import { doPacote } from "../core/pacote.ts";
@@ -58,25 +57,11 @@ async function missaoAtual(): Promise<{ autonomia: string; fase: string | null; 
 const MSG_LEITURA = `Nesta missão (ou nesta fase) nada pode mudar o ambiente: autonomia "só ler e propor" ou fase de plano. Monte o plano com os passos e as chamadas exatas; ${OP} aprova o plano ou inicia a execução.`;
 const podeEscreverAgora = (m: Awaited<ReturnType<typeof missaoAtual>>) => podeEscrever(m?.autonomia ?? "leitura", m?.fase ?? null);
 
-/** Aprovação automática (autonomia auto-nao-prod + Configuração ligada + regra): registra como aprovada e não pergunta. */
-async function aprovarSozinho(p: { ferramenta: string; resumo: string; comando?: string; host?: string; classe?: string; categoria?: string },
-  pedido: { classeHost: string; noInventario: boolean; comando?: string; catalogo?: boolean; primeiroAcessoLeitura?: boolean }): Promise<boolean> {
-  const m = await missaoAtual();
-  if (normalizarAutonomia(m?.autonomia) !== "auto-nao-prod") return false;
-  const d = decidirAutomatico(pedido, lerConfiguracao().portao.automatico);
-  if (!d.ok) return false;
-  const [a] = await q<any>(
-    `INSERT INTO atlas.aprovacoes (missao_id, ferramenta, resumo, comando, host, classe, categoria, estado, decidida_em, observacao)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,'aprovada',now(),$8) RETURNING id`,
-    [MISSAO, p.ferramenta, p.resumo, p.comando ?? null, p.host ?? null, p.classe ?? null, p.categoria ?? null, `automática: ${d.regra}`]);
-  await evento("aprovacao", { id: a.id, estado: "aprovada", automatica: true, regra: d.regra, resumo: p.resumo });
-  return true;
-}
-
 async function hostsAprovados(): Promise<string[]> {
   if (!MISSAO) return [];
   const rows = await q<any>(
-    `SELECT DISTINCT host FROM atlas.aprovacoes WHERE missao_id=$1 AND estado='aprovada' AND host IS NOT NULL`, [MISSAO]);
+    // A mission from before the automatic approval was removed may hold approvals no person gave: they do not count.
+    `SELECT DISTINCT host FROM atlas.aprovacoes WHERE missao_id=$1 AND estado='aprovada' AND host IS NOT NULL AND COALESCE(observacao,'') NOT LIKE 'automática: %'`, [MISSAO]);
   return rows.map((r) => r.host);
 }
 
@@ -104,15 +89,8 @@ const acoes = [
         return erro(`Negado pelo portão: ${d.motivo}. Não tente contornar; proponha outro caminho.`);
       }
       if (d.decisao === "pedir") {
-        const pedidoP = { ferramenta: "ssh_comando", resumo: `${motivo} (${d.motivo})`, comando, host: h, classe: inv ? classe : "fora do inventário", categoria: d.categoria };
-        const auto = await aprovarSozinho(pedidoP, {
-          classeHost: inv ? (inv.protegido ? "protegido" : classe) : "desconhecido", noInventario: !!inv,
-          comando, primeiroAcessoLeitura: d.categoria === "ssh-autorizar-host",
-        });
-        if (!auto) {
-          const r = await pedirAoOperador(pedidoP);
-          if (!r.aprovada) return erro(`${OP} não aprovou${r.observacao ? `: ${r.observacao}` : ""}. Siga sem este comando.`);
-        }
+        const r = await pedirAoOperador({ ferramenta: "ssh_comando", resumo: `${motivo} (${d.motivo})`, comando, host: h, classe: inv ? classe : "fora do inventário", categoria: d.categoria });
+        if (!r.aprovada) return erro(`${OP} não aprovou${r.observacao ? `: ${r.observacao}` : ""}. Siga sem este comando.`);
       }
       // Comando que muda o ambiente e foi aprovado entra na entrega da missão (atlas.execucoes).
       const registrar = async (okExec: boolean, mensagem: string) => {
@@ -146,10 +124,8 @@ const acoes = [
       if (!d) return erro("esta ação não se aplica a este finding");
       if (!d.ok) return erro(`Recusado pelas travas do catálogo: ${d.motivo}`);
       if (!podeEscreverAgora(await missaoAtual())) return erro(MSG_LEITURA);
-      const pedidoC = { ferramenta: "acao_catalogo", resumo: `${a.descricao} Onde: ${d.plano.host ?? d.plano.cluster}.`,
-        comando: d.plano.comandos.comando, host: d.plano.host ?? undefined, classe: "nao-prod", categoria: `catalogo:${a.id}` };
-      const automatica = await aprovarSozinho(pedidoC, { classeHost: "nao-prod", noInventario: true, catalogo: true });
-      const r = automatica ? { aprovada: true, observacao: null, id: null as any } : await pedirAoOperador(pedidoC);
+      const r = await pedirAoOperador({ ferramenta: "acao_catalogo", resumo: `${a.descricao} Onde: ${d.plano.host ?? d.plano.cluster}.`,
+        comando: d.plano.comandos.comando, host: d.plano.host ?? undefined, classe: "nao-prod", categoria: `catalogo:${a.id}` });
       if (!r.aprovada) return erro(`${OP} não aprovou${r.observacao ? `: ${r.observacao}` : ""}.`);
       const x = await executarReal(d.plano);
       await q(

@@ -73,7 +73,7 @@ test("erro permanente ao criar a missão volta como recusa com o motivo, não co
   assert.equal(r?.status, 422); assert.match((r!.corpo as any).erro, /não está configurado/);
 });
 
-test("teto auto-nao-prod: a entrega aceita o modo que o cartão já mostrou limitado", async () => {
-  const { d } = montar({ agentes: () => [{ id: "revisor", nome: "Revisor", autonomiaMax: "auto-nao-prod" }] });
+test("a card from before the update, with a retired mode, is still delivered (as propoe)", async () => {
+  const { d } = montar({ agentes: () => [{ id: "revisor", nome: "Revisor", autonomiaMax: "propoe" }] });
   assert.equal((await pedidoInterno(d, "POST", "/interno/pedidos", { ...corpo, modo: "auto-nao-prod" }))?.status, 201);
 });

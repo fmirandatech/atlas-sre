@@ -5,7 +5,6 @@
  * Toda mudança vai para atlas.config_mudancas.
  */
 import { assumir, configAssumir, gravarAssumir, opcoesNestaMaquina, rotuloDoModo, validarAssumir } from "./assumir.ts";
-import { validarAutomatico } from "./autonomia.ts";
 import { execFile } from "node:child_process";
 import { q } from "../db/client.ts";
 import { config, INSTANCIA, segredosDoPacote } from "../config.ts";
@@ -81,17 +80,6 @@ export function rotasDoNucleo(emUso: () => ReturnType<typeof lerConfiguracao>): 
         await q(`INSERT INTO atlas.config_mudancas (alvo, resumo, operacao) VALUES ('atlas',$1,$2)`,
           [`Atlas: operador ${v.operador}, motor ${v.motores.padrao}, ${v.missoes.simultaneas} missões, teto US$ ${v.missoes.teto_usd}`, v]);
         return ok({ ok: true });
-      } catch (e) { return erro(e); }
-    },
-    // Aprovação automática fora de produção (lista branca). Lida a cada decisão do portão.
-    "GET /config/automatico": async () => ok({ atual: lerConfiguracao().portao.automatico }),
-    "POST /config/automatico": async (_u, b) => {
-      try {
-        const v = validarAutomatico(b);
-        gravarSecao("portao", { automatico: v });
-        await q(`INSERT INTO atlas.config_mudancas (alvo, resumo, operacao) VALUES ('atlas',$1,$2)`,
-          [`aprovação automática fora de produção: ${v.ligado ? "ligada" : "desligada"}, ${v.comandos.length} regra(s)${v.catalogo ? " + catálogo" : ""}`, v]);
-        return ok({ ok: true, atual: v });
       } catch (e) { return erro(e); }
     },
     // Onde assumir a sessão de uma missão: vale no próximo clique, sem reiniciar.

@@ -9,13 +9,15 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stringify as stringifyYaml, parse as parseYaml, parseDocument } from "yaml";
 import { lerPapel, corValida, type Agente } from "./agentes.ts";
+import { modoAtual } from "./autonomia.ts";
 
-export const ORDEM_AUTONOMIA = ["leitura", "plano", "propoe", "auto-nao-prod", "aceita-edicoes", "auto", "livre"];
+export const ORDEM_AUTONOMIA = ["leitura", "plano", "propoe", "aceita-edicoes", "auto", "livre"];
 export const RE_ID_AGENTE = /^[a-z][a-z0-9-]{1,39}$/;
 const RESERVADOS = new Set(["atlas"]);
 
 /** A autonomia da missão, limitada pelo teto do agente. Pura. */
-export function limitarAutonomia(pedida: string, max: string | undefined): string {
+export function limitarAutonomia(pedidaBruta: string, maxBruto: string | undefined): string {
+  const pedida = modoAtual(pedidaBruta), max = maxBruto && modoAtual(maxBruto);
   if (!max) return pedida;
   const i = ORDEM_AUTONOMIA.indexOf(pedida), j = ORDEM_AUTONOMIA.indexOf(max);
   if (i < 0 || j < 0) return pedida;
@@ -196,6 +198,7 @@ export function gravarSobreposicao(pasta: string, id: string, campos: Sobreposic
   for (const k of CAMPOS_SOBREPOSTOS) { const v = k in campos ? campos[k] : atual?.[k]; if (v) fm[k] = String(v).trim(); }
   const oculto = "oculto" in campos ? campos.oculto : atual?.oculto === true;
   if (oculto) fm.oculto = true;
+  if (fm.autonomia_max) fm.autonomia_max = modoAtual(fm.autonomia_max);
   if (fm.cor && !corValida(fm.cor)) throw new Error("cor: use o formato #rrggbb");
   if (fm.autonomia_max && !ORDEM_AUTONOMIA.includes(fm.autonomia_max)) throw new Error("autonomia máxima inválida");
   if (fm.cargo && fm.cargo.length > 80) throw new Error("cargo: no máximo 80 caracteres");
