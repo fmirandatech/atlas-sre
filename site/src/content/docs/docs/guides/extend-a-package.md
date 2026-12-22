@@ -2,7 +2,7 @@
 title: Extend a package with code
 description: "The older, code-based extension format for operations environments: inventory, sensors, read tools and actions with safeguards."
 sourceFile: docs/PACOTES.md
-sourceCommit: "60aa971"
+sourceCommit: "baeb06c"
 sidebar:
   order: 4
 ---

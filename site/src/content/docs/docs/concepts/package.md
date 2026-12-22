@@ -30,6 +30,8 @@ Missions receive Atlas's own MCP server and the ones in the project's `.mcp.json
 ## A request that crosses packages
 From the Atlas package, the assistant can ask to open a mission in another package your account can see. You approve a card with the package, the agent, the mode and the full text; the assistant gets back only the mission's number and link, and both trails record it.
 
+An agent in any package can also ask another package for something, with a person approving each step on both sides: see [Requests between packages](/docs/guides/requests-between-packages/).
+
 ## Not a sandbox
 Package isolation means separate processes, databases, credentials and working folders. An agent runs as your user, and the permission rules are what stands between it and the rest of your files. Set them with that in mind.
 
