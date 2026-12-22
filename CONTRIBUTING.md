@@ -37,6 +37,7 @@ Never commit `config.env`, `atlas.config.yaml`, `secrets.env` or anything else w
 - Most of the logic is kept in pure functions so that it can be tested without a database, a network or a model. Put the decision in a pure function, test it, and keep the part that touches the outside world thin.
 - A change in behavior comes with a test. A bug fix comes with a test that fails without the fix.
 - Some tests read the documentation and the theme files. If you change a guide, run the tests.
+- Every pull request runs the CI: core tests, database tests on a temporary Postgres, the interface and website builds, commit messages and a search for secrets. For contributors outside the project, a maintainer approves each run first.
 
 ## What the project cares about
 
