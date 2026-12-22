@@ -3,7 +3,7 @@
  * A version is SemVer without the "v"; the tag on GitHub has it.
  */
 export type Canal = "estavel" | "beta";
-export interface Release { versao: string; publicada_em: string | null; texto: string; /** GitHub marks it as a prerelease, and the version has no suffix saying so. */ previa?: true }
+export interface Release { versao: string; publicada_em: string | null; texto: string; /** GitHub marks it as a prerelease, and the version has no suffix saying so. */ previa?: true; /** The signature files are attached: the updater can install it. */ assinada?: true }
 
 const RE_VERSAO = /^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
 const TEXTO_MAXIMO = 20_000, RESUMO_MAXIMO = 6_000;
@@ -51,6 +51,7 @@ export function lerReleases(corpo: unknown): Release[] {
       versao, publicada_em: typeof r.published_at === "string" && !Number.isNaN(Date.parse(r.published_at)) ? r.published_at : null,
       texto: typeof r.body === "string" ? r.body.slice(0, TEXTO_MAXIMO) : "",
       ...(r.prerelease === true && !p.pre.length ? { previa: true as const } : {}),
+      ...([".txt", ".txt.sig"].every((f) => Array.isArray(r.assets) && r.assets.some((a: any) => a?.name === `atlas-sre-v${versao}${f}` && a?.state !== "starter")) ? { assinada: true as const } : {}),
     }];
   });
 }

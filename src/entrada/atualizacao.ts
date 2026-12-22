@@ -5,8 +5,8 @@
  */
 import type { Q } from "./contas.ts";
 import { canalPadrao, lerReleases, novaVersao, resumoEmPortugues, type Canal, type Release } from "./versoes.ts";
+import { API_DE_VERSOES, PAGINA } from "../atualizar/origem.ts";
 
-const REPOSITORIO = "fmirandatech/atlas-sre";
 const DIA = 24 * 3600_000, HORA = 3600_000, MINUTO = 60_000;
 
 export interface EstadoDaBusca { ligada: boolean; canal: Canal | null; verificado_em: string | null; tentado_em: string | null; erro: string | null; releases: Release[] }
@@ -36,7 +36,7 @@ export interface Atualizacao {
 export async function buscarNoGitHub(): Promise<Release[]> {
   let r: Response;
   try {
-    r = await fetch(`https://api.github.com/repos/${REPOSITORIO}/releases?per_page=30`, {
+    r = await fetch(API_DE_VERSOES, {
       headers: { accept: "application/vnd.github+json", "user-agent": "atlas-sre" }, redirect: "error", signal: AbortSignal.timeout(15_000),
     });
   } catch { throw new Error("não consegui falar com o GitHub; confira a internet desta máquina"); }
@@ -69,7 +69,7 @@ export function criarAtualizacao(d: { versao: string; raiz: string; guarda: Guar
       const calada = !!nova && adiada?.versao === nova.versao && Date.parse(adiada.ate) > agora();
       return {
         atual: d.versao, ligada: e.ligada, canal, verificado_em: e.verificado_em, erro: e.erro,
-        nova: nova && { versao: nova.versao, publicada_em: nova.publicada_em, resumo: resumoEmPortugues(nova.texto), endereco: `https://github.com/${REPOSITORIO}/releases/tag/v${nova.versao}` },
+        nova: nova && { versao: nova.versao, publicada_em: nova.publicada_em, resumo: resumoEmPortugues(nova.texto), endereco: `${PAGINA}/releases/tag/v${nova.versao}` },
         avisar: e.ligada && !!nova && !calada,
         comando: `cd '${d.raiz.replaceAll("'", "'\\''")}' && git pull && ./instalar.sh`,
       };

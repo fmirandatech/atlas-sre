@@ -33,3 +33,6 @@ secrets.env
 /*.gif
 /*.webm
 /*.mp4
+
+# Working folder of the updater
+.atualizacao/

@@ -1,0 +1,15 @@
+[Unit]
+Description=Atlas SRE - volta a versao anterior se uma atualizacao parou no meio
+ConditionPathExists=%h/.local/state/atlas/atualizacao/em-troca.json
+
+[Service]
+Type=oneshot
+Environment=HOME=%h
+Environment=PATH=@PATH@
+StandardOutput=journal
+StandardError=journal
+# A copy made before the switch: the Atlas folder may be half changed.
+ExecStart=@NODE@ %h/.local/state/atlas/atualizacao/codigo/retomar.ts
+
+[Install]
+WantedBy=default.target

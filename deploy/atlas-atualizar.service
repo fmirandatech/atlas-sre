@@ -1,0 +1,15 @@
+[Unit]
+Description=Atlas SRE - atualiza o Atlas quando uma pessoa pede, com backup e volta automatica
+OnFailure=atlas-atualizar-retomar.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=@RAIZ@
+Environment=HOME=%h
+Environment=PATH=@PATH@
+StandardOutput=journal
+StandardError=journal
+# Only the updater gets the stop signal; once the switch began, it goes to the end.
+KillMode=mixed
+TimeoutStopSec=600
+ExecStart=@NODE@ @RAIZ@/src/atualizar/main.ts
