@@ -92,6 +92,42 @@ const depsConcluir = { agentes, criarMissao, mandarMensagem: async (id: number, 
   await pb.retomarPedidos(q, depsConcluir).catch((e) => console.error(`pedidos do terminal: ${e.message}`));
   setInterval(() => void pb.expirarPedidos(q, depsConcluir).catch(() => {}), 60_000).unref();
 }
+// Mensageiro (issue #15): resume what was decided while the core was down; every 30 s, hand the outbox to the entrada
+// (requests to send, decisions and replies to take back); destination cards expire after 7 days.
+const depsMensageiro = {
+  agentes, criarMissao, ativa: (id: number) => estaAtiva(id), mandarMensagem: depsConcluir.mandarMensagem,
+  podeContinuar: async (id: number) => { const [m] = await q<any>(`SELECT sessao, motor FROM atlas.missoes WHERE id=$1`, [id]); return !!m?.sessao && !!MOTORES[m.motor]?.capacidades.retomarNoTerminal; },
+};
+async function chamarEntrada(rota: string, chave: string): Promise<{ status: number; corpo: any }> {
+  try {
+    const r = await fetch(`http://127.0.0.1:${Number(process.env.ATLAS_ENTRADA_PORTA || 8780)}${rota}`, { method: "POST", signal: AbortSignal.timeout(30_000),
+      headers: { "content-type": "application/json", "x-atlas-entrada": segredoDaEntrada() ?? "", "x-atlas-pacote": INSTANCIA?.id ?? "" }, body: JSON.stringify({ chave }) });
+    return { status: r.status, corpo: await r.json().catch(() => null) };
+  } catch { return { status: 0, corpo: null }; }
+}
+{
+  const mb = await import("./mensageiro-banco.ts");
+  await mb.retomarMensageiro(q, depsMensageiro).catch((e) => console.error(`mensageiro: ${e.message}`));
+  let ocupado = false;
+  const rodada = async () => {
+    if (ocupado || !INSTANCIA || !segredoDaEntrada()) return;
+    ocupado = true;
+    try {
+      for (const x of await mb.paraEnviar(q)) {
+        const r = await chamarEntrada("/entrada/interno/mensageiro/enviar", x.chave);
+        // Refused for good (path closed, request gone): stop and say so; down: try again later.
+        await mb.marcarEnvio(q, x.chave, r.status >= 200 && r.status < 300, r.corpo?.erro, r.status >= 400 && r.status < 500);
+      }
+      for (const x of await mb.paraAvisar(q)) {
+        const r = await chamarEntrada("/entrada/interno/mensageiro/avisar", x.chave);
+        await mb.marcarAviso(q, x.chave, r.status >= 200 && r.status < 300);
+      }
+    } catch (e: any) { console.error(`mensageiro: ${e.message}`); }
+    finally { ocupado = false; }
+  };
+  setInterval(() => void rodada(), 30_000).unref();
+  setInterval(() => void mb.expirarMensageiro(q, depsMensageiro).catch(() => {}), 60 * 60_000).unref();
+}
 await escutarEventos();
 
 // Rotas declaradas pelos pacotes ("METODO /caminho/:param"), compiladas uma vez.
@@ -131,6 +167,21 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
     // Pedido de missão entre pacotes: só a entrada, com o segredo, mesmo num pacote que ainda atende sem ela.
     if (caminho.startsWith("/interno/")) {
       if (!chamadaDaEntrada(req.headers, segredoDaEntrada())) return json(res, 403, { erro: "só para a entrada do Atlas" });
+      if (caminho.startsWith("/interno/mensageiro/")) {
+        const mb = await import("./mensageiro-banco.ts");
+        const { mensageiroInterno } = await import("./mensageiro-rotas.ts");
+        const r = await mensageiroInterno({
+          lerIda: (c) => mb.lerIda(q, c), lerRecebido: (c) => mb.lerRecebido(q, c),
+          receberPedido: async (p) => {
+            const x = await mb.receberPedido(q, depsMensageiro, p);
+            // A card without a mission has no event: the alert (sound, notification) goes out here.
+            if (x.novo) for (const o of ouvintes) if (o.missao === null) o.res.write(`event: aviso\ndata: ${JSON.stringify({ resumo: `Pedido do pacote ${p.origem.pacote_nome}`, terminal: `pacote ${p.origem.pacote}`, conta: p.aprovou })}\n\n`);
+            return x;
+          },
+          receberRetorno: (x) => mb.receberRetorno(q, depsMensageiro, x),
+        }, req.method ?? "GET", caminho, req.method === "POST" ? await corpo(req) : {});
+        return r ? json(res, r.status, r.corpo) : json(res, 404, { erro: "não encontrado" });
+      }
       if (caminho.startsWith("/interno/terminal/")) {
         const pb = await import("./pedidos-banco.ts");
         const { terminalInterno } = await import("./terminal-rotas.ts");
@@ -426,6 +477,11 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
       const [cat] = await q<any>(`SELECT categoria FROM atlas.aprovacoes WHERE id=$1`, [Number(ma[1])]);
       const recusada = decisaoRecusada(cat?.categoria, b.decisao, b.observacao);
       if (recusada) return json(res, 400, { erro: recusada });
+      // Mensageiro: what the person set on the card (agent and mode; the edited reply) is checked and saved first.
+      if (String(cat?.categoria).startsWith("mensageiro-") && estado === "aprovada") {
+        const erro = await (await import("./mensageiro-banco.ts")).escolherNoCartao(q, Number(ma[1]), { agente: b.agente, modo: b.modo, texto: b.texto });
+        if (erro) return json(res, 400, { erro });
+      }
       const [a] = await q<any>(
         `UPDATE atlas.aprovacoes SET estado=$2, decidida_em=now(), observacao=$3, conta=$4, sempre=$5 WHERE id=$1 AND estado='pendente' AND ferramenta <> 'plano' RETURNING missao_id, categoria`,
         [Number(ma[1]), estado, b.observacao ? String(b.observacao).slice(0, 500) : null, contaAtual(), b.decisao === "sempre"]);
@@ -434,6 +490,11 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
       if (a.missao_id && a.categoria !== "harness") await registrarEvento(q, a.missao_id, "aprovacao", { id: Number(ma[1]), estado, observacao: b.observacao ?? null }, "operador");
       // Pedido do terminal: aprovado, o próprio core abre a missão ou entrega a mensagem.
       if (a.categoria === CATEGORIA_PEDIDO) void (await import("./pedidos-banco.ts")).concluirPedido(q, depsConcluir, Number(ma[1])).catch((e) => console.error(`pedido do terminal: ${e.message}`));
+      if (String(a.categoria).startsWith("mensageiro-") && a.categoria !== "mensageiro-ida") {
+        const mb = await import("./mensageiro-banco.ts"), id = Number(ma[1]);
+        const fazer = a.categoria === "mensageiro-pedido" ? mb.concluirPedido(q, depsMensageiro, id) : a.categoria === "mensageiro-resposta" ? mb.concluirResposta(q, id) : mb.concluirContinuar(q, depsMensageiro, id);
+        void fazer.catch((e) => console.error(`mensageiro: ${e.message}`));
+      }
       return json(res, 200, { ok: true });
     }
 

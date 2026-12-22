@@ -60,8 +60,10 @@ export function conferirPedido(b: { agente?: unknown; modo?: unknown; pedido?: u
 export const chaveDoPedido = (origem: string, cartao: string | number) => `${origem}:${cartao}`;
 
 /** Aprovar com um motivo escrito: no cartão de missão em pacote, a ressalva não chegaria ao agente, então só negar. */
+// The Mensageiro cards that send something exactly as shown (src/core/mensageiro.ts, CARTAO).
+const SO_NEGAR_COM_MOTIVO = new Set([CATEGORIA_PEDIDO, "mensageiro-ida", "mensageiro-pedido", "mensageiro-resposta"]);
 export function decisaoRecusada(categoria: string | null | undefined, decisao: string, observacao: unknown): string | null {
-  return categoria === CATEGORIA_PEDIDO && decisao !== "negar" && String(observacao ?? "").trim()
+  return SO_NEGAR_COM_MOTIVO.has(String(categoria)) && decisao !== "negar" && String(observacao ?? "").trim()
     ? "este cartão abre exatamente o pedido mostrado: uma ressalva não chegaria ao agente. Para mudar algo, negue com o motivo" : null;
 }
 

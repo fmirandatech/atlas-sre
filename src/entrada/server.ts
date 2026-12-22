@@ -17,6 +17,7 @@ import { confere } from "./segredo.ts";
 import { vestirPagina, arquivoDeFonte } from "../temas/servidor.ts";
 import { textosDaEntrada, traduzirPagina } from "./vocabulario.ts";
 import { rotaDoTerminal } from "./terminal-rotas.ts";
+import { enviarMensageiro, avisarMensageiro } from "./mensageiro.ts";
 import { chamarCore, conferirEntrega, entregar, type DepsEntrega } from "./entregas.ts";
 import type { Tema } from "../temas/tema.ts";
 
@@ -287,6 +288,17 @@ export function criarEntrada(d: DepsEntrada): Server {
       return json(res, 200, preferenciaEfetiva(pr, pac));
     }
     // Pedido de missão a outro pacote (atlas_abrir_missao): antes do cartão, conferir; aprovado, entregar.
+    // Mensageiro (issue #15): a package core asks, with its own secret, to deliver its request or its decision.
+    const mg = /^\/entrada\/interno\/mensageiro\/(enviar|avisar)$/.exec(r);
+    if (m === "POST" && mg) {
+      const quem = String(req.headers["x-atlas-pacote"] ?? ""), h = req.headers["x-atlas-entrada"];
+      if (!h || !quem) return json(res, 401, { erro: "só para os pacotes do Atlas" });
+      if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(quem) || !confere(h as string, d.segredo(quem))) return json(res, 403, { erro: "segredo errado" });
+      const chave = String((await lerJson(req))?.chave ?? "");
+      const dm = { registro: d.registro, core: entregas.core };
+      const e = mg[1] === "enviar" ? await enviarMensageiro(dm, quem, chave) : await avisarMensageiro(dm, quem, chave);
+      return json(res, e.status, e.corpo);
+    }
     if (m === "POST" && (r === "/entrada/interno/entregas" || r === "/entrada/interno/entregas/conferir")) {
       const h = req.headers["x-atlas-entrada"];
       if (!h) return json(res, 401, { erro: "só para o Atlas" });

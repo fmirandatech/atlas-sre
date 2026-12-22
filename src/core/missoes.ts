@@ -62,6 +62,13 @@ export class MissaoDuplicada extends Error {
   constructor(id: number) { super(`já existe a missão ${id} em andamento sobre isto`); this.id = id; }
 }
 
+/** A mission opened by the Mensageiro ended: card 3, the reply to the origin (once; continuing later sends no other). */
+async function aoTerminarDoMensageiro(id: number, fim: { origem?: string; resultado?: string | null; erro?: string | null } | undefined): Promise<void> {
+  if (fim?.origem !== "mensageiro") return;
+  try { await (await import("./mensageiro-banco.ts")).aoTerminarMissao(q, id, { resultado: fim.resultado ?? null, erro: fim.erro ?? null }); }
+  catch (e: any) { console.error(`mensageiro, missão ${id}: ${e.message}`); }
+}
+
 /** Pedidos do agente negados ou sem resposta: a entrega fica parcial. Mensagem do terminal negada não conta (não era do agente). */
 export async function recusasDaMissao(id: number): Promise<number> {
   const [{ n }] = await q<any>(`SELECT count(*)::int AS n FROM atlas.aprovacoes WHERE missao_id=$1 AND estado IN ('negada','expirada') AND ferramenta <> 'terminal'`, [id]);
@@ -142,6 +149,7 @@ function rodar(mBruto: any, retomar: { sessao: string; texto: string; anexos?: s
     ativas.delete(id);
     await registrarEvento(q, id, "erro", { mensagem: motivo }, "atlas");
     await mudarEstado(id, "falhou", { erro: motivo, terminada_em: new Date() });
+    await aoTerminarDoMensageiro(id, { resultado: null, erro: motivo, origem: mBruto.origem });
     void processarFila();
   }));
 }
@@ -234,6 +242,7 @@ async function rodarInterno(mBruto: any, retomar: { sessao: string; texto: strin
     } catch (e: any) { console.error(`entrega da missão ${m.id}: ${e.message}`); }
     // Registro do pacote (ex.: nota no Obsidian), em segundo plano.
     const [fim] = await q<any>(`SELECT * FROM atlas.missoes WHERE id=$1`, [m.id]);
+    if (fim?.origem === "mensageiro") await aoTerminarDoMensageiro(m.id, fim);
     if (fim) void doPacote.aoTerminarMissao({ ...fim, comando_retomar: fim.sessao && MOTORES[fim.motor]?.comandoTerminal ? cmdComPacote(MOTORES[fim.motor].comandoTerminal!(fim.sessao), INSTANCIA?.id) : null });
   }
   void processarFila();
@@ -267,6 +276,8 @@ export async function interromper(id: number): Promise<boolean> {
   await mudarEstado(id, "cancelada", { terminada_em: new Date(), erro: `interrompida por ${atlasConfig.operador}` });
   await q(`UPDATE atlas.aprovacoes SET estado='expirada', decidida_em=now() WHERE missao_id=$1 AND estado='pendente'`, [id]);
   if (exec) { interrompidas.add(id); await exec.interromper(); }
+  const [fim] = await q<any>(`SELECT origem, resultado, erro FROM atlas.missoes WHERE id=$1`, [id]);
+  await aoTerminarDoMensageiro(id, fim);
   return true;
 }
 

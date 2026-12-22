@@ -128,3 +128,12 @@ test("o terminal se desconecta sozinho: a chave dele deixa de valer", async () =
   assert.equal((await pedir("/entrada/terminal/pacotes", { h: comChave })).s, 401);
   desconectada = false;
 });
+
+test("mensageiro: only a package with its own secret calls the entrada, and only for itself", async () => {
+  for (const rota of ["/entrada/interno/mensageiro/enviar", "/entrada/interno/mensageiro/avisar"]) {
+    assert.equal((await pedir(rota, { metodo: "POST", corpo: { chave: "x" } })).s, 401);
+    assert.equal((await pedir(rota, { metodo: "POST", h: { "x-atlas-pacote": "a", "x-atlas-entrada": "errado" }, corpo: { chave: "x" } })).s, 403);
+    assert.equal((await pedir(rota, { metodo: "POST", h: { "x-atlas-pacote": "a", "x-atlas-entrada": SEG }, corpo: { chave: "x" } })).s, 400);   // past the secret: malformed key
+    assert.equal((await pedir(rota, { metodo: "POST", cookie: true, h: { origin: ORIGEM }, corpo: { chave: "x" } })).s, 401);   // a person's session is not a package
+  }
+});
