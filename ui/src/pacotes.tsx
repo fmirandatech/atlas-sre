@@ -6,6 +6,8 @@
 import { useEffect, useRef, useState } from "react";
 import { usePopover } from "./flutuante.ts";
 import { web, BASE } from "./api.ts";
+import { useVersao, ROTA_DA_VERSAO } from "./versao.tsx";
+import { t } from "./vocabulario.ts";
 import { juntarContagens, linhaDoPacote, type Contagens, type ItemSino } from "./notificacoes.ts";
 
 export interface PacoteDaPonte { id: string; nome: string; porta_web: number; porta_core: number; atual: boolean }
@@ -91,6 +93,7 @@ export function Sino({ pacotes, itens, total }: { pacotes: PacoteDaPonte[]; iten
   const [aberto, setAberto] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const lista = usePopover<HTMLDivElement>(ref, aberto, () => setAberto(false));
+  const v = useVersao(), nova = v?.avisar ? v.nova : null;
   if (!pacotes.length) return null;
   const ir = (id: string) => {
     const p = pacotes.find((x) => x.id === id);
@@ -102,10 +105,11 @@ export function Sino({ pacotes, itens, total }: { pacotes: PacoteDaPonte[]; iten
       <button className={`sino-botao ${total ? "atencao" : ""}`} onClick={() => setAberto(!aberto)} aria-expanded={aberto} aria-haspopup="menu"
         aria-label={total ? `notificações: ${total} aprovação(ões) aguardando você` : "notificações por pacote"}
         title={total ? `${total} aprovação(ões) aguardando você` : "notificações por pacote"}>
-        <span aria-hidden="true">🔔</span>{total > 0 && <span className="sino-n">{total}</span>}
+        <span aria-hidden="true">🔔</span>{total > 0 ? <span className="sino-n">{total}</span> : nova && <span className="sino-ponto" title={t("versao.sino", { versao: nova.versao })} />}
       </button>
       {aberto && (
         <div ref={lista} className="sino-lista" role="menu">
+          {nova && <button role="menuitem" className="sino-item" onClick={() => { location.hash = ROTA_DA_VERSAO; setAberto(false); }}>{t("versao.sino", { versao: nova.versao })}</button>}
           {itens.map((i) => (
             <button key={i.id} role="menuitem" className={`sino-item ${i.fora ? "fora" : ""} ${i.aguardando ? "atencao" : ""}`} onClick={() => ir(i.id)}>
               {linhaDoPacote(i)}

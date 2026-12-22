@@ -66,7 +66,15 @@ const terminais = {
   listarTerminais: (conta: string) => t.listarTerminais(q, conta), revogarTerminal: (conta: string, id: number) => t.revogarTerminal(q, conta, id), revogarChave: (chave: unknown) => t.revogarChave(q, chave),
 };
 
-const server = criarEntrada({ onboarding, temaDasPaginas, terminais,
+// New versions (issue #53): one question to GitHub a day at most; the round only looks at the clock and the database.
+const { criarAtualizacao, guardaDoBanco } = await import("./atualizacao.ts");
+const { readFileSync } = await import("node:fs");
+const atualizacao = criarAtualizacao({ versao: String(JSON.parse(readFileSync(`${cfgAtlas.root}/package.json`, "utf8")).version), raiz: cfgAtlas.root, guarda: guardaDoBanco(q) });
+const rodadaDeVersao = () => atualizacao.rodada().catch((e) => console.error(`busca de versão nova: ${e.message}`));
+void rodadaDeVersao();
+setInterval(rodadaDeVersao, 15 * 60_000).unref();
+
+const server = criarEntrada({ onboarding, atualizacao, temaDasPaginas, terminais,
   armazem, registro, origem: ORIGEM, proxyConfiavel: PROXY, endereco: ENDERECO, porta: PORTA, extras: EXTRAS,
   segredo: (id) => { const p = registro().find((r) => r.id === id); return p?.atras_da_entrada ? segredoDoPacote(id, true) : segredoDoPacote(id, false); },
 });

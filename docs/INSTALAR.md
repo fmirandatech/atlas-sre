@@ -48,6 +48,8 @@ Na pasta do Atlas:
 git pull
 ./instalar.sh
 ```
+Quando sai uma versão nova, o administrador vê um aviso no topo da tela e no sino, com o que mudou. Em **Configuração › Atlas** ficam a versão instalada, o botão para procurar na hora, a escolha entre só as versões finais ou também as de teste, e a opção de desligar a busca. O Atlas pergunta ao GitHub uma vez por dia quais versões foram publicadas e não envia nada sobre a sua instalação no pedido.
+
 O instalador atualiza as dependências, a interface, os serviços e o banco de cada pacote ligado, e reinicia tudo com o código novo. As suas contas, missões, pacotes e configurações ficam como estão. Se houver missão em andamento, ele para antes e avisa, para não interromper o agente.
 
 Os arquivos dos serviços em `~/.config/systemd/user/atlas-*` são do instalador: quando um muda, a versão anterior fica ao lado, com `.antes` no nome. Para ajustar um serviço sem perder o ajuste na próxima atualização, use `systemctl --user edit <serviço>`.
