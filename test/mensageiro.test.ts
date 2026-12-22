@@ -68,6 +68,9 @@ test("secrets in the text are refused: passwords, tokens and private keys; where
     "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U",
     "senha: Tr0ub4dor&3xyz", "password=correcthorsebattery", "DATABASE_URL=postgres://app:S3nhaF0rte@db.exemplo:5432/loja",
   ]) assert.ok(pareceSegredo(s), s.slice(0, 30));
+  for (const s of ["Bearer " + "abcDEF123456".repeat(4), "sk-proj-" + "Ab_c-1".repeat(10)]) assert.ok(pareceSegredo(s), s.slice(0, 20));
+  for (const s of ["Senha: guardada no cofre da equipe", "Token: disponível no 1Password, item db-prod", "secret: kubernetes-secret/db-cred", "api_key=variável DB_API_KEY no systemd", "password: definida pelo administrador"])
+    assert.equal(pareceSegredo(s), null, s);
   for (const s of ["A senha está no cofre, em loja/prod/db.", "Use a variável DATABASE_URL, que o admin vai configurar.", "password: (peça ao admin)", "senha: <a do cofre>", "o token fica em ~/.config/loja/token", "postgres://app@db.exemplo:5432/loja"])
     assert.equal(pareceSegredo(s), null, s);
 });

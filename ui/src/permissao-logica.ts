@@ -29,7 +29,11 @@ export function opcaoSempre(a: { categoria?: string; sugestoes?: any }): OpcaoSe
   };
 }
 
+/** Mensageiro cards need what the person chose or edited on them: no keyboard shortcut decides them. */
+export const atalhoDecide = (a: { categoria?: string | null }) => !String(a.categoria ?? "").startsWith("mensageiro-");
+
 export function teclasDoCartao(a: { categoria?: string; sugestoes?: any }): string {
+  if (!atalhoDecide(a)) return "";
   const s = opcaoSempre(a);
   return `teclas: 1 ${a.categoria === "harness" ? "permitir uma vez" : "aprovar"}${s ? ` · 2 ${s.botao}` : ""} · 3 negar`;
 }

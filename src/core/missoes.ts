@@ -300,8 +300,11 @@ export async function continuar(id: number, texto: string, anexos: string[] = []
 /** Missões que estavam rodando quando o atlas-core caiu não têm mais processo. */
 export async function recuperarAoIniciar(): Promise<void> {
   // Plano pronto não tem processo vivo: só espera o clique do operador, sobrevive ao reinício.
-  const orfas = await q<any>(`SELECT id FROM atlas.missoes WHERE estado IN ('rodando','aguardando') AND fase IS DISTINCT FROM 'plano-pronto'`);
-  for (const o of orfas) await mudarEstado(o.id, "falhou", { terminada_em: new Date(), erro: "o atlas-core reiniciou durante a missão" });
+  const orfas = await q<any>(`SELECT id, origem FROM atlas.missoes WHERE estado IN ('rodando','aguardando') AND fase IS DISTINCT FROM 'plano-pronto'`);
+  for (const o of orfas) {
+    await mudarEstado(o.id, "falhou", { terminada_em: new Date(), erro: "o atlas-core reiniciou durante a missão" });
+    await aoTerminarDoMensageiro(o.id, { origem: o.origem, resultado: null, erro: "o atlas-core reiniciou durante a missão" });
+  }
   // O plano e o cartão de um pedido do terminal não dependem de processo vivo: esperam a pessoa (pedidos-banco.ts).
   await q(`UPDATE atlas.aprovacoes a SET estado='expirada', decidida_em=now() WHERE estado='pendente' AND ferramenta <> 'plano'
              AND NOT EXISTS (SELECT 1 FROM atlas.pedidos p WHERE p.aprovacao_id=a.id)
@@ -319,6 +322,7 @@ export async function decidirPlano(id: number, decisao: "aprovar" | "refazer" | 
   if (decisao === "recusar") {
     await mudarEstado(id, "concluida", { fase: "plano-recusado", terminada_em: new Date() });
     await q(`UPDATE atlas.missoes SET entrega=$2 WHERE id=$1`, [id, calcularEntrega("concluida", [], 1)]);
+    await aoTerminarDoMensageiro(id, { origem: m.origem, resultado: m.resultado ? `Plano recusado aqui${obs ? `: ${obs}` : ""}.\n\n${m.resultado}` : null, erro: null });
     const [fim] = await q<any>(`SELECT * FROM atlas.missoes WHERE id=$1`, [id]);
     void doPacote.aoTerminarMissao({ ...fim, comando_retomar: fim.sessao && MOTORES[fim.motor]?.comandoTerminal ? cmdComPacote(MOTORES[fim.motor].comandoTerminal!(fim.sessao), INSTANCIA?.id) : null });
     return { ok: true };

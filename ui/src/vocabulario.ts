@@ -177,6 +177,7 @@ export const CATALOGO_BASE = {
   "mensageiro.estado.nao-entregue": "não entregue",
   "trilha.tipo.mensageiro": "mensageiro",
   "trilha.mensageiro.enviado": "pediu ao pacote {destino_nome}: pedido {pedido}",
+  "trilha.mensageiro.entregue": "o pedido {pedido} chegou ao pacote {destino_nome}",
   "trilha.mensageiro.retorno": "o pacote {destino_nome} respondeu ao pedido {pedido}: {estado}",
   "trilha.mensageiro.recebido": "aberta a pedido do pacote {origem_nome} ({origem_pacote}){origem_missao}, aprovado lá por {aprovou}, para {agente_nome} (@{agente}), no modo: {modo}",
   "terminais.desconectado": "\"{nome}\" desconectado: a chave dele não vale mais.",

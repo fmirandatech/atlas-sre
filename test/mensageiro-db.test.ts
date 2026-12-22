@@ -38,7 +38,8 @@ test("destination: the request becomes a card with the suggested agent; approved
   const { recuperarAoIniciar } = await import("../src/core/missoes.ts");
   await recuperarAoIniciar();
   assert.equal((await q<any>(`SELECT estado FROM atlas.aprovacoes WHERE id=$1`, [r.aprovacao]))[0].estado, "pendente");   // survives a restart
-  await mb.escolherNoCartao(q, r.aprovacao, { agente: "plantao", modo: "auto" });
+  const ex = (await mb.escolherNoCartao(q, r.aprovacao, { agente: "plantao", modo: "auto" }, d.agentes())).extra;
+  await q(`UPDATE atlas.aprovacoes SET pedido = pedido || $2::jsonb WHERE id=$1`, [r.aprovacao, JSON.stringify(ex)]);
   await decidir(r.aprovacao, "aprovada");
   await Promise.all([mb.concluirPedido(q, d, r.aprovacao), mb.concluirPedido(q, d, r.aprovacao)]);
   const ms = await q<any>(`SELECT id, origem, agente, autonomia, pedido FROM atlas.missoes WHERE pedido_chave=$1`, [`mensageiro:${chave}`]);
@@ -63,11 +64,14 @@ test("destination: the agent's reply becomes card 3 when the mission ends; the p
   const cartoes = await q<any>(`SELECT id, missao_id, pedido FROM atlas.aprovacoes WHERE categoria='mensageiro-resposta' AND (pedido->>'chave')=$1`, [chave]);
   assert.equal(cartoes.length, 1);
   assert.equal(cartoes[0].pedido.resposta, "## O que foi feito\nCriei o usuário leitor.");
-  assert.match(await mb.escolherNoCartao(q, cartoes[0].id, { texto: "senha: Tr0ub4dor&3xyz" }) ?? "", /senha/);
+  assert.match((await mb.escolherNoCartao(q, cartoes[0].id, { texto: "senha: Tr0ub4dor&3xyz" }, d.agentes())).erro ?? "", /senha/);
   // approving without editing still goes through the detector: the agent's own text is checked too
   await q(`UPDATE atlas.aprovacoes SET pedido = pedido || '{"resposta":"token ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'::jsonb WHERE id=$1`, [cartoes[0].id]);
-  assert.match(await mb.escolherNoCartao(q, cartoes[0].id, {}) ?? "", /GitHub/);
-  assert.equal(await mb.escolherNoCartao(q, cartoes[0].id, { texto: "## O que foi feito\nCriei o usuário leitor; a senha está no cofre." }), null);
+  assert.match((await mb.escolherNoCartao(q, cartoes[0].id, {}, d.agentes())).erro ?? "", /GitHub/);
+  await q(`UPDATE atlas.aprovacoes SET pedido = pedido || $2::jsonb WHERE id=$1`, [cartoes[0].id, JSON.stringify({ resposta: "## O que foi feito\nCriei o usuário leitor." })]);
+  const ok = await mb.escolherNoCartao(q, cartoes[0].id, { texto: "## O que foi feito\nCriei o usuário leitor; a senha está no cofre." }, d.agentes());
+  assert.equal(ok.erro, undefined);
+  await q(`UPDATE atlas.aprovacoes SET pedido = pedido || $2::jsonb WHERE id=$1`, [cartoes[0].id, JSON.stringify(ok.extra)]);
   await decidir(cartoes[0].id, "aprovada");
   await mb.concluirResposta(q, cartoes[0].id);
   const lido = await mb.lerRecebido(q, chave);
@@ -146,4 +150,43 @@ test("origin: delivery that keeps failing for 7 days gives up as not delivered",
   await q(`UPDATE atlas.mensageiro_enviados SET criado_em = now() - interval '8 days', proxima_em = now() WHERE chave=$1`, [chave]);
   await mb.marcarEnvio(q, chave, false);
   assert.equal((await mb.listarEnviados(q, missao))[0].estado, "nao_entregue");
+});
+
+test("a request whose mission ended without the hook (restart, plan refused) still gets card 3 at the next start", { skip: pular }, async () => {
+  const { mb, d } = await montar();
+  const chave = randomUUID();
+  const r = await mb.receberPedido(q, d, { chave, pai: null, origem, aprovou: "ana", texto: "varredura", motivo: null });
+  await decidir(r.aprovacao, "aprovada"); await mb.concluirPedido(q, d, r.aprovacao);
+  const [{ missao_id }] = await q<any>(`SELECT missao_id FROM atlas.mensageiro_recebidos WHERE chave=$1`, [chave]);
+  await q(`UPDATE atlas.missoes SET estado='falhou', erro='o atlas-core reiniciou', terminada_em=now() WHERE id=$1`, [missao_id]);
+  await mb.retomarMensageiro(q, d);
+  assert.equal((await q(`SELECT 1 FROM atlas.aprovacoes WHERE categoria='mensageiro-resposta' AND missao_id=$1`, [missao_id])).length, 1);
+});
+
+test("the return outbox does not lose a newer decision that arrived while the older one was being sent", { skip: pular }, async () => {
+  const { mb, d } = await montar();
+  const chave = randomUUID();
+  const r = await mb.receberPedido(q, d, { chave, pai: null, origem, aprovou: "ana", texto: "corrida", motivo: null });
+  await decidir(r.aprovacao, "aprovada"); await mb.concluirPedido(q, d, r.aprovacao);
+  const [visto] = (await q<any>(`SELECT chave, atualizado_em FROM atlas.mensageiro_recebidos WHERE chave=$1`, [chave]));
+  await q(`UPDATE atlas.mensageiro_recebidos SET atualizado_em = now() + interval '1 second', estado='respondido', resposta_enviada='ok', aviso_pendente=true WHERE chave=$1`, [chave]);
+  await mb.marcarAviso(q, chave, true, visto.atualizado_em);   // the "aberto" notice went out; "respondido" arrived meanwhile
+  assert.equal((await q<any>(`SELECT aviso_pendente FROM atlas.mensageiro_recebidos WHERE chave=$1`, [chave]))[0].aviso_pendente, true);
+});
+
+test("card 2: an agent that does not exist is refused to the person, and the origin never learns the roster", { skip: pular }, async () => {
+  const { mb, d } = await montar();
+  const r = await mb.receberPedido(q, d, { chave: randomUUID(), pai: null, origem, aprovou: "ana", texto: "x", motivo: null });
+  const e = await mb.escolherNoCartao(q, r.aprovacao, { agente: "fantasma" }, d.agentes());
+  assert.match(e.erro ?? "", /agente/);
+  assert.deepEqual((await mb.escolherNoCartao(q, r.aprovacao, { agente: "plantao", modo: "leitura" }, d.agentes())).extra, { agente: "plantao", modo: "leitura" });
+});
+
+test("delivered requests show in the origin trail", { skip: pular }, async () => {
+  const { mb, criarMissao } = await montar();
+  const missao = Number(await criarMissao({ pedido: "origem 3", agente: "atlas", autonomia: "propoe" }));
+  const chave = randomUUID();
+  await mb.registrarIda(q, { chave, pai: null, missao, aprovacao: null, destino: "infra", destino_nome: "Infra", texto: "x", motivo: null, conta: "ana" });
+  await mb.marcarEnvio(q, chave, true);
+  assert.equal((await q(`SELECT 1 FROM atlas.eventos WHERE missao_id=$1 AND tipo='pedido' AND dados->>'sentido'='mensageiro-entregue'`, [missao])).length, 1);
 });

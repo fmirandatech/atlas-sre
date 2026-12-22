@@ -120,7 +120,7 @@ async function chamarEntrada(rota: string, chave: string): Promise<{ status: num
       }
       for (const x of await mb.paraAvisar(q)) {
         const r = await chamarEntrada("/entrada/interno/mensageiro/avisar", x.chave);
-        await mb.marcarAviso(q, x.chave, r.status >= 200 && r.status < 300);
+        await mb.marcarAviso(q, x.chave, r.status >= 200 && r.status < 300, x.atualizado_em);
       }
     } catch (e: any) { console.error(`mensageiro: ${e.message}`); }
     finally { ocupado = false; }
@@ -478,14 +478,24 @@ async function atender(req: import("node:http").IncomingMessage, res: import("no
       const [cat] = await q<any>(`SELECT categoria FROM atlas.aprovacoes WHERE id=$1`, [Number(ma[1])]);
       const recusada = decisaoRecusada(cat?.categoria, b.decisao, b.observacao);
       if (recusada) return json(res, 400, { erro: recusada });
-      // Mensageiro: what the person set on the card (agent and mode; the edited reply) is checked and saved first.
-      if (String(cat?.categoria).startsWith("mensageiro-") && estado === "aprovada") {
-        const erro = await (await import("./mensageiro-banco.ts")).escolherNoCartao(q, Number(ma[1]), { agente: b.agente, modo: b.modo, texto: b.texto });
-        if (erro) return json(res, 400, { erro });
+      // Mensageiro: what the person set on the card (agent and mode; the edited reply) is checked, and saved in the same
+      // statement as the decision (two people deciding at once never mix their choices). A denial reason goes to the
+      // other package, so it is checked for secrets too.
+      let extra: Record<string, unknown> = {};
+      if (String(cat?.categoria).startsWith("mensageiro-")) {
+        if (estado === "aprovada") {
+          const e = await (await import("./mensageiro-banco.ts")).escolherNoCartao(q, Number(ma[1]), { agente: b.agente, modo: b.modo, texto: b.texto }, agentes());
+          if (e.erro) return json(res, 400, { erro: e.erro });
+          extra = e.extra ?? {};
+        } else if (b.observacao) {
+          const s = (await import("./segredos.ts")).pareceSegredo(String(b.observacao));
+          if (s) return json(res, 400, { erro: `o motivo vai ao outro pacote e parece conter um segredo (${s})` });
+        }
       }
       const [a] = await q<any>(
-        `UPDATE atlas.aprovacoes SET estado=$2, decidida_em=now(), observacao=$3, conta=$4, sempre=$5 WHERE id=$1 AND estado='pendente' AND ferramenta <> 'plano' RETURNING missao_id, categoria`,
-        [Number(ma[1]), estado, b.observacao ? String(b.observacao).slice(0, 500) : null, contaAtual(), b.decisao === "sempre"]);
+        `UPDATE atlas.aprovacoes SET estado=$2, decidida_em=now(), observacao=$3, conta=$4, sempre=$5, pedido = CASE WHEN $6::jsonb = '{}'::jsonb THEN pedido ELSE COALESCE(pedido, '{}'::jsonb) || $6::jsonb END
+          WHERE id=$1 AND estado='pendente' AND ferramenta <> 'plano' RETURNING missao_id, categoria`,
+        [Number(ma[1]), estado, b.observacao ? String(b.observacao).slice(0, 500) : null, contaAtual(), b.decisao === "sempre", JSON.stringify(extra)]);
       if (!a) return json(res, 409, { erro: "pedido já decidido, expirado, ou é um plano (aprove o plano na tela da missão)" });
       // O pedido do harness registra a própria decisão (permissao.ts); aqui só os do portão do Atlas.
       if (a.missao_id && a.categoria !== "harness") await registrarEvento(q, a.missao_id, "aprovacao", { id: Number(ma[1]), estado, observacao: b.observacao ?? null }, "operador");
