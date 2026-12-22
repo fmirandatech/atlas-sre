@@ -5,6 +5,7 @@
  */
 import { AUTONOMIAS } from "./autonomia.ts";
 import { limitarAutonomia, ORDEM_AUTONOMIA } from "./tripulacao.ts";
+import { pareceSegredo } from "./segredos.ts";
 
 /** Os modos que um pedido pode ter. O "livre" fica fora: só a pessoa o escolhe, na tela. */
 export const MODOS_DE_PEDIDO = ["leitura", "plano", "propoe", "aceita-edicoes", "auto"];
@@ -28,15 +29,28 @@ const nao = (erro: string): Erro => ({ ok: false, erro });
 const INVISIVEIS = /[\p{Cf}\p{Cs}\p{Default_Ignorable_Code_Point}\u2028\u2029\u2800]|(?![\t\n])\p{Cc}/u;
 // Dentro de um emoji, o conector e o seletor de variação fazem parte do desenho.
 const LIGA_EMOJI = /(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}\ufe0f])\u200d(?=\p{Extended_Pictographic})|(?<=\p{Emoji})\ufe0f/gu;
-const temInvisivel = (t: string) => INVISIVEIS.test(t.replace(LIGA_EMOJI, ""));
+export const temInvisivel = (t: string) => INVISIVEIS.test(t.replace(LIGA_EMOJI, ""));
+const MSG_INVISIVEL = "o texto tem caracteres invisíveis, que não apareceriam no cartão; escreva de novo sem eles";
 
 /** Confere um pedido contra a equipe do destino e diz o modo que vai valer (o teto do agente só restringe). */
 /** O texto como vai aparecer no cartão e chegar ao agente: inteiro, sem nada invisível. */
 export function conferirTexto(v: unknown): { ok: true; texto: string } | Erro {
   const texto = String(v ?? "").replace(/\r\n/g, "\n").trim();
   if (!texto) return nao("escreva o pedido");
+  // Invisible first, at any length: a long text must not skip this check.
+  if (temInvisivel(texto)) return nao(MSG_INVISIVEL.replace("o texto", "o pedido"));
   if (texto.length > PEDIDO_MAX) return nao(`o pedido tem ${texto.length} caracteres e o limite é ${PEDIDO_MAX}; resuma, porque o Atlas não corta o texto`);
-  if (temInvisivel(texto)) return nao("o pedido tem caracteres invisíveis, que não apareceriam no cartão; escreva de novo sem eles");
+  return { ok: true, texto };
+}
+
+/** The reason that goes with a request between packages: short, visible, and never a secret. Empty: no reason. */
+export function conferirMotivo(v: unknown): { ok: true; texto: string | null } | Erro {
+  const texto = String(v ?? "").replace(/\r\n/g, "\n").trim();
+  if (!texto) return { ok: true, texto: null };
+  if (temInvisivel(texto)) return nao(MSG_INVISIVEL.replace("o texto", "o motivo"));
+  if (texto.length > 500) return nao(`o motivo tem ${texto.length} caracteres e o limite é 500`);
+  const s = pareceSegredo(texto);
+  if (s) return nao(`o motivo parece conter um segredo (${s})`);
   return { ok: true, texto };
 }
 
@@ -60,8 +74,10 @@ export function conferirPedido(b: { agente?: unknown; modo?: unknown; pedido?: u
 export const chaveDoPedido = (origem: string, cartao: string | number) => `${origem}:${cartao}`;
 
 /** Aprovar com um motivo escrito: no cartão de missão em pacote, a ressalva não chegaria ao agente, então só negar. */
+// The Mensageiro cards that send something exactly as shown (src/core/mensageiro.ts, CARTAO).
+const SO_NEGAR_COM_MOTIVO = new Set([CATEGORIA_PEDIDO, "mensageiro-ida", "mensageiro-pedido", "mensageiro-resposta"]);
 export function decisaoRecusada(categoria: string | null | undefined, decisao: string, observacao: unknown): string | null {
-  return categoria === CATEGORIA_PEDIDO && decisao !== "negar" && String(observacao ?? "").trim()
+  return SO_NEGAR_COM_MOTIVO.has(String(categoria)) && decisao !== "negar" && String(observacao ?? "").trim()
     ? "este cartão abre exatamente o pedido mostrado: uma ressalva não chegaria ao agente. Para mudar algo, negue com o motivo" : null;
 }
 

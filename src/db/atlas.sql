@@ -622,3 +622,58 @@ DELETE FROM atlas.eventos e USING atlas.eventos f
  WHERE e.tipo='pedido' AND f.tipo='pedido' AND e.missao_id=f.missao_id AND e.id > f.id
    AND e.dados->>'sentido'='enviado' AND f.dados->>'sentido'='enviado' AND e.dados->>'aprovacao' = f.dados->>'aprovacao';
 CREATE UNIQUE INDEX IF NOT EXISTS eventos_pedido_enviado_idx ON atlas.eventos (missao_id, (dados->>'aprovacao')) WHERE tipo='pedido' AND dados->>'sentido'='enviado';
+
+-- ---------------------------------------------------------------------------
+-- Mensageiro (issue #15; src/core/mensageiro-banco.ts). At the origin, the requests this package sent, waiting to be
+-- delivered (estado 'aprovado') and then tracked until the reply. At the destination, the requests it received, from
+-- the opening card to the reply card. The entrada reads each row in the core that calls it; nothing is trusted from a body.
+CREATE TABLE IF NOT EXISTS atlas.mensageiro_enviados (
+  id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  chave          uuid NOT NULL UNIQUE,
+  pai            uuid,
+  missao_id      bigint REFERENCES atlas.missoes(id) ON DELETE SET NULL,
+  aprovacao_id   bigint UNIQUE REFERENCES atlas.aprovacoes(id) ON DELETE SET NULL,
+  destino        text NOT NULL,
+  destino_nome   text NOT NULL,
+  texto          text NOT NULL,
+  motivo         text,
+  conta          text,
+  estado         text NOT NULL DEFAULT 'aprovado' CHECK (estado IN ('aprovado','enviado','aberto','negado','expirado','respondido','resposta_negada','nao_entregue')),
+  resposta       text,
+  motivo_retorno text,
+  aprovou_destino text,
+  aprovacao_continuar_id bigint REFERENCES atlas.aprovacoes(id) ON DELETE SET NULL,
+  tentativas     int NOT NULL DEFAULT 0,
+  proxima_em     timestamptz NOT NULL DEFAULT now(),
+  criado_em      timestamptz NOT NULL DEFAULT now(),
+  atualizado_em  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS mensageiro_enviados_missao_idx ON atlas.mensageiro_enviados (missao_id);
+CREATE TABLE IF NOT EXISTS atlas.mensageiro_recebidos (
+  id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  chave            uuid NOT NULL UNIQUE,
+  pai              uuid,
+  origem           jsonb NOT NULL,
+  aprovou_origem   text NOT NULL,
+  texto            text NOT NULL,
+  motivo           text,
+  agente_sugerido  text,
+  aprovacao_id     bigint UNIQUE REFERENCES atlas.aprovacoes(id) ON DELETE SET NULL,
+  missao_id        bigint REFERENCES atlas.missoes(id) ON DELETE SET NULL,
+  estado           text NOT NULL DEFAULT 'pendente' CHECK (estado IN ('pendente','aberto','negado','expirado','respondendo','respondido','resposta_negada')),
+  resposta_agente  text,
+  resposta_enviada text,
+  aprovacao_resposta_id bigint REFERENCES atlas.aprovacoes(id) ON DELETE SET NULL,
+  motivo_retorno   text,
+  conta_decidiu    text,
+  aviso_pendente   boolean NOT NULL DEFAULT false,
+  aviso_tentativas int NOT NULL DEFAULT 0,
+  aviso_proxima_em timestamptz NOT NULL DEFAULT now(),
+  criado_em        timestamptz NOT NULL DEFAULT now(),
+  atualizado_em    timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS mensageiro_recebidos_missao_idx ON atlas.mensageiro_recebidos (missao_id);
+-- Calls and decisions without a mission (terminal, Mensageiro) share one trail table; tipo says which.
+ALTER TABLE atlas.trilha_terminal ADD COLUMN IF NOT EXISTS tipo text NOT NULL DEFAULT 'terminal';
+-- The reply reached the origin mission (as a message, or as card 4): a crash before that is resumed at the next round.
+ALTER TABLE atlas.mensageiro_enviados ADD COLUMN IF NOT EXISTS resposta_entregue boolean NOT NULL DEFAULT false;

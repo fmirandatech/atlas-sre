@@ -5,7 +5,7 @@
  */
 import { textoDoPedido } from "./harness.ts";
 
-export type TipoTrilha = "terminal" | "comando" | "edicao" | "leitura" | "busca" | "web" | "ferramenta" | "permissao" | "operador" | "subagente" | "pedido";
+export type TipoTrilha = "terminal" | "mensageiro" | "comando" | "edicao" | "leitura" | "busca" | "web" | "ferramenta" | "permissao" | "operador" | "subagente" | "pedido";
 export interface ItemTrilha {
   id: number; em: string; missao_id: number; agente: string | null; conta: string | null;
   tipo: TipoTrilha; ferramenta: string; detalhe: string; diferenca?: string;
@@ -23,6 +23,13 @@ function classificar(nome: string, e: any): { tipo: TipoTrilha; detalhe: string;
 
 /** As frases do pedido entre pacotes. Na tela, vêm do vocabulário (mesmas chaves, em ui/src/vocabulario.ts). */
 export const FRASES_PEDIDO: Record<string, string> = {
+  "mensageiro.estado.aberto": "aberto lá", "mensageiro.estado.negado": "não aberto", "mensageiro.estado.expirado": "venceu sem resposta",
+  "mensageiro.estado.respondido": "respondido", "mensageiro.estado.resposta-negada": "resposta não liberada", "mensageiro.estado.nao-entregue": "não entregue",
+  "mensageiro.estado.enviado": "esperando uma pessoa de lá", "mensageiro.estado.aprovado": "na fila de entrega",
+  "trilha.mensageiro.enviado": "pediu ao pacote {destino_nome}: pedido {pedido}",
+  "trilha.mensageiro.entregue": "o pedido {pedido} chegou ao pacote {destino_nome}",
+  "trilha.mensageiro.retorno": "o pacote {destino_nome} respondeu ao pedido {pedido}: {estado}",
+  "trilha.mensageiro.recebido": "aberta a pedido do pacote {origem_nome} ({origem_pacote}){origem_missao}, aprovado lá por {aprovou}, para {agente_nome} (@{agente}), no modo: {modo}",
   "trilha.pedido.enviado": "abriu a missão {missao} no pacote {pacote_nome} ({pacote}), para {agente_nome} (@{agente}), no modo: {modo}; aprovação {aprovacao}",
   "trilha.pedido.recebido": "aberta a pedido do pacote {origem_nome} ({origem_pacote}){origem_missao}, para {agente_nome} (@{agente}), no modo: {modo}; aprovação {aprovacao}",
   "trilha.pedido.terminal": "aberta a pedido do terminal {terminal} (conta {conta}), para {agente_nome} (@{agente}), no modo: {modo}; aprovação {aprovacao}",
@@ -34,15 +41,21 @@ const fraseDaTrilha: Frase = (chave, v) => FRASES_PEDIDO[chave].replace(/\{(\w+)
 export function textoEntrePacotes(d: any, frase: Frase = fraseDaTrilha): string {
   const o = d.origem ?? {};
   const v = { missao: d.missao, pacote: d.pacote, pacote_nome: d.pacote_nome ?? d.pacote, agente: d.agente, agente_nome: d.agente_nome ?? d.agente, modo: d.modo_nome ?? d.modo,
-    aprovacao: d.aprovacao, origem_pacote: o.pacote, origem_nome: o.pacote_nome ?? o.pacote, origem_missao: o.missao ? `, missão ${o.missao}` : "", terminal: o.terminal, conta: o.conta };
+    aprovacao: d.aprovacao, origem_pacote: o.pacote, origem_nome: o.pacote_nome ?? o.pacote, origem_missao: o.missao ? `, missão ${o.missao}` : "", terminal: o.terminal, conta: o.conta,
+    destino_nome: d.destino_nome, pedido: d.pedido, aprovou: d.aprovou,
+    estado: d.estado ? frase(`mensageiro.estado.${String(d.estado).replace(/_/g, "-")}`, {}) : "" };
+  if (String(d.sentido).startsWith("mensageiro-")) return frase(`trilha.${String(d.sentido).replace("-", ".")}`, v);
   if (d.sentido === "enviado") return frase("trilha.pedido.enviado", v);
   return frase(o.tipo === "terminal" ? "trilha.pedido.terminal" : "trilha.pedido.recebido", v);
 }
 
 /** Uma chamada do programa atlas a este pacote (atlas.trilha_terminal), como linha da trilha. Pura. */
-export function itemDoTerminal(r: { id: number | string; em: Date | string; conta: string; terminal: string; ferramenta: string; resumo: string; erro: boolean }): ItemTrilha {
-  return { id: -Number(r.id), em: r.em instanceof Date ? r.em.toISOString() : String(r.em), missao_id: null as any, agente: r.terminal, conta: r.conta,
-    tipo: "terminal", ferramenta: r.ferramenta, detalhe: `${r.ferramenta}: ${r.resumo}`, ...(r.erro ? { resultado: { resumo: r.resumo, erro: true } } : {}) };
+export function itemDoTerminal(r: { id: number | string; em: Date | string; conta: string; terminal: string; ferramenta: string; resumo: string; erro: boolean; tipo?: string; entrada?: any }): ItemTrilha {
+  // A Mensageiro reply decision keeps the agent's text and the one sent (or withheld).
+  const e = r.entrada, textos = e && (e.resposta_agente || e.resposta_enviada)
+    ? { resultado: { resumo: `Texto do agente:\n${e.resposta_agente ?? "-"}\n\nTexto enviado:\n${e.resposta_enviada ?? "(não enviado)"}`, erro: false } } : {};
+  return { ...textos, id: -Number(r.id), em: r.em instanceof Date ? r.em.toISOString() : String(r.em), missao_id: null as any, agente: r.terminal, conta: r.conta,
+    tipo: r.tipo === "mensageiro" ? "mensageiro" : "terminal", ferramenta: r.ferramenta, detalhe: `${r.ferramenta}: ${r.resumo}`, ...(r.erro ? { resultado: { resumo: r.resumo, erro: true } } : {}) };
 }
 
 export function montarTrilha(eventos: any[]): ItemTrilha[] {

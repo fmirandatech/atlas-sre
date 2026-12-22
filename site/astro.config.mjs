@@ -94,7 +94,7 @@ export default defineConfig({
 				{
 					label: 'Guides',
 					translations: { 'pt-BR': 'Guias' },
-					items: ['docs/guides/terminal', 'docs/guides/remote-access', 'docs/guides/create-a-theme', 'docs/guides/extend-a-package'],
+					items: ['docs/guides/terminal', 'docs/guides/remote-access', 'docs/guides/create-a-theme', 'docs/guides/extend-a-package', 'docs/guides/requests-between-packages'],
 				},
 				{
 					label: 'Reference',
