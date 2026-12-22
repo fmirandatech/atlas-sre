@@ -1,0 +1,377 @@
+---
+import { Picture } from 'astro:assets';
+import Diagram from './Diagram.astro';
+import { landing, links, type Lang } from '../i18n/landing';
+import { CONTACT_EMAIL, SPONSOR_URL, CHANGELOG_URL, COMMUNITY_URL, COMMUNITY_NAME } from '../consts';
+// Screenshots are read from the repository's docs/assets (single copy).
+import hero from '../../../docs/assets/hero.png';
+import central from '../../../docs/assets/central.png';
+import missao from '../../../docs/assets/missao.png';
+import trilha from '../../../docs/assets/trilha.png';
+import temas from '../../../docs/assets/temas.png';
+import demo from '../../../docs/assets/demo.gif';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = landing[lang];
+const base = lang === 'en' ? '' : '/pt-br';
+const shots = { central, missao, trilha } as const;
+const installLines = ['git clone https://github.com/fmirandatech/atlas-sre.git', 'cd atlas-sre', './instalar.sh'];
+const installCmd = installLines.join(' && ');
+const roadmap = lang === 'en' ? links.roadmapEn : links.roadmapPt;
+---
+<a class="skip" href="#main">{t.skip}</a>
+
+<header class="top">
+	<div class="wrap top-row">
+		<a class="brand" href={`${base}/`} aria-label="Atlas SRE">
+			<svg viewBox="0 0 40 24" width="34" height="20" aria-hidden="true" fill="none">
+				<ellipse cx="20" cy="12" rx="17" ry="8.5" transform="rotate(-14 20 12)" stroke="currentColor" stroke-width="2.4" />
+				<circle cx="20" cy="12" r="4.2" fill="currentColor" />
+				<circle cx="34.6" cy="6.4" r="2.2" fill="#f2b84b" />
+			</svg>
+			<span>Atlas SRE</span>
+		</a>
+		<nav aria-label={lang === 'en' ? 'Main' : 'Principal'}>
+			<a href={`${base}/docs/`}>{t.nav.docs}</a>
+			<a href="#security">{t.nav.security}</a>
+			<a href="#faq">{t.nav.faq}</a>
+			<a href={links.repo}>{t.nav.github}</a>
+			<span class="lang" role="group" aria-label={t.nav.langLabel}>
+				<a href="/" hreflang="en" lang="en" aria-current={lang === 'en' ? 'page' : undefined}>EN</a>
+				<a href="/pt-br/" hreflang="pt-BR" lang="pt-BR" aria-current={lang === 'pt-br' ? 'page' : undefined}>PT-BR</a>
+			</span>
+		</nav>
+	</div>
+</header>
+
+<main id="main">
+	<section class="hero wrap" aria-labelledby="hero-title">
+		<div class="hero-text">
+			<h1 id="hero-title">{t.hero.h1}</h1>
+			<p class="lede">{t.hero.lede}</p>
+			<ul class="badges" aria-label={lang === 'en' ? 'Facts' : 'Fatos'}>
+				{t.hero.badges.map((b) => <li>{b}</li>)}
+			</ul>
+		</div>
+
+		<div class="card" id="install">
+			<p class="card-title"><span class="pulse" aria-hidden="true"></span>{t.hero.card.title}</p>
+			<p class="card-body">{t.hero.card.body}</p>
+			<div class="cmd">
+				<pre><code>{installLines.map((l) => <span class="line"><span class="prompt" aria-hidden="true">$ </span>{l}{"\n"}</span>)}</code></pre>
+				<button class="copy" type="button" data-copy={installCmd} data-done={t.hero.card.copied} hidden>{t.hero.card.copy}</button>
+			</div>
+			<p class="tags">
+				{t.hero.card.tags.map((tag, i) => <span class={i === 0 ? 'tag tag-host' : 'tag tag-env'}>{tag}</span>)}
+				<span class="when">{t.hero.card.when}</span>
+			</p>
+			<div class="actions">
+				<a class="btn btn-go" href={`${base}/docs/install/`}>{t.hero.card.install}</a>
+				<a class="btn btn-line" href={`${base}/docs/`}>{t.hero.card.docs}</a>
+				<a class="star" href={links.repo}>{t.hero.card.star}</a>
+			</div>
+			<p class="card-note">{t.hero.card.note}</p>
+		</div>
+	</section>
+
+	<figure class="shot wrap">
+		<Picture src={hero} formats={['avif', 'webp']} widths={[720, 1280, 1920]} sizes="(min-width: 76rem) 72rem, 94vw" alt={t.hero.shotAlt} loading="eager" fetchpriority="high" />
+		<figcaption class="ticker">{t.hero.shotCaption}</figcaption>
+	</figure>
+
+	<section class="wrap block problem" aria-labelledby="problem-title">
+		<h2 id="problem-title">{t.problem.h2}</h2>
+		<ul class="pains">
+			{t.problem.items.map((p) => <li>{p}</li>)}
+		</ul>
+		<p class="answer">{t.problem.answer}</p>
+	</section>
+
+	<section class="wrap block" aria-labelledby="demo-title">
+		<h2 id="demo-title">{t.demo.h2}</h2>
+		<figure class="demo">
+			<img src={demo.src} width={demo.width} height={demo.height} alt={t.demo.alt} loading="lazy" decoding="async" />
+			<figcaption>{t.demo.caption}</figcaption>
+		</figure>
+	</section>
+
+	<section class="wrap block" aria-labelledby="pillars-title">
+		<h2 id="pillars-title">{t.pillars.h2}</h2>
+		<div class="pillars">
+			{t.pillars.items.map((p) => (
+				<article class={p.shot ? 'pillar' : 'pillar pillar-text-only'}>
+					<div class="pillar-text">
+						<h3><a href={p.link}>{p.title}</a></h3>
+						<p>{p.body}</p>
+					</div>
+					{p.shot && (
+						<Picture src={shots[p.shot]} formats={['avif', 'webp']} widths={[640, 1100]} sizes="(min-width: 60rem) 40rem, 94vw" alt={p.alt} loading="lazy" class="pillar-shot" />
+					)}
+				</article>
+			))}
+		</div>
+	</section>
+
+	<section class="wrap block security" id="security" aria-labelledby="security-title">
+		<h2 id="security-title">{t.security.h2}</h2>
+		<p class="section-lede">{t.security.lede}</p>
+		<div class="facts">
+			{t.security.facts.map((f) => (
+				<div class="fact">
+					<h3>{f.title}</h3>
+					<p>{f.body}</p>
+				</div>
+			))}
+		</div>
+		<div class="gate">
+			<h3>{t.security.gateTitle}</h3>
+			<p>{t.security.gateIntro}</p>
+			<table>
+				<thead><tr><th scope="col">{t.security.gateHead[0]}</th><th scope="col">{t.security.gateHead[1]}</th></tr></thead>
+				<tbody>
+					{t.security.gate.map(([when, what], i) => (
+						<tr class={i === 2 ? 'deny' : i === 5 ? 'shadow' : undefined}><td>{when}</td><td>{what}</td></tr>
+					))}
+				</tbody>
+			</table>
+		</div>
+		<p class="sandbox">{t.security.sandbox}</p>
+		<p><a href={`${base}/docs/reference/security-model/`}>{t.security.more}</a></p>
+	</section>
+
+	<section class="wrap block" id="how" aria-labelledby="how-title">
+		<h2 id="how-title">{t.how.h2}</h2>
+		<p class="section-lede">{t.how.lede}</p>
+		<Diagram d={t.diagram} />
+		<p><a href={`${base}/docs/`}>{t.how.more}</a></p>
+	</section>
+
+	<section class="wrap block" id="start" aria-labelledby="start-title">
+		<h2 id="start-title">{t.start.h2}</h2>
+		<ol class="steps">
+			{t.start.steps.map((s) => (
+				<li>
+					<h3>{s.title}</h3>
+					<p>{s.body}</p>
+					{s.code && <pre><code>{s.code}</code></pre>}
+				</li>
+			))}
+		</ol>
+		<p><a href={`${base}/docs/install/`}>{t.start.more}</a></p>
+	</section>
+
+	<section class="wrap block themes" aria-labelledby="themes-title">
+		<div>
+			<h2 id="themes-title">{t.themes.h2}</h2>
+			<p>{t.themes.body}</p>
+			<p><a href={`${base}/docs/guides/create-a-theme/`}>{t.themes.more}</a></p>
+		</div>
+		<Picture src={temas} formats={['avif', 'webp']} widths={[720, 1400]} sizes="(min-width: 60rem) 44rem, 94vw" alt={t.themes.alt} loading="lazy" />
+	</section>
+
+	<section class="wrap block status" aria-labelledby="status-title">
+		<h2 id="status-title">{t.status.h2}</h2>
+		<p>{t.status.body}</p>
+		<p class="next-title">{t.status.nextTitle}</p>
+		<ul class="next">{t.status.next.map((n) => <li>{n}</li>)}</ul>
+		<p class="status-links">
+			<a href={roadmap}>{t.status.roadmap}</a>
+			<a href={links.milestones}>{t.status.milestones}</a>
+			{CHANGELOG_URL && <a href={CHANGELOG_URL}>{t.footer.changelog}</a>}
+		</p>
+	</section>
+
+	<section class="wrap block faq" id="faq" aria-labelledby="faq-title">
+		<h2 id="faq-title">{t.faq.h2}</h2>
+		{t.faq.items.map((f) => (
+			<details>
+				<summary>{f.q}</summary>
+				<p>{f.a}</p>
+				{f.link && <p><a href={f.link.href}>{f.link.label}</a></p>}
+			</details>
+		))}
+	</section>
+</main>
+
+<footer class="foot">
+	<div class="wrap foot-grid">
+		<div>
+			<p class="foot-brand">Atlas SRE</p>
+			<p>{t.footer.tagline}</p>
+		</div>
+		<nav aria-label={t.footer.project}>
+			<p class="foot-head">{t.footer.project}</p>
+			<a href={links.repo}>GitHub</a>
+			<a href={`${base}/docs/`}>{t.nav.docs}</a>
+			<a href={links.security}>{t.footer.security}</a>
+			<a href={links.license}>{t.footer.license}</a>
+			{CHANGELOG_URL && <a href={CHANGELOG_URL}>{t.footer.changelog}</a>}
+			<a href="/llms.txt">{t.footer.agents}</a>
+		</nav>
+		<nav aria-label={t.footer.community}>
+			<p class="foot-head">{t.footer.community}</p>
+			<a href={COMMUNITY_URL}>{t.footer.communityLink}: {COMMUNITY_NAME}</a>
+			<a href={links.discussions}>{t.footer.discussions}</a>
+			<a href={links.issues}>{t.footer.issues}</a>
+			{SPONSOR_URL && <a href={SPONSOR_URL}>{t.footer.sponsor}</a>}
+			<a href={`mailto:${CONTACT_EMAIL}`}>{t.footer.contact}: {CONTACT_EMAIL}</a>
+		</nav>
+	</div>
+	<p class="wrap independent">{t.footer.independent}</p>
+</footer>
+
+<script>
+	// Progressive enhancement: the command is readable and selectable without JS.
+	for (const btn of document.querySelectorAll<HTMLButtonElement>('button[data-copy]')) {
+		if (!navigator.clipboard) continue;
+		btn.hidden = false;
+		const label = btn.textContent;
+		btn.addEventListener('click', async () => {
+			await navigator.clipboard.writeText(btn.dataset.copy ?? '');
+			btn.textContent = btn.dataset.done ?? label;
+			setTimeout(() => (btn.textContent = label), 1800);
+		});
+	}
+</script>
+
+<style>
+	.wrap { width: min(72rem, 100% - 2.5rem); margin-inline: auto; }
+	.skip { position: absolute; left: -9999px; }
+	.skip:focus { left: 1rem; top: 1rem; z-index: 10; background: var(--atlas-amber); color: var(--atlas-night); padding: 0.5rem 0.8rem; }
+
+	/* Header */
+	.top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--atlas-night) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--atlas-seam); }
+	.top-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.75rem; flex-wrap: wrap; }
+	.brand { display: inline-flex; align-items: center; gap: 0.6rem; color: var(--atlas-violet); text-decoration: none; }
+	.brand span { font-family: var(--atlas-font-display); font-weight: 600; font-size: 1.45rem; color: var(--atlas-star); letter-spacing: 0.01em; }
+	.top nav { display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
+	.top nav > a { color: var(--atlas-dim); text-decoration: none; font-size: 0.95rem; }
+	.top nav > a:hover { color: var(--atlas-star); }
+	.lang { display: inline-flex; border: 1px solid var(--atlas-seam); border-radius: 0.5rem; overflow: hidden; }
+	.lang a { padding: 0.2rem 0.55rem; font-size: 0.8rem; color: var(--atlas-dim); text-decoration: none; }
+	.lang a[aria-current='page'] { background: var(--atlas-hull-2); color: var(--atlas-star); }
+
+	/* Hero */
+	.hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(2rem, 5vw, 4.5rem); align-items: center; padding-block: clamp(3rem, 8vw, 6rem) clamp(2.5rem, 5vw, 4rem); }
+	h1 { font-family: var(--atlas-font-display); font-weight: 600; font-size: clamp(2.9rem, 6.4vw, 5.4rem); line-height: 0.95; letter-spacing: -0.005em; margin: 0 0 1.4rem; text-wrap: balance; }
+	.lede { font-size: 1.2rem; color: var(--atlas-dim); max-width: 34rem; margin: 0 0 1.6rem; }
+	.badges { list-style: none; display: flex; gap: 0.5rem; flex-wrap: wrap; padding: 0; margin: 0; }
+	.badges li { font-size: 0.85rem; padding: 0.2rem 0.7rem; border-radius: 999px; border: 1px solid var(--atlas-seam); color: var(--atlas-star); background: var(--atlas-hull); }
+	.badges li:last-child { border-color: color-mix(in srgb, var(--atlas-amber) 55%, transparent); color: var(--atlas-amber); }
+
+	/* The install request, drawn like the product's approval card */
+	.card { position: relative; background: #1c1726; border: 1.5px solid color-mix(in srgb, var(--atlas-amber) 70%, transparent); border-left-width: 5px; border-radius: 0.9rem; padding: 1.4rem 1.4rem 1.2rem; box-shadow: 0 30px 80px -40px color-mix(in srgb, var(--atlas-amber) 45%, transparent); }
+	.card-title { display: flex; gap: 0.6rem; align-items: baseline; margin: 0 0 0.4rem; color: var(--atlas-amber); font-weight: 650; font-size: 1.05rem; line-height: 1.35; }
+	.pulse { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--atlas-amber); transform: translateY(-0.05rem); animation: pulse 2.4s ease-in-out 3; }
+	@keyframes pulse { 50% { box-shadow: 0 0 0 0.45rem color-mix(in srgb, var(--atlas-amber) 0%, transparent), 0 0 0 0.2rem color-mix(in srgb, var(--atlas-amber) 35%, transparent); } }
+	.card-body { margin: 0 0 0.9rem; color: var(--atlas-star); font-size: 0.98rem; }
+	.cmd { position: relative; }
+	.cmd pre { margin: 0; background: var(--atlas-night); border: 1px solid var(--atlas-seam); border-radius: 0.55rem; padding: 0.85rem 4.6rem 0.85rem 1rem; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.86rem; line-height: 1.7; color: var(--atlas-star); }
+	.line { display: block; padding-left: 1.2rem; text-indent: -1.2rem; }
+	.prompt { color: var(--atlas-dim); user-select: none; }
+	.copy { position: absolute; top: 0.5rem; right: 0.5rem; font: inherit; font-size: 0.78rem; background: var(--atlas-hull-2); color: var(--atlas-star); border: 1px solid var(--atlas-seam); border-radius: 0.4rem; padding: 0.15rem 0.55rem; cursor: pointer; }
+	.copy:hover { border-color: var(--atlas-violet); }
+	.tags { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.8rem 0 1.1rem; font-size: 0.85rem; }
+	.tag { font-family: var(--atlas-font-mono); font-size: 0.78rem; padding: 0.1rem 0.5rem; border-radius: 0.35rem; border: 1px solid; }
+	.tag-host { color: var(--atlas-violet); border-color: color-mix(in srgb, var(--atlas-violet) 55%, transparent); }
+	.tag-env { color: var(--atlas-teal); border-color: color-mix(in srgb, var(--atlas-teal) 55%, transparent); }
+	.when { color: var(--atlas-dim); }
+	.actions { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+	.btn { display: inline-block; text-decoration: none; font-weight: 650; padding: 0.55rem 1.15rem; border-radius: 0.5rem; }
+	.btn-go { background: var(--atlas-green); color: #06150d; }
+	.btn-go:hover { background: #6ee3a3; color: #06150d; }
+	.btn-line { border: 1px solid var(--atlas-seam); color: var(--atlas-star); }
+	.btn-line:hover { border-color: var(--atlas-violet); }
+	.star { margin-left: auto; font-size: 0.92rem; }
+	.card-note { margin: 0.9rem 0 0; font-size: 0.85rem; color: var(--atlas-dim); }
+
+	/* Screenshot with the product's trail ticker as caption */
+	.shot { margin-block: 0 1rem; }
+	.shot :global(img) { border-radius: 0.9rem 0.9rem 0 0; border: 1px solid var(--atlas-seam); border-bottom: 0; width: 100%; }
+	.ticker { font-family: var(--atlas-font-mono); font-size: 0.8rem; color: var(--atlas-dim); background: var(--atlas-hull); border: 1px solid var(--atlas-seam); border-radius: 0 0 0.9rem 0.9rem; padding: 0.6rem 1rem; }
+
+	/* Sections */
+	.block { padding-block: clamp(3rem, 7vw, 5.5rem) 0; }
+	h2 { font-family: var(--atlas-font-display); font-weight: 600; font-size: clamp(2rem, 4vw, 3rem); line-height: 1.02; margin: 0 0 1.2rem; max-width: 22ch; text-wrap: balance; }
+	h3 { font-size: 1.15rem; line-height: 1.3; margin: 0 0 0.4rem; }
+	.section-lede { color: var(--atlas-dim); font-size: 1.1rem; max-width: 40rem; margin: 0 0 2rem; }
+	p { max-width: 42rem; }
+
+	.pains { list-style: none; padding: 0; margin: 0 0 1.5rem; display: grid; gap: 0.6rem; }
+	.pains li { font-size: clamp(1.15rem, 2vw, 1.4rem); padding-left: 1.1rem; border-left: 3px solid var(--atlas-red); color: var(--atlas-star); max-width: 40rem; }
+	.answer { font-size: 1.15rem; color: var(--atlas-dim); }
+
+	.demo { margin: 0; }
+	.demo img { border-radius: 0.8rem; border: 1px solid var(--atlas-seam); width: min(100%, 57.5rem); }
+	.demo figcaption { margin-top: 0.6rem; font-size: 0.9rem; color: var(--atlas-dim); }
+
+	.pillars { display: grid; gap: clamp(2.5rem, 5vw, 4rem); margin-top: 2rem; }
+	.pillar { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: clamp(1.5rem, 4vw, 3rem); align-items: center; }
+	.pillar:nth-child(even) .pillar-text { order: 2; }
+	.pillar h3 { font-family: var(--atlas-font-display); font-weight: 600; font-size: 1.7rem; }
+	.pillar h3 a { color: var(--atlas-star); text-decoration: none; }
+	.pillar h3 a:hover { color: var(--atlas-violet); }
+	.pillar p { color: var(--atlas-dim); }
+	.pillar :global(.pillar-shot) { border-radius: 0.7rem; border: 1px solid var(--atlas-seam); }
+	.pillar-text-only { grid-template-columns: minmax(0, 1fr); }
+	.pillar-text-only .pillar-text { order: 0 !important; padding-left: 1.2rem; border-left: 3px solid var(--atlas-violet); }
+
+	.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; margin-bottom: 2.5rem; }
+	.fact { border-top: 2px solid var(--atlas-teal); padding-top: 1rem; }
+	.fact p { color: var(--atlas-dim); margin: 0; font-size: 0.98rem; }
+	.gate { background: var(--atlas-hull); border: 1px solid var(--atlas-seam); border-radius: 0.9rem; padding: clamp(1.2rem, 3vw, 2rem); }
+	.gate > p { color: var(--atlas-dim); }
+	table { width: 100%; border-collapse: collapse; font-size: 0.98rem; }
+	th { text-align: left; font-weight: 600; color: var(--atlas-dim); font-size: 0.85rem; padding: 0.5rem 0.8rem; border-bottom: 1px solid var(--atlas-seam); }
+	td { padding: 0.65rem 0.8rem; border-bottom: 1px solid color-mix(in srgb, var(--atlas-seam) 60%, transparent); vertical-align: top; }
+	td:last-child { font-weight: 600; }
+	tr.deny td:last-child { color: var(--atlas-red); }
+	tr.shadow td:last-child { color: var(--atlas-teal); }
+	tbody tr:last-child td { border-bottom: 0; }
+	.sandbox { margin-top: 1.5rem; padding-left: 1rem; border-left: 3px solid var(--atlas-amber); }
+
+	.steps { list-style: none; counter-reset: step; padding: 0; margin: 2rem 0 1.5rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
+	.steps li { min-width: 0; counter-increment: step; background: var(--atlas-hull); border: 1px solid var(--atlas-seam); border-radius: 0.8rem; padding: 1.3rem; }
+	.steps li::before { content: counter(step); display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; border: 1.5px solid var(--atlas-violet); color: var(--atlas-violet); font-family: var(--atlas-font-display); font-weight: 600; font-size: 1.1rem; margin-bottom: 0.8rem; }
+	.steps p { color: var(--atlas-dim); font-size: 0.97rem; }
+	.steps pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--atlas-night); border: 1px solid var(--atlas-seam); border-radius: 0.5rem; padding: 0.7rem 0.8rem; font-size: 0.78rem; overflow-x: auto; margin: 0; }
+
+	.themes { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: clamp(1.5rem, 4vw, 3rem); align-items: center; }
+	.themes p { color: var(--atlas-dim); }
+	.themes :global(img) { border-radius: 0.7rem; border: 1px solid var(--atlas-seam); }
+
+	.status p { color: var(--atlas-dim); }
+	.next-title { color: var(--atlas-star) !important; margin-bottom: 0.4rem; }
+	.next { margin: 0 0 1.5rem; padding-left: 1.2rem; color: var(--atlas-dim); columns: 2; column-gap: 2.5rem; max-width: 52rem; }
+	.next li { break-inside: avoid; margin-bottom: 0.3rem; }
+	.status-links { display: flex; gap: 1.5rem; flex-wrap: wrap; }
+
+	.faq details { border-bottom: 1px solid var(--atlas-seam); max-width: 48rem; }
+	.faq summary { cursor: pointer; padding: 1rem 0; font-weight: 650; font-size: 1.08rem; list-style-position: outside; }
+	.faq summary:hover { color: var(--atlas-violet); }
+	.faq details p { color: var(--atlas-dim); margin-top: 0; }
+
+	/* Footer */
+	.foot { margin-top: clamp(4rem, 9vw, 7rem); border-top: 1px solid var(--atlas-seam); padding-block: 2.5rem; background: var(--atlas-hull); font-size: 0.95rem; }
+	.foot-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 2rem; }
+	.foot-brand { font-family: var(--atlas-font-display); font-weight: 600; font-size: 1.5rem; margin: 0; }
+	.foot p { color: var(--atlas-dim); }
+	.foot nav { display: flex; flex-direction: column; gap: 0.35rem; }
+	.foot nav a { color: var(--atlas-star); text-decoration: none; }
+	.foot nav a:hover { color: var(--atlas-violet); }
+	.foot-head { margin: 0 0 0.3rem; font-size: 0.85rem; }
+	.independent { font-size: 0.82rem; margin-top: 2rem; }
+
+	@media (max-width: 60rem) {
+		.hero, .pillar, .themes { grid-template-columns: 1fr; }
+		.pillar:nth-child(even) .pillar-text { order: 0; }
+		.facts, .steps { grid-template-columns: 1fr; }
+		.next { columns: 1; }
+		.foot-grid { grid-template-columns: 1fr; }
+	}
+	@media (max-width: 34rem) {
+		.top nav > a:not(:first-child) { display: none; }
+		.star { margin-left: 0; }
+	}
+</style>
