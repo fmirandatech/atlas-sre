@@ -293,7 +293,8 @@ export async function recuperarAoIniciar(): Promise<void> {
   for (const o of orfas) await mudarEstado(o.id, "falhou", { terminada_em: new Date(), erro: "o atlas-core reiniciou durante a missão" });
   // O plano e o cartão de um pedido do terminal não dependem de processo vivo: esperam a pessoa (pedidos-banco.ts).
   await q(`UPDATE atlas.aprovacoes a SET estado='expirada', decidida_em=now() WHERE estado='pendente' AND ferramenta <> 'plano'
-             AND NOT EXISTS (SELECT 1 FROM atlas.pedidos p WHERE p.aprovacao_id=a.id)`);
+             AND NOT EXISTS (SELECT 1 FROM atlas.pedidos p WHERE p.aprovacao_id=a.id)
+             AND a.categoria NOT IN ('mensageiro-pedido','mensageiro-resposta','mensageiro-continuar')`);
 }
 
 /** Decisão do operador sobre o plano: aprovar (executa na mesma sessão), refazer, ou recusar. */
