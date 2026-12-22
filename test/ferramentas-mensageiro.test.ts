@@ -7,10 +7,10 @@ const regs: any[] = [
   { id: "loja", nome: "Loja", mensageiro: { manda_para: ["infra"], recebe_de: [] } },
   { id: "infra", nome: "Infra", mensageiro: { manda_para: [], recebe_de: ["loja"] } },
 ];
-function montar(o: { aprova?: boolean; origem?: string } = {}) {
+function montar(o: { aprova?: boolean; origem?: string; podeEscrever?: boolean } = {}) {
   const cartoes: any[] = [], idas: any[] = [], respostas: string[] = [];
   const d: DepsFerramentasMensageiro = {
-    pacote: "loja", missao: 7, origemDaMissao: o.origem ?? "operador", registro: () => regs,
+    pacote: "loja", missao: 7, origemDaMissao: o.origem ?? "operador", registro: () => regs, podeEscrever: async () => o.podeEscrever ?? true,
     confirmar: async (resumo, p) => { cartoes.push([resumo, p]); return { aprovada: o.aprova ?? true, observacao: o.aprova === false ? "agora não" : null, id: 12, conta: "ana" }; },
     registrarIda: async (p) => { idas.push(p); return 40 + idas.length; },
     chaveAnterior: async (id, destino) => id === 41 && destino === "infra" ? "0b7e3f2a-6f1c-4a55-9d2e-1c2b3a4d5e6f" : null,
@@ -66,4 +66,11 @@ test("the tool refuses a reason with invisible characters or a secret, and a req
   assert.match(await f.atlas_pedir_a_pacote({ pacote: "infra", pedido: "a senha é: senha=Xk9mP2qLz7", motivo: "x" }), /segredo/);
   assert.match(await f.atlas_pedir_a_pacote({ pacote: "infra", pedido: "crie o banco", motivo: "token ghp_" + "a".repeat(36) }), /segredo/);
   assert.equal(cartoes.length, 0);
+});
+
+test("a read-only mission, or one in its plan phase, cannot ask another package (like write actions)", async () => {
+  const { f, cartoes, idas } = montar({ podeEscrever: false });
+  assert.match(await f.atlas_pedir_a_pacote({ pacote: "infra", pedido: "crie o banco" }), /só de leitura|plano/);
+  assert.deepEqual([cartoes.length, idas.length], [0, 0]);
+  assert.match(await f.atlas_pedidos_a_pacotes({}), /pedido 41/);   // listing what was asked is still fine
 });
