@@ -79,7 +79,7 @@ export function PainelDaVersao() {
           </select>
         </label>
       </div>
-      <label className="versao-ligada"><input type="checkbox" checked={v.ligada} disabled={ocupado} onChange={(e) => void fazer("config", { ligada: e.target.checked })} /> {t("versao.ligada")}</label>
+      <label className="linha-check"><input type="checkbox" checked={v.ligada} disabled={ocupado} onChange={(e) => void fazer("config", { ligada: e.target.checked })} /> {t("versao.ligada")}</label>
       <p className="fraco pequeno">{t("versao.privacidade")} {v.verificado_em ? t("versao.verificado", { quando: desde(v.verificado_em) }) : t("versao.nunca")}</p>
       {(erro || v.erro) && <div className="aviso erro" role="status">{erro || t("versao.falhou", { erro: v.erro! })}</div>}
     </Painel>

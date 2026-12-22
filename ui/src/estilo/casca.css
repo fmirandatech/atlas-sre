@@ -233,7 +233,6 @@
 .versao-resumo { max-height: 24em; overflow-y: auto; }
 .versao-comando { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .versao-comando code { overflow-wrap: anywhere; }
-.versao-ligada { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 
 /* ---- tripulação no topo da Ponte: avatares dos agentes com o estado -------------------- */
 .tripulacao { display: flex; gap: 6px; align-items: flex-end; margin-right: 8px; }
