@@ -45,10 +45,11 @@ function bancos(a: Ambiente): Banco[] {
 }
 
 interface Unit { nome: string; ativa: string; sub: string }
-/** The Atlas units that are up, without the updater's own. */
+/** The Atlas units that are up: the ones with a file from the installer, without the updater's own. */
 async function units(a: Ambiente): Promise<Unit[]> {
   const s = await systemctl(a, "list-units", "atlas-*", "--state=active,activating,reloading", "--no-legend", "--plain", "--no-pager");
-  return s.split("\n").map((l) => l.trim().split(/\s+/)).filter((c) => /^atlas-.+\.(service|timer|path)$/.test(c[0]) && !/^atlas-(atualizar|provisionar)/.test(c[0]))
+  return s.split("\n").map((l) => l.trim().split(/\s+/)).filter((c) => /^atlas-.+\.(service|timer|path)$/.test(c[0]) && !/^atlas-(atualizar|provisionar)/.test(c[0])
+    && existsSync(join(pastaDasUnits(a.home), c[0].replace(/@.*(\.\w+)$/, "@$1"))))
     .map((c) => ({ nome: c[0], ativa: c[2], sub: c[3] }));
 }
 

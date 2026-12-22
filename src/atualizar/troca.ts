@@ -52,15 +52,21 @@ export function mudarEstado(home: string, m: Partial<Estado>): Estado {
   return e;
 }
 
+/** The lines worth reading in what a program said: the ones with the error, or the last ones. Without the stack. */
+function explicacao(t: string): string {
+  const linhas = t.split("\n").filter((l) => l.trim() && !/^\s*at /.test(l)), i = linhas.findIndex((l) => /error|erro\b|fatal|failed/i.test(l));
+  return (i >= 0 ? linhas.slice(i, i + 5) : linhas.slice(-5)).join("\n").slice(0, 600);
+}
+
 /** Runs a program without a shell. The error carries the end of what it said. */
 export const rodarDeVerdade: Rodar = (programa, args, o = {}) => new Promise((ok, erro) => {
   const p = spawn(programa, args, { cwd: o.cwd, env: { ...process.env, ...o.env }, stdio: ["ignore", "pipe", "pipe"], timeout: o.limite ?? 120_000 });
   let saida = "", err = "";
-  p.stdout.on("data", (d) => { if (saida.length < 32e6) saida += d; }); p.stderr.on("data", (d) => { err = (err + d).slice(-4000); });
+  p.stdout.on("data", (d) => { if (saida.length < 32e6) saida += d; }); p.stderr.on("data", (d) => { err = (err + d).slice(-20_000); });
   p.on("error", (e: any) => erro(new Error(e.code === "ENOENT" ? `falta o programa ${programa} nesta máquina` : e.message)));
   p.on("close", (codigo, sinal) => {
     if (codigo === 0) return ok(saida);
-    const fim = (err.trim() || saida.trim()).split("\n").slice(-6).join("\n").slice(-600);
+    const fim = explicacao(err.trim() || saida.trim());
     erro(new Error(`${programa.split("/").pop()} ${sinal ? "passou do tempo" : "falhou"}${fim ? `: ${fim}` : ""}`));
   });
 });
@@ -99,7 +105,9 @@ export async function desfazer(m: Maquina, motivo: string): Promise<void> {
   if (!x) return;
   mudarEstado(m.home, { fase: "voltando", erro: motivo });
   try {
-    if (x.ligadas.length) await systemctl(m, "stop", ...x.ligadas);
+    // One by one: a service that is gone must not hold the others. What does not come up shows in the check below.
+    const cada = (acao: string) => Promise.all(x.ligadas.map((u) => systemctl(m, acao, u).catch((e) => m.log(`${acao} ${u}: ${e.message}`))));
+    await cada("stop");
     // A checkout cut in the middle leaves a lock and files of the new version that git does not know yet: finish
     // it first, so that going back removes them. The folder had no local change when the switch began.
     rmSync(join(x.raiz, ".git", "index.lock"), { force: true });
@@ -115,10 +123,8 @@ export async function desfazer(m: Maquina, motivo: string): Promise<void> {
     const units = join(pastaDoEstado(m.home), "units");
     for (const u of existsSync(units) ? readdirSync(units) : []) copyFileSync(join(units, u), join(pastaDasUnits(m.home), u));
     await systemctl(m, "daemon-reload");
-    if (x.ligadas.length) {
-      await systemctl(m, "reset-failed", ...x.ligadas).catch(() => {});
-      await systemctl(m, "start", ...x.ligadas);
-    }
+    await cada("reset-failed");
+    await cada("start");
   } catch (e: any) {
     // The mark stays: the next start of the recovery tries again.
     mudarEstado(m.home, { fase: "ajuda", erro: `${motivo}\nE não consegui voltar sozinho: ${e.message}` });

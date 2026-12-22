@@ -41,6 +41,7 @@ async function cena(t: any): Promise<Cena> {
   grava(join(cfg, "secrets-loja.env"), "ATLAS_DB_USER=atlas_loja\nATLAS_DB_PASSWORD=segredo-da-loja\n");
   grava(join(cfg, "secrets-entrada.env"), "ATLAS_DB_USER=atlas_entrada\nATLAS_DB_PASSWORD=segredo-da-entrada\n");
   grava(join(cfg, "secrets-admin.env"), "x"); grava(join(units, "atlas-entrada.service"), "velha");
+  for (const u of ["atlas-core@.service", "atlas-web@.service", "atlas-executor@.timer"]) grava(join(units, u), u);
   const http = createServer((_q, s) => s.end("{}")); await new Promise<void>((r) => http.listen(0, "127.0.0.1", r));
   t.after(() => { http.close(); });
   const porta = (http.address() as any).port;
@@ -167,6 +168,23 @@ test("a failure after the switch began brings the previous version back by itsel
     await atualizar(c.a, pedido("0.1.0-beta.2"));
     const e = lerEstado(c.a.home)!; assert.equal(e.fase, "voltou", String(re)); assert.match(e.erro!, /quebrou/); assert.ok(e.backup && existsSync(e.backup)); intacto(c);
   }));
+});
+
+test("a unit called atlas-* that is not from Atlas is left alone", async (t) => {
+  const c = await cena(t); c.publicar("0.1.0-beta.2"); c.no.ativas.add("atlas-alheio.service");
+  await atualizar(c.a, pedido("0.1.0-beta.2"));
+  assert.equal(lerEstado(c.a.home)!.fase, "pronto"); assert.ok(!c.chamadas.some((x) => /(stop|start).*alheio/.test(x)));
+});
+
+test("on the way back, one service that cannot be stopped or started does not hold the others", async (t) => {
+  const c = await cena(t); c.publicar("0.1.0-beta.2"); let troca = false;
+  c.no.falha = (l) => { if (/instalar\.ts/.test(l)) { troca = true; return "quebrou"; } return troca && /user (stop|start) .*executor/.test(l) ? "Unit not loaded" : null; };
+  await atualizar(c.a, pedido("0.1.0-beta.2"));
+  assert.equal(lerEstado(c.a.home)!.fase, "voltou"); c.no.ativas.add("atlas-executor@loja.timer"); intacto(c);
+});
+
+test("the error of a program shows the line that explains it, not the end of a stack", async () => {
+  await assert.rejects(rodarDeVerdade("sh", ["-c", "echo 'error: falta um parentese' >&2; for i in 1 2 3 4 5 6 7 8; do echo \"    at async f (x.js:$i)\" >&2; done; exit 1"]), (e: any) => /falta um parentese/.test(e.message) && !/at async/.test(e.message));
 });
 
 test("a new version that does not stay up is undone", async (t) => {

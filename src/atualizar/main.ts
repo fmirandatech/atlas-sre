@@ -29,4 +29,4 @@ await atualizar({
     const m = /^atlas-(core|web)@(.+)\.service$/.exec(u), p = m && pacotes.find((x) => x.id === m[2]);
     return p ? [m[1] === "core" ? p.porta_core : p.porta_web] : [];
   }),
-}, pedido);
+}, pedido).catch((e) => { console.error(e.message); process.exit(1); });   // the recovery takes over (OnFailure)
