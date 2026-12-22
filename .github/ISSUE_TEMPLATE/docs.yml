@@ -1,0 +1,41 @@
+name: Documentation
+description: Something in the docs is missing, wrong, unclear or not translated.
+labels: [docs, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please write in English. If you prefer Portuguese, start the title with `[pt-BR]`.
+        The documentation exists in en-US and pt-BR, so a missing or outdated translation is a valid report.
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: The file, page or section (a link is perfect).
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of problem
+      options:
+        - Wrong or outdated
+        - Unclear or confusing
+        - Missing
+        - Translation (en-US / pt-BR)
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What should change
+      description: What you found and, if you can, what it should say instead.
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Help
+      options:
+        - label: I would like to send the fix.

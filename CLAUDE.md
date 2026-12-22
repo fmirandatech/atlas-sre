@@ -2,7 +2,12 @@
 
 Uma ponte de comando para agentes de IA: o engenheiro é o líder técnico de uma equipe de agentes. Ele despacha missões, responde aos pedidos de permissão e tem uma trilha de tudo o que foi feito. Núcleo em TypeScript (Node, sem etapa de build), Postgres, e a interface em React com Vite. O motor das missões é o Claude Agent SDK.
 
-Idioma do projeto: **pt-BR** no código, nos comentários, na documentação e na tela. Issues e pull requests podem vir em inglês ou em português.
+Idioma do projeto, em duas regras:
+- **Oficialmente bilíngue, en-US e pt-BR:** a documentação, o site, os vídeos e a comunicação pública. Vale mesmo quando quem pede escreve em pt-BR.
+- **A interface e as mensagens do sistema passam a ser bilíngues:** até o i18n existir, o texto de tela entra em pt-BR pelo catálogo de vocabulário (veja "Textos").
+- **Só em inglês:** commits, pull requests, issues, revisões de código, comentários no código e texto técnico. Uma issue ou PR em português é aceita quando o título começa com `[pt-BR]`.
+- Os identificadores que já estão em pt-BR (como `src/entrada` e `pacotes`) ficam. Os comentários de código existentes em pt-BR passam para o inglês quando aquele trecho for mexido.
+- Este `CLAUDE.md` continua em pt-BR por enquanto.
 
 ## Onde está cada coisa
 - `src/entrada`: o endereço único, com login e contas; repassa cada pedido ao pacote certo.
@@ -44,7 +49,9 @@ Uma mudança que toque uma destas regras precisa ser discutida numa issue antes.
 - segredos de qualquer tipo;
 - configuração local: `config.env`, `atlas.config.yaml`, `secrets.env`.
 
+Exceção única: o endereço público do próprio projeto, `atlas.postbridges.io`, e o e-mail de contato `atlas@postbridges.io` podem aparecer (site, docs, README, SECURITY), assim como o link público da comunidade do projeto, `https://latente.aivertice.ai/`. Qualquer outro domínio, inclusive os do lab e outros subdomínios de `postbridges.io`, continua proibido.
+
 Exemplos e testes usam dados inventados e endereços de documentação (`192.0.2.x`, `exemplo`).
 
 ## Commits
-`tipo(área): o que mudou`, como `fix(temas): ...` ou `feat(ui): ...`.
+`type(area): what changed`, em inglês, como `fix(temas): ...` ou `feat(ui): ...`.
