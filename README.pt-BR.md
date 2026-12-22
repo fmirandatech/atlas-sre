@@ -179,6 +179,7 @@ O Atlas é uma ponte de comando montada de um jeito para cada papel: DevOps/SRE,
 
 **Depois**
 - **O Atlas pelo terminal, para admins:** configuração por cartões que só um admin aprova ([#28](https://github.com/fmirandatech/atlas-sre/issues/28)), e uma chave presa ao pacote quando você assume uma sessão ([#27](https://github.com/fmirandatech/atlas-sre/issues/27)).
+- **Uma conta de IA por pacote.** Quem trabalha para mais de uma empresa roda cada pacote com a conta daquela empresa (um login do Claude, uma chave de API ou um provedor de nuvem), ao mesmo tempo e sem misturar os contextos ([#44](https://github.com/fmirandatech/atlas-sre/issues/44)).
 - **Assumir uma sessão de outro computador,** com um comando `atlas assumir` na sua própria máquina ([#8](https://github.com/fmirandatech/atlas-sre/issues/8)).
 - **Interface bilíngue** (en-US e pt-BR), pelo catálogo de vocabulário ([#29](https://github.com/fmirandatech/atlas-sre/issues/29)).
 - **Mais painéis por papel.** Para o arquiteto: registros de decisão de arquitetura, pull requests que tocam a arquitetura e dependências. Para o gerente: um resumo da semana entre pacotes e o custo de IA.
