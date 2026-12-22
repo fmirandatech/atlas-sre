@@ -6,6 +6,7 @@
  * para "aguardando" enquanto espera o operador.
  */
 import { contaAtual, semConta } from "./conta-atual.ts";
+import { Rodadas } from "./rodadas.ts";
 import { protegerRodada, guardarInterrompida } from "./missao-protegida.ts";
 import { cmdComPacote } from "./assumir.ts";
 import { modoDoHarness, aceitaEdicoes } from "./harness.ts";
@@ -45,7 +46,10 @@ export function modeloPara(motor: string, perfil: Perfil): string {
   return p[perfil] ?? p.forte ?? "";
 }
 
+/** The agent of each run, once it opens; `rodadas` also covers the preparation before it. */
 const ativas = new Map<number, Execucao>();
+const rodadas = new Rodadas();
+function encerrarRodada(id: number): void { ativas.delete(id); rodadas.encerrar(id); esquecerMissao(id); }
 
 export interface NovaMissao {
   titulo?: string; pedido: string; agente: string; motor?: string; autonomia?: string;
@@ -125,10 +129,19 @@ async function processarFilaInterna(): Promise<void> {
   if (processando) return;
   processando = true;
   try {
-    while (ativas.size < MAX_SIMULTANEAS) {
+    while (rodadas.total < MAX_SIMULTANEAS) {
       const [m] = await q<any>(`SELECT * FROM atlas.missoes WHERE estado='fila' ORDER BY criada_em LIMIT 1`);
       if (!m) break;
-      await mudarEstado(m.id, "rodando", { iniciada_em: new Date() });
+      const id = Number(m.id);
+      // Opened before the state changes: an interruption from here on finds the run.
+      if (!rodadas.abrir(id)) break;
+      try {
+        // Only if it is still in the queue: it may have been interrupted since the read above.
+        const [saiu] = await q<any>(`UPDATE atlas.missoes SET estado='rodando', iniciada_em=now() WHERE id=$1 AND estado='fila' RETURNING id`, [id]);
+        if (!saiu) { rodadas.encerrar(id); continue; }
+      } catch (e) { rodadas.encerrar(id); throw e; }
+      // It already left the queue: failing to write the event must not leave it "rodando" with nothing running.
+      await registrarEvento(q, id, "estado", { de: "fila", para: "rodando" }).catch((e) => console.error(`missão ${id}: ${e.message}`));
       void rodar(m, null);
     }
   } finally {
@@ -138,15 +151,16 @@ async function processarFilaInterna(): Promise<void> {
 
 const nomeDoProvedor = (id: string) => doPacote.provedoresCI().find((d) => d.id === id)?.nome ?? id;
 
-/** Rodadas que o operador mandou parar: terminam sem mudar o estado, que já é "cancelada". */
-const interrompidas = new Set<number>();
-
 /** Roda uma rodada; o que lançar vira falha da missão (com o motivo), nunca a queda do core. */
 function rodar(mBruto: any, retomar: { sessao: string; texto: string; anexos?: string[] } | null): Promise<void> {
   const id = Number(mBruto.id);
+  rodadas.abrir(id);
   // Sem a conta de quem iniciou ou continuou: quem age daqui em diante é o agente.
   return semConta(() => protegerRodada(id, () => rodarInterno(mBruto, retomar), async (_id, motivo) => {
-    ativas.delete(id);
+    const parada = rodadas.parada(id);
+    encerrarRodada(id);
+    // Interrupted while preparing, and the preparation failed: it stays interrupted.
+    if (parada) { void processarFila(); return; }
     await registrarEvento(q, id, "erro", { mensagem: motivo }, "atlas");
     await mudarEstado(id, "falhou", { erro: motivo, terminada_em: new Date() });
     await aoTerminarDoMensageiro(id, { resultado: null, erro: motivo, origem: mBruto.origem });
@@ -184,11 +198,20 @@ async function rodarInterno(mBruto: any, retomar: { sessao: string; texto: strin
     gravar: async (id, c) => { await q(`UPDATE atlas.missoes SET pasta_trabalho=$2, ramo=$3 WHERE id=$1`, [id, c.copia, c.ramo]); },
   });
   if (pastaRodada && !retomar) pedido += `\n\nVocê está na cópia de trabalho desta missão, no branch próprio dela. Faça os commits aqui, o push deste branch e abra o MR.`;
+  // The person may have changed the mode, approved the plan or interrupted during the preparation: what counts is now.
+  const [agora] = await q<any>(`SELECT autonomia, fase FROM atlas.missoes WHERE id=$1`, [m.id]);
+  // From this check to ativas.set there is no await, so no interruption falls between them.
+  if (rodadas.parada(m.id)) {
+    await cadeia;
+    encerrarRodada(m.id);
+    void processarFila();
+    return;
+  }
   const exec = motor.iniciar({
     missaoId: m.id, pasta: pastaRodada, sistema: ag.sistema, pedido, modelo: m.modelo, ferramentasMcp: ag.ferramentasMcp,
     subagentes: ag.subagentes, tetoUsd: Number(m.teto_usd), maxTurnos: atlasConfig.missoes.max_turnos, retomarSessao: retomar?.sessao ?? null, emitir, anexos,
     esforco: m.esforco ?? null,
-    modo: modoDoHarness(m.autonomia, m.fase),
+    modo: modoDoHarness(agora?.autonomia ?? m.autonomia, agora ? agora.fase : m.fase),
     podeAceitarEdicoes: limitarAutonomia("aceita-edicoes", ag.autonomiaMax) === "aceita-edicoes",
     // Gravada já na abertura: se o core cair ou a missão for interrompida, dá para continuar de onde parou.
     aoAbrirSessao: (sessao) => { void q(`UPDATE atlas.missoes SET sessao=$2 WHERE id=$1`, [m.id, sessao]).catch(() => {}); },
@@ -203,17 +226,15 @@ async function rodarInterno(mBruto: any, retomar: { sessao: string; texto: strin
   });
   ativas.set(m.id, exec);
   const r = await exec.terminado;
-  if (interrompidas.delete(m.id)) {
+  if (rodadas.parada(m.id)) {
     await cadeia;
     await guardarInterrompida(q, m.id, r);
     // Só agora sai da lista: até aqui, um "continuar" abriria a mesma sessão duas vezes.
-    ativas.delete(m.id);
-    esquecerMissao(m.id);
+    encerrarRodada(m.id);
     void processarFila();
     return;
   }
-  ativas.delete(m.id);
-  esquecerMissao(m.id);
+  encerrarRodada(m.id);
   await cadeia;
   const [atual] = await q<any>(`SELECT estado, custo_usd, fase FROM atlas.missoes WHERE id=$1`, [m.id]);
   // Planejar primeiro: a fase de plano terminou bem -> aguarda o operador aprovar o plano (sem processo vivo).
@@ -270,13 +291,14 @@ export async function mudarModo(id: number, pedida: string): Promise<{ autonomia
 }
 
 export async function interromper(id: number): Promise<boolean> {
-  const exec = ativas.get(id);
   const [m] = await q<any>(`SELECT estado FROM atlas.missoes WHERE id=$1`, [id]);
   if (!m || ["concluida", "falhou", "cancelada"].includes(m.estado)) return false;
   await mudarEstado(id, "cancelada", { terminada_em: new Date(), erro: `interrompida por ${atlasConfig.operador}` });
   // The Mensageiro reply card (and card 4) belong to the request, not to this run: interrupting keeps them.
   await q(`UPDATE atlas.aprovacoes SET estado='expirada', decidida_em=now() WHERE missao_id=$1 AND estado='pendente' AND COALESCE(categoria,'') NOT IN ('mensageiro-resposta','mensageiro-continuar')`, [id]);
-  if (exec) { interrompidas.add(id); await exec.interromper(); }
+  // Read only now: the agent may have opened during the awaits above. Still preparing, the run sees the mark and stops.
+  rodadas.pararSeAberta(id);
+  await ativas.get(id)?.interromper();
   const [fim] = await q<any>(`SELECT origem, resultado, erro FROM atlas.missoes WHERE id=$1`, [id]);
   await aoTerminarDoMensageiro(id, fim);
   return true;
@@ -285,7 +307,7 @@ export async function interromper(id: number): Promise<boolean> {
 /** Continua uma missão encerrada, na mesma sessão (só motores com retomada). */
 export async function continuar(id: number, texto: string, anexos: string[] = [], quem = "operador"): Promise<boolean> {
   const [m] = await q<any>(`SELECT * FROM atlas.missoes WHERE id=$1`, [id]);
-  if (!m || !m.sessao || ativas.has(id) || !MOTORES[m.motor].capacidades.retomarNoTerminal) return false;
+  if (!m || !m.sessao || rodadas.tem(id) || !MOTORES[m.motor].capacidades.retomarNoTerminal) return false;
   await vincularAnexos(anexos, id, "intervencao");
   // Conversa com o plano pronto: segue na fase de plano (só lendo) e entrega o plano de novo.
   if (m.fase === "plano-pronto") {
@@ -337,4 +359,4 @@ export async function decidirPlano(id: number, decisao: "aprovar" | "refazer" | 
   return { ok: true };
 }
 
-export function estaAtiva(id: number) { return ativas.has(id); }
+export function estaAtiva(id: number) { return rodadas.tem(id); }
