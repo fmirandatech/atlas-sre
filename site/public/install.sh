@@ -40,6 +40,7 @@ main() {
     esac
     local branch
     branch=$(git -C "$dir" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "?")
+    [ "$branch" = HEAD ] && branch="detached"
     say "Updating Atlas SRE in $dir (branch $branch)"
     git -C "$dir" pull --ff-only || die "could not update $dir (local changes?). Fix it there and run this again."
   elif [ -e "$dir" ]; then
