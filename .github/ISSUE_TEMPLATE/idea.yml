@@ -1,10 +1,10 @@
 name: Idea
 description: Suggest a feature or an improvement.
-labels: [idea]
+labels: [idea, needs-triage]
 body:
   - type: markdown
     attributes:
-      value: You can write in English or Portuguese.
+      value: Please write in English. If you prefer Portuguese, start the title with `[pt-BR]`.
   - type: textarea
     id: problem
     attributes:
