@@ -13,23 +13,17 @@ import { bipe } from "../som.ts";
 import { AUTONOMIAS, ROTULO_ESFORCO } from "../../../src/core/autonomia.ts";
 import { separarMissoes, filtrarRecentes, buscarChamados, type FiltroRecentes } from "../missoes-logica.ts";
 
-// No despacho, só os modos do harness; o "auto-nao-prod" (SSH automático do portão antigo) fica fora da lista.
-const ROTULO_AUTONOMIA = Object.fromEntries(Object.entries(AUTONOMIAS).filter(([k]) => k !== "auto-nao-prod"));
 const ROTULO_PERFIL: Record<string, string> = { rapido: "rápido", forte: "forte", maximo: "máximo" };
 
-/** O que a autonomia escolhida significa, numa linha (e as regras do automático, se for o caso). */
+/** O que a autonomia escolhida significa, numa linha. */
 function DicaAutonomia({ autonomia }: { autonomia: string }) {
-  const cfg = useDados(() => (autonomia === "auto-nao-prod" ? core("/config/automatico") : Promise.resolve(null)), 0, [autonomia]);
   if (autonomia === "plano") return <span>Investiga só lendo e entrega um plano; você aprova e ele executa, perguntando como no modo padrão.</span>;
   if (autonomia === "leitura") return <span>Lê, busca e investiga; não edita arquivos nem roda comandos que mudam algo.</span>;
   if (autonomia === "propoe") return <span>{t("missoes.autonomia.propoe")}</span>;
   if (autonomia === "aceita-edicoes") return <span>Edita arquivos da pasta sem perguntar; comandos no terminal continuam pedindo permissão.</span>;
   if (autonomia === "auto") return <span>Um classificador do próprio Claude decide o que é seguro rodar sozinho e o que precisa perguntar.</span>;
   if (autonomia === "livre") return <span style={{ color: "var(--alerta-claro)" }}>Roda comandos e edita arquivos sem perguntar nada. Tudo fica registrado na trilha da missão.</span>;
-  const a = cfg.dados?.atual;
-  if (!a) return <span>lendo as regras…</span>;
-  if (!a.ligado) return <span style={{ color: "var(--aguardo)" }}>A aprovação automática está desligada na Configuração: vai pedir tudo, como em "propor ações". <a href="#configuracao">ligar</a></span>;
-  return <span>Aprova sozinho só em host não produtivo do inventário: {a.comandos.length} comando(s) da lista{a.catalogo ? " e as ações do catálogo" : ""}. Produção, protegido e GitLab, GitOps ou Vault sempre pedem. <a href="#configuracao" title={a.comandos.join("\n")}>ver regras</a></span>;
+  return null;
 }
 
 /**
@@ -107,7 +101,7 @@ export function Despachar({ aoCriar, contexto, inicial, compacto, refPedido, pro
               </select>
               <select value={autonomia} onChange={(e) => setAutonomia(e.target.value)} aria-label="autonomia" className={autonomia === "livre" ? "modo-livre" : undefined}
                 title={autonomia === "livre" ? "o agente roda comandos e edita arquivos sem perguntar; tudo fica na trilha" : undefined}>
-                {Object.entries(ROTULO_AUTONOMIA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                {Object.entries(AUTONOMIAS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
               <button className="pilula" style={{ ["--cor" as any]: COR.missao }} disabled={enviando || ax.enviando} onClick={enviar}>
                 {enviando ? t("missoes.despachar.enviando") : ax.enviando ? "anexos…" : `${t("missoes.despachar.curto")}${ax.ids.length ? ` (${ax.ids.length} anexo${ax.ids.length > 1 ? "s" : ""})` : ""}`}</button>
@@ -179,7 +173,7 @@ export function Despachar({ aoCriar, contexto, inicial, compacto, refPedido, pro
       </label>
       <label className="campo">Autonomia{autonomia === "livre" && <span className="aviso-livre"> · sem perguntar: comandos e edições rodam direto</span>}
         <select value={autonomia} onChange={(e) => setAutonomia(e.target.value)} className={autonomia === "livre" ? "modo-livre" : undefined}>
-          {Object.entries(ROTULO_AUTONOMIA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          {Object.entries(AUTONOMIAS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </label>
       <label className="campo">Teto de custo (US$, trava)

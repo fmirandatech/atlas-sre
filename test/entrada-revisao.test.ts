@@ -7,7 +7,7 @@ import { comConta, contaAtual, semConta } from "../src/core/conta-atual.ts";
 
 test("I1: escrita em /config do core e /config/pacotes são só do admin", () => {
   assert.equal(soAdmin("POST", "/config/pacote"), true);
-  assert.equal(soAdmin("POST", "/config/automatico"), true);
+  assert.equal(soAdmin("POST", "/config/assumir"), true);
   assert.equal(soAdmin("POST", "/config/estacoes/x/agenda"), true);
   assert.equal(soAdmin("GET", "/config/pacotes"), true);
   assert.equal(soAdmin("GET", "/config/pacotes?x=1"), true);

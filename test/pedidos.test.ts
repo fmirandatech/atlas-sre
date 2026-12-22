@@ -51,13 +51,13 @@ test("só entrega aprovação de missão, aprovada por uma conta, há menos de 3
   assert.equal(aprovacaoEntregavel({ ...a, ferramenta: "atlas_abrir_missao" }, agora).ok, true);
 });
 
-test("na entrega, o modo já limitado pelo teto vale mesmo sendo um que não se pede (auto-nao-prod); livre nunca", async () => {
+test("na entrega, um modo retirado de um cartão antigo vira propoe; pedido direto, não; livre nunca", async () => {
   const { conferirPedido } = await import("../src/core/pedidos.ts");
   const ags = [{ id: "plantao", nome: "Plantão", autonomiaMax: "auto-nao-prod" }];
   const pedido = conferirPedido({ agente: "plantao", modo: "auto", pedido: "x" }, ags);
-  assert.equal((pedido as any).modo, "auto-nao-prod");
+  assert.equal((pedido as any).modo, "propoe");
   assert.equal(conferirPedido({ agente: "plantao", modo: "auto-nao-prod", pedido: "x" }, ags).ok, false);   // pedido direto, não
-  assert.equal((conferirPedido({ agente: "plantao", modo: "auto-nao-prod", pedido: "x" }, ags, { jaLimitado: true }) as any).modo, "auto-nao-prod");
+  assert.equal((conferirPedido({ agente: "plantao", modo: "auto-nao-prod", pedido: "x" }, ags, { jaLimitado: true }) as any).modo, "propoe");
   assert.equal(conferirPedido({ agente: "plantao", modo: "livre", pedido: "x" }, ags, { jaLimitado: true }).ok, false);
 });
 

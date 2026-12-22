@@ -1,7 +1,7 @@
-/** Autonomia: fase de plano, automático fora de produção, modelo e raciocínio. */
+/** Autonomia: fase de plano, modos retirados, modelo e raciocínio. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { podeEscrever, normalizarAutonomia, extrairPlano, decidirAutomatico, validarAutomatico, PADRAO_AUTOMATICO, validarPerfil, validarEsforco } from "../src/core/autonomia.ts";
+import { podeEscrever, normalizarAutonomia, extrairPlano, AUTONOMIAS, validarPerfil, validarEsforco } from "../src/core/autonomia.ts";
 
 test("escrita: leitura nunca; plano só na execução; propoe e auto sim; valor antigo vira propoe", () => {
   assert.equal(podeEscrever("leitura", null), false);
@@ -11,7 +11,8 @@ test("escrita: leitura nunca; plano só na execução; propoe e auto sim; valor 
   assert.equal(podeEscrever("propoe", null), true);
   assert.equal(podeEscrever("propoe", "plano"), false);
   assert.equal(podeEscrever("auto-nao-prod", null), true);
-  assert.equal(normalizarAutonomia("executa-nao-prod"), "propoe");
+  for (const m of ["executa-nao-prod", "auto-nao-prod"]) { assert.equal(normalizarAutonomia(m), "propoe"); assert.ok(!(m in AUTONOMIAS)); }
+  assert.equal(normalizarAutonomia("toString"), "leitura");
   assert.equal(normalizarAutonomia("qualquer"), "leitura");
   for (const m of ["aceita-edicoes", "auto", "livre"]) assert.equal(normalizarAutonomia(m), m);
   assert.equal(podeEscrever("livre", null), true);
@@ -23,30 +24,24 @@ test("extrai a seção Plano", () => {
   assert.equal(extrairPlano("sem seção"), "sem seção");
 });
 
-const ligado = { ...PADRAO_AUTOMATICO, ligado: true };
-const np = { classeHost: "nao-prod", noInventario: true };
-
-test("automático: aprova só regra exata em host não produtivo do inventário", () => {
-  assert.equal(decidirAutomatico({ ...np, comando: "docker builder prune -f" }, ligado).ok, true);
-  assert.equal(decidirAutomatico({ ...np, comando: "journalctl --vacuum-time=7d" }, ligado).ok, true);
-  assert.equal(decidirAutomatico({ ...np, comando: "docker image prune -a -f" }, ligado).ok, false);
-  assert.equal(decidirAutomatico({ ...np, comando: "docker builder prune -f && rm -rf /x" }, ligado).ok, false);
-  assert.equal(decidirAutomatico({ ...np, comando: "docker builder prune -f > /tmp/x" }, ligado).ok, false);
-  assert.equal(decidirAutomatico({ classeHost: "prod", noInventario: true, comando: "docker builder prune -f" }, ligado).ok, false);
-  assert.equal(decidirAutomatico({ classeHost: "protegido", noInventario: true, comando: "docker builder prune -f" }, ligado).ok, false);
-  assert.equal(decidirAutomatico({ classeHost: "nao-prod", noInventario: false, comando: "docker builder prune -f" }, ligado).ok, false);
-  assert.equal(decidirAutomatico({ ...np, comando: "docker builder prune -f" }, PADRAO_AUTOMATICO).ok, false);
-  assert.equal(decidirAutomatico({ ...np, catalogo: true }, ligado).ok, true);
-  assert.equal(decidirAutomatico({ ...np, catalogo: true }, { ...ligado, catalogo: false }).ok, false);
-  assert.equal(decidirAutomatico({ ...np, primeiroAcessoLeitura: true }, ligado).ok, true);
-  assert.equal(decidirAutomatico({ classeHost: "prod", noInventario: true, primeiroAcessoLeitura: true }, ligado).ok, false);
+test("a retired mode as an agent's ceiling still limits: it becomes 'propoe', never no ceiling", async () => {
+  const { lerPapel } = await import("../src/core/agentes.ts");
+  const { limitarAutonomia } = await import("../src/core/tripulacao.ts");
+  for (const m of ["auto-nao-prod", "executa-nao-prod"]) {
+    assert.equal(lerPapel("x", `---\nname: X\nautonomia_max: ${m}\n---\noi`)?.autonomiaMax, "propoe");
+    assert.equal(limitarAutonomia("livre", m), "propoe");
+    assert.equal(limitarAutonomia(m, undefined), "propoe");
+    assert.equal(limitarAutonomia(m, "leitura"), "leitura");
+  }
 });
 
-test("regras: ancoradas, sem coringa largo, compilam", () => {
-  assert.deepEqual(validarAutomatico({ ligado: true, comandos: "^df -h$\n\n^uptime$" }).comandos, ["^df -h$", "^uptime$"]);
-  assert.throws(() => validarAutomatico({ comandos: ["docker prune"] }), /começar com \^/);
-  assert.throws(() => validarAutomatico({ comandos: ["^rm .*$"] }), /larga demais/);
-  assert.throws(() => validarAutomatico({ comandos: ["^a($"] }), /inválida/);
+test("infrastructure tools have no path that approves without a person", async () => {
+  const { readFileSync } = await import("node:fs");
+  const mcp = readFileSync(new URL("../src/mcp/atlas-mcp.ts", import.meta.url), "utf8");
+  // The Atlas MCP only creates approvals through aguardarDecisao, which always starts them as pending.
+  assert.doesNotMatch(mcp, /INSERT INTO atlas\.aprovacoes/);
+  const { rotasDoNucleo } = await import("../src/core/config-nucleo.ts");
+  assert.ok(!Object.keys(rotasDoNucleo(() => ({}) as any)).some((r) => r.includes("/config/automatico")));
 });
 
 test("modelo e raciocínio", () => {

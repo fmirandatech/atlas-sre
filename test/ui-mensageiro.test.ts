@@ -9,7 +9,7 @@ test("which cards belong to the Mensageiro", () => {
 });
 
 test("card 2: the chosen agent and mode go with the approval; never the free mode", () => {
-  assert.ok(!MODOS_DO_CARTAO.includes("livre")); assert.ok(!MODOS_DO_CARTAO.includes("auto-nao-prod"));
+  assert.ok(!MODOS_DO_CARTAO.includes("livre"));
   assert.deepEqual(envioDoCartao({ categoria: "mensageiro-pedido" }, "aprovar", { obs: "", agente: "plantao", modo: "plano" }), { ok: true, corpo: { decisao: "aprovar", agente: "plantao", modo: "plano" } });
   assert.deepEqual(envioDoCartao({ categoria: "mensageiro-pedido" }, "negar", { obs: "fora do escopo" }), { ok: true, corpo: { decisao: "negar", observacao: "fora do escopo" } });
   assert.equal(envioDoCartao({ categoria: "mensageiro-pedido" }, "aprovar", { obs: "só se der" }).ok, false);

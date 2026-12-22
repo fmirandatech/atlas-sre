@@ -11,7 +11,6 @@
  * vazio = nenhum) sobrescreve a lista de pacotes numa execução pontual.
  */
 import { readFileSync, existsSync, writeFileSync, renameSync } from "node:fs";
-import { PADRAO_AUTOMATICO, validarAutomatico, type ConfigAutomatico } from "./autonomia.ts";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { parse as parseYaml, parseDocument, Document } from "yaml";
@@ -35,8 +34,6 @@ export interface ConfigAtlas {
   inventario: Record<string, any>;
   /** Onde o operador assume a sessão de uma missão (ver assumir.ts). */
   assumir: Record<string, any>;
-  /** Portão: aprovação automática fora de produção (ver autonomia.ts). */
-  portao: { automatico: ConfigAutomatico };
   /** Esteira: análise por IA das falhas de pipeline (1ª vez de cada assinatura) e os tetos de custo. */
   esteira: { ia_automatica: boolean; teto_diario_usd: number; teto_por_analise_usd: number };
 }
@@ -52,7 +49,6 @@ export const PADRAO: ConfigAtlas = {
   missoes: { simultaneas: 2, teto_usd: 3, max_turnos: 60 },
   inventario: {},
   assumir: {},
-  portao: { automatico: PADRAO_AUTOMATICO },
   esteira: { ia_automatica: true, teto_diario_usd: 1, teto_por_analise_usd: 0.15 },
 };
 
@@ -104,11 +100,10 @@ export function mesclar(bruto: any, env: Record<string, string | undefined> = {}
     inventario: b.inventario && typeof b.inventario === "object" ? b.inventario : {},
     assumir: b.assumir && typeof b.assumir === "object" ? b.assumir : {},
     esteira: (() => { try { return validarEsteira(b.esteira ?? {}); } catch { return PADRAO.esteira; } })(),
-    portao: { automatico: b.portao?.automatico ? (() => { try { return validarAutomatico(b.portao.automatico); } catch { return PADRAO_AUTOMATICO; } })() : PADRAO_AUTOMATICO },
   };
 }
 
-// Instância de pacote: o SEU arquivo (a política do portão, o inventário e os motores não são comuns).
+// Instância de pacote: o SEU arquivo (o inventário e os motores não são comuns).
 export const CAMINHO_CONFIG = process.env.ATLAS_CONFIG
   || (INSTANCIA ? join(homedir(), ".config", "atlas", `atlas.config-${INSTANCIA.id}.yaml`) : join(ROOT, "atlas.config.yaml"));
 
