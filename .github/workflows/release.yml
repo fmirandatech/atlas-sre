@@ -1,0 +1,35 @@
+name: Release
+
+# Keeps a pull request open with the next version and its CHANGELOG. Nothing is released
+# until a person merges that pull request; then the tag and the GitHub release are created.
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: Release pull request
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # the release branch, the tag and the release
+      pull-requests: write
+      issues: write # the labels release-please uses
+      actions: write # to start the CI below
+    steps:
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        id: release
+      # GitHub does not run workflows for a pull request opened by a workflow, and main requires the CI.
+      - name: Run the CI on the release pull request
+        if: steps.release.outputs.pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ fromJSON(steps.release.outputs.pr || '{}').headBranchName }}
+        run: gh workflow run ci.yml --repo "$REPO" --ref "$BRANCH"

@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch: # release.yml starts it on the release pull request
 
 # Read-only token, no secrets: a pull request runs code nobody has reviewed yet.
 permissions:
