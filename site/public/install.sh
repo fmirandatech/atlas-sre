@@ -11,7 +11,8 @@
 #
 # Options, as environment variables (put them before "bash", e.g. "| ATLAS_DIR=~/src/atlas bash"):
 #   ATLAS_DIR   where to keep the code (default: ~/atlas-sre)
-#   ATLAS_REF   branch or tag to clone (default: main)
+#   ATLAS_REF   branch or tag for a NEW clone (default: main). When the folder
+#               already exists, it is updated on its current branch instead.
 set -euo pipefail
 
 # Everything runs inside main, called on the last line: if the download stops
@@ -30,11 +31,17 @@ main() {
   if [ -d "$dir/.git" ]; then
     local origin
     origin=$(git -C "$dir" remote get-url origin 2>/dev/null || true)
+    # Accepts HTTPS and SSH remotes of the official repository. The match is
+    # case-sensitive: a remote typed with other capitals is refused.
     case "$origin" in
       *github.com/fmirandatech/atlas-sre|*github.com/fmirandatech/atlas-sre.git) ;;
+      git@github.com:fmirandatech/atlas-sre|git@github.com:fmirandatech/atlas-sre.git) ;;
       *) die "$dir is a git repository, but not Atlas SRE. Choose another folder with ATLAS_DIR." ;;
     esac
-    say "Updating Atlas SRE in $dir"
+    local branch
+    branch=$(git -C "$dir" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "?")
+    [ "$branch" = HEAD ] && branch="detached"
+    say "Updating Atlas SRE in $dir (branch $branch)"
     git -C "$dir" pull --ff-only || die "could not update $dir (local changes?). Fix it there and run this again."
   elif [ -e "$dir" ]; then
     die "$dir already exists and is not an Atlas SRE checkout. Choose another folder with ATLAS_DIR."
