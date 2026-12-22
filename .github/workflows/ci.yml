@@ -32,6 +32,18 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --no-audit --no-fund
+      # Atlas needs mise, and the tests that use it skip themselves without it.
+      - name: Install mise
+        env:
+          VERSION: v2026.12.15
+          SHA256: 4c77424757584f22625ded67881298f1a7131da2284ad60aab6b765f24c96b2d
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/mise" "https://github.com/jdx/mise/releases/download/$VERSION/mise-$VERSION-linux-x64"
+          echo "$SHA256  $RUNNER_TEMP/bin/mise" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/mise"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/bin/mise" --version
       # The same files as "npm test", split in three.
       - run: node --test --test-shard=${{ matrix.shard }}/3 "test/*.test.ts" "packs/exemplo/test/*.test.ts"
         env:
