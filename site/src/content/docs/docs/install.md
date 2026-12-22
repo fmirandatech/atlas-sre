@@ -2,7 +2,7 @@
 title: Install
 description: Requirements, the one-command installer, and the first access at http://localhost:8780.
 sourceFile: docs/INSTALAR.md
-sourceCommit: "4560427"
+sourceCommit: "367a196"
 sidebar:
   order: 2
 ---
