@@ -19,6 +19,13 @@ O Atlas nunca pede a senha da sua conta do Claude, e não lê, não guarda e nã
 macOS e Windows ainda não são atendidos.
 
 ## Instalar
+Em uma linha:
+```bash
+curl -fsSL https://atlas.postbridges.io/install.sh | bash
+```
+Esse script ([leia antes, se quiser](https://atlas.postbridges.io/install.sh)) baixa o repositório em `~/atlas-sre`, ou atualiza se ele já estiver lá, e roda o `./instalar.sh`. Para usar outra pasta: `curl -fsSL https://atlas.postbridges.io/install.sh | ATLAS_DIR=~/src/atlas bash`.
+
+Ou, passo a passo:
 ```bash
 git clone https://github.com/fmirandatech/atlas-sre.git
 cd atlas-sre
