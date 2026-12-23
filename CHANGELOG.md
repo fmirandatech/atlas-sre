@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.0-beta.5](https://github.com/fmirandatech/atlas-sre/compare/v0.1.0-beta.4...v0.1.0-beta.5) (2026-12-23)
+
+
+### New
+
+* **ui:** show the installed version in the menu ([3749c56](https://github.com/fmirandatech/atlas-sre/commit/3749c5638b6f645ded740601e4ff9573d469533c))
+
+
+### Fixed
+
+* **ui:** always answer when someone looks for a new version ([f44388f](https://github.com/fmirandatech/atlas-sre/commit/f44388f0022f33cc6692668ddbb1d8c3b704db7c))
+
 ## [0.1.0-beta.4](https://github.com/fmirandatech/atlas-sre/compare/v0.1.0-beta.3...v0.1.0-beta.4) (2026-12-23)
 
 
