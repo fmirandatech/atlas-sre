@@ -165,6 +165,8 @@ export const CATALOGO_BASE = {
   "versao.pelo-terminal": "Atualizar pelo terminal",
   "versao.novidades": "O que há de novo",
   "versao.sem-resumo": "Sem resumo.",
+  "versao.pagina-antiga": "O Atlas foi atualizado para a {versao}. Recarregue para usar a tela nova; o que você estiver escrevendo aqui se perde.",
+  "versao.recarregar": "recarregar",
   "versao.acompanhar": "acompanhar",
   "versao.cancelar": "cancelar",
   "versao.backup": "Backup em",

@@ -20,6 +20,8 @@ export interface Versao {
 export const ROTA_DA_VERSAO = "#configuracao?aba=atlas";
 
 let estado: Versao | null = null, semAcesso = false, janela = false;
+/** The version that served this page: another one on the server means that the page is old. */
+let daPagina: string | null = null;
 const ouvintes = new Set<() => void>();
 const avisarTodos = () => { for (const f of ouvintes) f(); };
 const publicar = (v: Versao) => { estado = v; avisarTodos(); };
@@ -34,6 +36,7 @@ async function ler(): Promise<void> {
   const primeira = !estado, v: Versao = await r.json();
   // The page was opened with an update under way: show it, unless it is only waiting.
   if (primeira && v.andamento && emAndamento(v.andamento.fase) && v.andamento.fase !== "esperando") janela = true;
+  daPagina ??= v.atual;
   publicar(v);
 }
 async function pedir(rota: "procurar" | "depois" | "config" | "instalar" | "cancelar", corpo: object = {}): Promise<void> {
@@ -58,6 +61,12 @@ export function FaixaDaVersao() {
     <div className="aviso faixa-versao" role="status">
       <span className="faixa-versao-texto">{t("versao.janela.titulo", { versao: v.andamento.para })}: {t(`versao.passo.${v.andamento.fase as Exclude<Fase, Fim>}`)}</span>
       <button className="pilula contorno" onClick={() => abrirJanela(true)}>{t("versao.acompanhar")}</button>
+    </div>
+  );
+  if (v && daPagina && v.atual !== daPagina) return (
+    <div className="aviso faixa-versao" role="status">
+      <span className="faixa-versao-texto">{t("versao.pagina-antiga", { versao: v.atual })}</span>
+      <button className="pilula" style={{ ["--cor" as any]: COR.saude }} onClick={() => location.reload()}>{t("versao.recarregar")}</button>
     </div>
   );
   if (!v?.avisar || !v.nova) return null;
@@ -85,7 +94,9 @@ export function JanelaDaAtualizacao() {
       if (!vivo) return;
       setFora(!j);
       if (j?.andamento && estado) {
-        // The new version is in place: load its screen.
+        // The new version is in place: load its screen. With the window hidden, the person may be writing
+        // somewhere else: the band offers to reload instead.
+        if (j.andamento.fase === "pronto" && !janela) { await ler(); return; }
         if (j.andamento.fase === "pronto") { location.hash = ROTA_DA_VERSAO; location.reload(); return; }
         publicar({ ...estado, andamento: j.andamento });
       }
