@@ -50,7 +50,6 @@ export function validarRegistro(bruto: unknown): PacoteDoRegistro[] {
     if (!pastaBruta) throw new Error(`pacote "${id}": falta a pasta`);
     const pasta = pastaBruta.replace(/^~(?=\/|$)/, homedir());
     if (!pasta.startsWith("/")) throw new Error(`pacote "${id}": a pasta tem de ser um caminho absoluto (${pastaBruta})`);
-    if (!existsSync(pasta)) throw new Error(`pacote "${id}": a pasta ${pasta} não existe`);
     const banco = String(x?.banco ?? "");
     if (!RE_BANCO.test(banco)) throw new Error(`pacote "${id}": nome de banco inválido: "${banco}"`);
     const doBanco = out.find((p) => p.banco === banco);
@@ -78,10 +77,11 @@ export function lerRegistro(caminho: string = CAMINHO_REGISTRO): PacoteDoRegistr
   return validarRegistro(parseYaml(readFileSync(caminho, "utf8")));
 }
 
-/** O pacote pelo id; lança se não estiver registrado. */
+/** The package by its id; throws if it is not registered or its folder is gone. The folder is only checked here, so that one missing folder does not stop the other packages. */
 export function doRegistro(id: string, regs: PacoteDoRegistro[] = lerRegistro()): PacoteDoRegistro {
   const p = regs.find((r) => r.id === id);
   if (!p) throw new Error(`pacote "${id}" não está no registro (${CAMINHO_REGISTRO})`);
+  if (!existsSync(p.pasta)) throw new Error(`pacote "${id}": a pasta ${p.pasta} não existe; devolva a pasta ou corrija o caminho em ${CAMINHO_REGISTRO}`);
   return p;
 }
 

@@ -32,8 +32,13 @@ test("id inválido falha", () => {
   assert.throws(() => validarRegistro(ok({ id: "Banco X" })), /Banco X/);
 });
 
-test("pasta que não existe falha", () => {
-  assert.throws(() => validarRegistro(ok({ pasta: "/nao/existe/b" })), /\/nao\/existe\/b/);
+test("a package whose folder is gone does not take the others down: only it fails, and says why", () => {
+  const arq = join(base, "sem-pasta.yaml");
+  writeFileSync(arq, `pacotes:\n  - { id: cliente-a, nome: A, pasta: ${a}, banco: atlas_a, porta_core: 8789, porta_web: 8788 }\n  - { id: cliente-b, nome: B, pasta: /nao/existe/b, banco: atlas_b, porta_core: 8799, porta_web: 8798 }\n`);
+  const r = lerRegistro(arq);
+  assert.deepEqual(r.map((p) => p.id), ["cliente-a", "cliente-b"]);
+  assert.equal(doRegistro("cliente-a", r).pasta, a);
+  assert.throws(() => doRegistro("cliente-b", r), /cliente-b.*\/nao\/existe\/b não existe/);
 });
 
 test("arquivo ausente é lista vazia", () => {
