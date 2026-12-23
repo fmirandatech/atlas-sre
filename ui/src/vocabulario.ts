@@ -155,6 +155,8 @@ export const CATALOGO_BASE = {
   "versao.sino": "Atlas {versao} disponível",
   "versao.atual": "Esta instalação usa a versão {versao}.",
   "versao.em-dia": "Não há versão mais nova neste canal.",
+  "versao.busca.em-dia": "Busca feita às {hora}: você já está na versão mais nova, a {versao}.",
+  "versao.busca.achou": "Busca feita às {hora}: a {versao} está disponível. Veja abaixo o que muda.",
   "versao.publicada": "publicada {quando}",
   "versao.github": "ver a versão no GitHub",
   "versao.como": "Para atualizar, rode este comando num terminal desta máquina. Se houver missão em andamento, ele avisa e não interrompe o agente.",

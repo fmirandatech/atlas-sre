@@ -15,3 +15,5 @@ export function passosDe(fase: Fase): { id: Passo; situacao: Situacao }[] {
 export const emAndamento = (f: Fase) => !["pronto", "falhou", "voltou", "ajuda"].includes(f);
 export const podeCancelar = (f: Fase) => ["conferindo", "baixando", "preparando", "esperando"].includes(f);
 export const recente = (quando: string, agora = Date.now()) => agora - Date.parse(quando) < 24 * 3600_000;
+/** What to answer to someone who asked to look for a new version: there is always an answer. */
+export const respostaDaBusca = (v: { nova: { versao: string } | null; erro: string | null }): "falhou" | "achou" | "em-dia" => (v.erro ? "falhou" : v.nova ? "achou" : "em-dia");
