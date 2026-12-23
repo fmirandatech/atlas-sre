@@ -388,17 +388,24 @@ export function criarEntrada(d: DepsEntrada): Server {
     if (m === "GET" && r === "/entrada/pacotes") {
       return json(res, 200, { pacotes: d.registro().filter((p) => podeVer(conta, p.id)).map((p) => ({ id: p.id, nome: p.nome })) });
     }
-    // New version of Atlas: only announces and postpones; updating is still done in the terminal.
+    // New version of Atlas. Only a signed-in administrator gets here (a terminal key does not); updating is done by another service.
     if (d.atualizacao && (r === "/entrada/atualizacao" || r.startsWith("/entrada/atualizacao/"))) {
       if (conta.papel !== "admin") return json(res, 403, { erro: "só o administrador cuida da versão do Atlas" });
       const a = d.atualizacao;
       if (m === "GET" && r === "/entrada/atualizacao") return json(res, 200, await a.ver(conta.nome));
+      if (m === "GET" && r === "/entrada/atualizacao/andamento") return json(res, 200, { andamento: await a.andamento() });
       if (m !== "POST") return json(res, 404, { erro: "não encontrado" });
       const b = await lerJson(req);
       try {
         if (r === "/entrada/atualizacao/procurar") await a.procurar();
         else if (r === "/entrada/atualizacao/depois") await a.adiar(conta.nome, String(b?.versao ?? ""));
-        else if (r === "/entrada/atualizacao/config") {
+        else if (r === "/entrada/atualizacao/instalar") {
+          await a.instalar(conta.nome, String(b?.versao ?? ""), b?.quando);
+          await d.armazem.evento("atualizacao-pedida", conta.nome, ip, { versao: b.versao, quando: b.quando });
+        } else if (r === "/entrada/atualizacao/cancelar") {
+          await a.cancelar();
+          await d.armazem.evento("atualizacao-cancelada", conta.nome, ip);
+        } else if (r === "/entrada/atualizacao/config") {
           const mudanca = { ...(b?.ligada !== undefined ? { ligada: b.ligada } : {}), ...(b?.canal !== undefined ? { canal: b.canal } : {}) };
           await a.configurar(mudanca);
           await d.armazem.evento("atualizacao-config", conta.nome, ip, mudanca);

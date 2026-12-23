@@ -16,6 +16,7 @@ git pull
 When a new version is out, the administrator sees a notice at the top of the screen and in the bell, with what changed. **Configuração › Atlas** (settings) shows the installed version, a button to check right away, the choice between final versions only or test versions too, and a switch to turn the check off. Atlas asks GitHub once a day which versions were published, and the request carries nothing about your installation.
 
 ## With backup and automatic return
+On screen, in **Configuração › Atlas** (settings) or in the notice itself, click **instalar e reiniciar** ("install and restart"). Only the administrator sees the button, and a window shows the progress. From the terminal, in the Atlas folder:
 ```bash
 ./atualizar.sh
 ```

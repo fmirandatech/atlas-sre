@@ -69,7 +69,13 @@ const terminais = {
 // New versions (issue #53): one question to GitHub a day at most; the round only looks at the clock and the database.
 const { criarAtualizacao, guardaDoBanco } = await import("./atualizacao.ts");
 const { readFileSync } = await import("node:fs");
-const atualizacao = criarAtualizacao({ versao: String(JSON.parse(readFileSync(`${cfgAtlas.root}/package.json`, "utf8")).version), raiz: cfgAtlas.root, guarda: guardaDoBanco(q) });
+const { SERVICO, estadoAtual, pedir } = await import("../atualizar/pedido.ts");
+const VERSAO = String(JSON.parse(readFileSync(`${cfgAtlas.root}/package.json`, "utf8")).version);
+const servico = {
+  andamento: () => estadoAtual(homedir(), depsOnb.systemctl), pedir: (p: Parameters<typeof pedir>[2]) => pedir(homedir(), VERSAO, p, depsOnb.systemctl),
+  cancelar: async () => { await depsOnb.systemctl(["stop", "--no-block", SERVICO]); },
+};
+const atualizacao = criarAtualizacao({ versao: VERSAO, servico, raiz: cfgAtlas.root, guarda: guardaDoBanco(q) });
 const rodadaDeVersao = () => atualizacao.rodada().catch((e) => console.error(`busca de versão nova: ${e.message}`));
 void rodadaDeVersao();
 setInterval(rodadaDeVersao, 15 * 60_000).unref();

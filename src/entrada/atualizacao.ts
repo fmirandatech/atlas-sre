@@ -1,10 +1,13 @@
 /**
  * New versions of Atlas: asks GitHub for the published releases once a day and keeps the answer, so that
- * the screen can say there is something new. It only announces: nothing here downloads or changes code.
+ * the screen can say there is something new. Nothing here downloads or changes code: when an administrator
+ * asks for the update, it only leaves the request for the atlas-atualizar service (src/atualizar).
  * The request carries nothing about this installation, and the administrator can turn it off.
  */
 import type { Q } from "./contas.ts";
-import { canalPadrao, lerReleases, novaVersao, resumoEmPortugues, type Canal, type Release } from "./versoes.ts";
+import type { Pedido } from "../atualizar/regras.ts";
+import type { Estado } from "../atualizar/troca.ts";
+import { canalPadrao, compararVersoes, lerReleases, novaVersao, resumoEmPortugues, type Canal, type Release } from "./versoes.ts";
 import { API_DE_VERSOES, PAGINA } from "../atualizar/origem.ts";
 
 const DIA = 24 * 3600_000, HORA = 3600_000, MINUTO = 60_000;
@@ -18,7 +21,10 @@ export interface GuardaDaAtualizacao {
 }
 export interface VisaoDaAtualizacao {
   atual: string; ligada: boolean; canal: Canal; verificado_em: string | null; erro: string | null;
-  nova: { versao: string; publicada_em: string | null; resumo: string; endereco: string } | null;
+  nova: { versao: string; publicada_em: string | null; resumo: string; endereco: string; /** Signed: it can be installed from here. */ assinada: boolean } | null;
+  /** The installed version and the ones before it, newest first. */
+  historico: { versao: string; publicada_em: string | null; resumo: string }[];
+  andamento: Estado | null;
   /** Show the notice to this account now: on, something new, and not postponed. */
   avisar: boolean;
   /** How to update from a terminal. */
@@ -30,7 +36,12 @@ export interface Atualizacao {
   procurar(): Promise<void>;
   adiar(conta: string, versao: string): Promise<void>;
   configurar(m: { ligada?: boolean; canal?: Canal }): Promise<void>;
+  instalar(conta: string, versao: string, quando: Pedido["quando"]): Promise<void>;
+  cancelar(): Promise<void>;
+  andamento(): Promise<Estado | null>;
 }
+/** The atlas-atualizar service. */
+export interface ServicoDeAtualizacao { andamento(): Promise<Estado | null>; pedir(p: Pedido): Promise<void>; cancelar(): Promise<void> }
 
 /** The published releases, straight from GitHub's public API, without credentials. */
 export async function buscarNoGitHub(): Promise<Release[]> {
@@ -46,7 +57,7 @@ export async function buscarNoGitHub(): Promise<Release[]> {
   return lerReleases(corpo);
 }
 
-export function criarAtualizacao(d: { versao: string; raiz: string; guarda: GuardaDaAtualizacao; buscar?: () => Promise<Release[]>; agora?: () => number }): Atualizacao {
+export function criarAtualizacao(d: { versao: string; raiz: string; guarda: GuardaDaAtualizacao; servico: ServicoDeAtualizacao; buscar?: () => Promise<Release[]>; agora?: () => number }): Atualizacao {
   const agora = d.agora ?? Date.now, buscar = d.buscar ?? buscarNoGitHub;
   const idade = (quando: string | null) => (quando ? agora() - Date.parse(quando) : Infinity);
   let andando: Promise<void> | null = null;
@@ -62,22 +73,27 @@ export function criarAtualizacao(d: { versao: string; raiz: string; guarda: Guar
     return { canal, nova: novaVersao(e.releases, d.versao, canal) };
   };
 
+  const semAssinatura = (e: EstadoDaBusca) => { const { nova } = oferta(e); return !!nova && !nova.assinada; };
+
   return {
     async ver(conta) {
-      const [e, adiada] = await Promise.all([d.guarda.ler(), d.guarda.adiada(conta)]);
+      const [e, adiada, andamento] = await Promise.all([d.guarda.ler(), d.guarda.adiada(conta), d.servico.andamento()]);
       const { canal, nova } = oferta(e);
       const calada = !!nova && adiada?.versao === nova.versao && Date.parse(adiada.ate) > agora();
       return {
         atual: d.versao, ligada: e.ligada, canal, verificado_em: e.verificado_em, erro: e.erro,
-        nova: nova && { versao: nova.versao, publicada_em: nova.publicada_em, resumo: resumoEmPortugues(nova.texto), endereco: `${PAGINA}/releases/tag/v${nova.versao}` },
+        nova: nova && { versao: nova.versao, publicada_em: nova.publicada_em, resumo: resumoEmPortugues(nova.texto), endereco: `${PAGINA}/releases/tag/v${nova.versao}`, assinada: nova.assinada === true },
+        historico: e.releases.filter((r) => { try { return compararVersoes(r.versao, d.versao) <= 0; } catch { return false; } }).sort((a, b) => compararVersoes(b.versao, a.versao))
+          .slice(0, 10).map((r) => ({ versao: r.versao, publicada_em: r.publicada_em, resumo: resumoEmPortugues(r.texto) })),
+        andamento,
         avisar: e.ligada && !!nova && !calada,
         comando: `cd '${d.raiz.replaceAll("'", "'\\''")}' && git pull && ./instalar.sh`,
       };
     },
-    /** Called now and then: asks when the last answer is a day old, and waits an hour after a failure. */
+    /** Called now and then: asks when the last answer is a day old (an hour, if the new version was not signed yet), and waits an hour after a failure. */
     async rodada() {
       const e = await d.guarda.ler();
-      if (e.ligada && idade(e.verificado_em) >= DIA && idade(e.tentado_em) >= HORA) await pedir();
+      if (e.ligada && idade(e.verificado_em) >= (semAssinatura(e) ? HORA : DIA) && idade(e.tentado_em) >= HORA) await pedir();
     },
     /** The person asked. At most once a minute. */
     async procurar() {
@@ -87,6 +103,19 @@ export function criarAtualizacao(d: { versao: string; raiz: string; guarda: Guar
     async adiar(conta, versao) {
       if (oferta(await d.guarda.ler()).nova?.versao !== versao) throw new Error("essa não é a versão oferecida agora; recarregue a página");
       await d.guarda.adiar(conta, versao, new Date(agora() + DIA).toISOString());
+    },
+    andamento: () => d.servico.andamento(),
+    async instalar(conta, versao, quando) {
+      const { nova } = oferta(await d.guarda.ler());
+      if (nova?.versao !== versao) throw new Error("essa não é a versão oferecida agora; recarregue a página");
+      if (!nova.assinada) throw new Error("essa versão ainda não foi assinada; procure de novo mais tarde ou atualize pelo terminal");
+      if (quando !== "agora" && quando !== "sem-missoes") throw new Error("diga quando atualizar: agora ou quando as missões terminarem");
+      await d.servico.pedir({ para: versao, quando, quem: conta });
+    },
+    async cancelar() {
+      const e = await d.servico.andamento();
+      if (!e || !["conferindo", "baixando", "preparando", "esperando"].includes(e.fase)) throw new Error("não dá mais para cancelar: a troca já começou ou a atualização terminou");
+      await d.servico.cancelar();
     },
     async configurar(m) {
       if (m.ligada !== undefined && typeof m.ligada !== "boolean") throw new Error("ligada tem de ser verdadeiro ou falso");
