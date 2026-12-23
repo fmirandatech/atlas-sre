@@ -5,7 +5,8 @@ import { criarAtualizacao, type EstadoDaBusca, type GuardaDaAtualizacao } from "
 import type { Release } from "../src/entrada/versoes.ts";
 
 const HORA = 3600_000;
-function montar(o: { versao?: string; estado?: Partial<EstadoDaBusca>; buscar?: () => Promise<Release[]> } = {}) {
+const semServico = { andamento: async () => null, pedir: async () => {}, cancelar: async () => {} };
+function montar(o: { servico?: Partial<typeof semServico> & Record<string, any>; versao?: string; estado?: Partial<EstadoDaBusca>; buscar?: () => Promise<Release[]> } = {}) {
   let agora = Date.parse("2027-01-10T12:00:00Z"), pedidos = 0;
   let estado: EstadoDaBusca = { ligada: true, canal: null, verificado_em: null, tentado_em: null, erro: null, releases: [], ...o.estado };
   const adiadas = new Map<string, { versao: string; ate: string }>();
@@ -16,8 +17,8 @@ function montar(o: { versao?: string; estado?: Partial<EstadoDaBusca>; buscar?: 
     async adiar(conta, versao, ate) { adiadas.set(conta, { versao, ate }); },
   };
   const a = criarAtualizacao({
-    versao: o.versao ?? "0.1.0-beta.1", raiz: "/srv/o atlas", guarda, agora: () => agora,
-    buscar: async () => { pedidos++; return o.buscar ? o.buscar() : [{ versao: "0.1.0-beta.2", publicada_em: "2027-01-10T00:00:00Z", texto: "### Português\n\n- novo" }]; },
+    versao: o.versao ?? "0.1.0-beta.1", raiz: "/srv/o atlas", servico: { ...semServico, ...o.servico } as any, guarda, agora: () => agora,
+    buscar: async () => { pedidos++; return o.buscar ? o.buscar() : [{ versao: "0.1.0-beta.2", publicada_em: "2027-01-10T00:00:00Z", texto: "### Português\n\n- novo", assinada: true }]; },
   });
   return { a, passar: (ms: number) => { agora += ms; }, pedidos: () => pedidos, estado: () => estado };
 }
@@ -99,4 +100,38 @@ test("after updating, the notice goes away by itself", async () => {
 
 test("the terminal command quotes the folder", async () => {
   assert.equal((await montar().a.ver("ana")).comando, "cd '/srv/o atlas' && git pull && ./instalar.sh");
+});
+
+test("install: only the version on offer, only if signed, and the request says who asked", async () => {
+  const pedidos: any[] = [], servico = { pedir: async (p: any) => { pedidos.push(p); } };
+  const rel = (assinada?: true) => ({ releases: [{ versao: "0.1.0-beta.2", publicada_em: null, texto: "", ...(assinada ? { assinada } : {}) }] });
+  const sem = montar({ servico, estado: rel() });
+  assert.equal((await sem.a.ver("ana")).nova!.assinada, false);
+  await assert.rejects(sem.a.instalar("ana", "0.1.0-beta.2", "agora"), /assinada/);
+  const m = montar({ servico, estado: rel(true) });
+  assert.equal((await m.a.ver("ana")).nova!.assinada, true);
+  await assert.rejects(m.a.instalar("ana", "9.9.9", "agora"), /não é a versão/);
+  await assert.rejects(m.a.instalar("ana", "0.1.0-beta.2", "ja" as any), /quando/);
+  assert.deepEqual(pedidos, []);
+  await m.a.instalar("ana", "0.1.0-beta.2", "sem-missoes");
+  assert.deepEqual(pedidos, [{ para: "0.1.0-beta.2", quando: "sem-missoes", quem: "ana" }]);
+});
+
+test("a version still without a signature is looked at again in an hour, not in a day", async () => {
+  const m = montar({ buscar: async () => [{ versao: "0.1.0-beta.2", publicada_em: null, texto: "" }] }); await m.a.rodada(); m.passar(30 * 60_000); await m.a.rodada();
+  assert.equal(m.pedidos(), 1);
+  m.passar(31 * 60_000); await m.a.rodada(); assert.equal(m.pedidos(), 2);
+});
+
+test("cancel: only before the switch begins", async () => {
+  let fase: any = "esperando", n = 0; const m = montar({ servico: { andamento: async () => ({ fase }), cancelar: async () => { n++; } } });
+  await m.a.cancelar(); assert.equal(n, 1);
+  for (fase of ["copiando", "trocando", "testando", "voltando", "pronto"]) await assert.rejects(m.a.cancelar(), /não dá mais/);
+  assert.equal(n, 1);
+});
+
+test("what is new: the installed version and the ones before it, newest first", async () => {
+  const rs = ["0.1.0-beta.1", "0.1.0-beta.3", "0.1.0-beta.2"].map((versao) => ({ versao, publicada_em: null, texto: `### Português\n\nsobre ${versao}` }));
+  const v = await montar({ versao: "0.1.0-beta.2", estado: { releases: rs } }).a.ver("ana");
+  assert.deepEqual(v.historico.map((h) => [h.versao, h.resumo]), [["0.1.0-beta.2", "sobre 0.1.0-beta.2"], ["0.1.0-beta.1", "sobre 0.1.0-beta.1"]]);
 });

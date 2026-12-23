@@ -344,6 +344,8 @@ test("new version: only the administrator sees it, postpones, checks and changes
     async procurar() { feito.push("procurar"); },
     async adiar(conta: string, versao: string) { if (versao !== "0.2.0") throw new Error("essa não é a versão oferecida"); feito.push([conta, versao]); },
     async configurar(m: any) { feito.push(m); },
+    async instalar(conta: string, versao: string, quando: string) { feito.push(["instalar", conta, versao, quando]); }, async cancelar() { feito.push("cancelar"); },
+    async andamento() { return { fase: "preparando" }; },
   };
   const s = criarEntrada({ armazem, registro: () => [], segredo: () => SEG, origem: ORIGEM, proxyConfiavel: false, endereco: "127.0.0.1", atualizacao });
   await new Promise<void>((r) => s.listen(0, "127.0.0.1", r));
@@ -353,7 +355,8 @@ test("new version: only the administrator sees it, postpones, checks and changes
     const post = (rota: string, cookie: string, corpo: object = {}, origin = ORIGEM) => pedir(rota, { metodo: "POST", cookie, cabecalhos: { origin, "content-type": "application/json" }, corpo: JSON.stringify(corpo) });
     assert.equal((await pedir("/entrada/atualizacao")).status, 401);
     assert.equal((await pedir("/entrada/atualizacao", { cookie: ana })).status, 403);
-    for (const r of ["procurar", "depois", "config"]) assert.equal((await post(`/entrada/atualizacao/${r}`, ana, { versao: "0.2.0" })).status, 403);
+    assert.equal((await pedir("/entrada/atualizacao/andamento", { cookie: ana })).status, 403);
+    for (const r of ["procurar", "depois", "config", "instalar", "cancelar"]) assert.equal((await post(`/entrada/atualizacao/${r}`, ana, { versao: "0.2.0" })).status, 403);
     assert.equal((await post("/entrada/atualizacao/procurar", adm, {}, "http://mal.exemplo")).status, 403);
     assert.deepEqual(feito, []);
     assert.deepEqual(JSON.parse((await pedir("/entrada/atualizacao", { cookie: adm })).corpo), { atual: "0.1.0", conta: "adm" });
@@ -362,5 +365,14 @@ test("new version: only the administrator sees it, postpones, checks and changes
     assert.equal((await post("/entrada/atualizacao/depois", adm, { versao: "9.9.9" })).status, 400);
     assert.equal((await post("/entrada/atualizacao/config", adm, { ligada: false, canal: "beta", outro: 1 })).status, 200);
     assert.deepEqual(feito, ["procurar", ["adm", "0.2.0"], { ligada: false, canal: "beta" }]);
+    // Updating: a signed-in administrator, from the known address. A terminal key (what an AI in a terminal has) opens nothing here.
+    feito.length = 0;
+    assert.equal((await pedir("/entrada/atualizacao/instalar", { metodo: "POST", cabecalhos: { origin: ORIGEM, authorization: "Bearer x" }, corpo: "{}" })).status, 401);
+    assert.equal((await post("/entrada/atualizacao/instalar", adm, { versao: "0.2.0", quando: "agora" }, "http://mal.exemplo")).status, 403);
+    assert.deepEqual(feito, []);
+    assert.equal((await post("/entrada/atualizacao/instalar", adm, { versao: "0.2.0", quando: "agora" })).status, 200);
+    assert.equal((await post("/entrada/atualizacao/cancelar", adm)).status, 200);
+    assert.deepEqual(JSON.parse((await pedir("/entrada/atualizacao/andamento", { cookie: adm })).corpo), { andamento: { fase: "preparando" } });
+    assert.deepEqual(feito, [["instalar", "adm", "0.2.0", "agora"], "cancelar"]);
   } finally { base = antes; s.closeAllConnections(); s.close(); }
 });
