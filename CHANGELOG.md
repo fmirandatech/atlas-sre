@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.0-beta.4](https://github.com/fmirandatech/atlas-sre/compare/v0.1.0-beta.3...v0.1.0-beta.4) (2026-12-23)
+
+
+### Fixed
+
+* **pacotes:** a missing folder only stops its own package ([b1a1e53](https://github.com/fmirandatech/atlas-sre/commit/b1a1e5339515ba0e6e5212655ce300ffa079b559))
+
 ## [0.1.0-beta.3](https://github.com/fmirandatech/atlas-sre/compare/v0.1.0-beta.2...v0.1.0-beta.3) (2026-12-23)
 
 
