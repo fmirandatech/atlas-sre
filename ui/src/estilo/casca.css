@@ -237,6 +237,8 @@
 .versao-terminal summary { cursor: pointer; padding: 4px 0; }
 .versao-motivo { white-space: pre-line; overflow-wrap: anywhere; }
 :root .aviso.versao-pronta { border-color: color-mix(in srgb, var(--saude) 45%, transparent); border-left-color: var(--saude); background: color-mix(in srgb, var(--saude) 9%, var(--casco)); }
+.versao-resposta { animation: acende 0.6s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .versao-resposta { animation: none; } }
 .versao-janela:focus { outline: none; }
 .versao-passos { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
 .versao-passos li { display: flex; align-items: center; gap: 10px; color: var(--texto-fraco); }

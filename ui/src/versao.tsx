@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BASE } from "./api.ts";
 import { Painel, COR, Copiar, Md, desde } from "./pecas.tsx";
 import { t } from "./vocabulario.ts";
-import { emAndamento, passosDe, podeCancelar, recente, type Fase, type Fim } from "./versao-logica.ts";
+import { emAndamento, passosDe, podeCancelar, recente, respostaDaBusca, type Fase, type Fim } from "./versao-logica.ts";
 
 export interface Andamento { fase: Fase; de: string; para: string; quem: string; inicio: string; atualizado: string; erro: string | null; backup: string | null; missoes?: number }
 export interface Versao {
@@ -133,15 +133,21 @@ export function JanelaDaAtualizacao() {
 
 export function PainelDaVersao() {
   const v = useVersao(), a = v?.andamento, correndo = !!a && emAndamento(a.fase);
-  const [ocupado, setOcupado] = useState(false), [erro, setErro] = useState("");
+  const [ocupado, setOcupado] = useState(false), [erro, setErro] = useState(""), [procurou, setProcurou] = useState(false);
   if (!v) return null;
+  const resposta = procurou && respostaDaBusca(v);
   const fazer = async (rota: "procurar" | "config" | "instalar", corpo?: object) => {
-    setOcupado(true); setErro("");
-    try { await pedir(rota, corpo); if (rota === "instalar") abrirJanela(true); } catch (e: any) { setErro(e.message); } finally { setOcupado(false); }
+    setOcupado(true); setErro(""); setProcurou(false);
+    try { await pedir(rota, corpo); if (rota === "instalar") abrirJanela(true); if (rota === "procurar") setProcurou(true); } catch (e: any) { setErro(e.message); } finally { setOcupado(false); }
   };
   return (
     <Painel titulo={t("versao.titulo")} cor={COR.saude} classe="c12"
       acoes={<button className="pilula contorno" disabled={ocupado} onClick={() => void fazer("procurar")}>{ocupado ? t("versao.procurando") : t("versao.procurar")}</button>}>
+      {/* The answer sits next to the button. The time is when GitHub really answered: a second click within a minute does not ask again. */}
+      <div role="status">
+        {(erro || v.erro) && <div className="aviso erro">{erro || t("versao.falhou", { erro: v.erro! })}</div>}
+        {resposta && resposta !== "falhou" && <div className="aviso versao-pronta versao-resposta">{t(`versao.busca.${resposta}`, { hora: new Date(v.verificado_em ?? Date.now()).toLocaleTimeString("pt-BR"), versao: v.nova?.versao ?? v.atual })}</div>}
+      </div>
       {a?.fase === "pronto" && a.para === v.atual && recente(a.atualizado) && <div className="aviso versao-pronta" role="status">{t("versao.fim.pronto", { de: a.de, para: a.para })}. {a.backup && <>{t("versao.backup")} <code>{a.backup}</code></>}</div>}
       {a && ["voltou", "falhou", "ajuda"].includes(a.fase) && recente(a.atualizado) && <div className="aviso erro versao-motivo">{t(`versao.fim.${a.fase as Fim}`, { de: a.de, para: a.para })}: {a.erro}</div>}
       <p>{t("versao.atual", { versao: v.atual })} {!v.nova && v.verificado_em && t("versao.em-dia")}</p>
@@ -176,7 +182,6 @@ export function PainelDaVersao() {
       </div>
       <label className="linha-check"><input type="checkbox" checked={v.ligada} disabled={ocupado} onChange={(e) => void fazer("config", { ligada: e.target.checked })} /> {t("versao.ligada")}</label>
       <p className="fraco pequeno">{t("versao.privacidade")} {v.verificado_em ? t("versao.verificado", { quando: desde(v.verificado_em) }) : t("versao.nunca")}</p>
-      {(erro || v.erro) && <div className="aviso erro" role="status">{erro || t("versao.falhou", { erro: v.erro! })}</div>}
     </Painel>
   );
 }
