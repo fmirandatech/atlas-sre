@@ -32,7 +32,17 @@ ssh-keygen -t ed25519 -f ~/.ssh/atlas-release -C atlas-release
 
 A cada versão:
 ```bash
-.github/scripts/sign-release.sh v0.1.0-beta.1 ~/.ssh/atlas-release
+.github/scripts/sign-release.sh v0.1.0-beta.3 ~/.ssh/atlas-release
 ```
 
-O script assina um arquivo pequeno com a versão, o commit e o hash do conteúdo, e anexa os dois arquivos à release. A chave pública será publicada no repositório junto com o atualizador ([#53](https://github.com/fmirandatech/atlas-sre/issues/53)), que vai conferi-la. Até lá, a assinatura é opcional.
+O script assina um arquivo pequeno com a versão, o commit e o hash do conteúdo, e anexa os dois arquivos à release. O atualizador só instala versões assinadas por uma chave de `deploy/release-signers`, e usa a lista da versão **já instalada**. Por isso, uma chave nova entra primeiro numa versão assinada pela antiga.
+
+Se a chave for perdida, ponha a nova em `deploy/release-signers`, publique, e avise que essa versão se instala pelo terminal, com `git pull` e `./instalar.sh`.
+
+## Quando a versão precisa do sudo
+O atualizador não usa `sudo`. Se uma versão mudar algo no `instalar.sh` que precise dele, acrescente-a no `package.json`, e o atualizador manda a pessoa para o terminal:
+```json
+"atlas": { "pelo_terminal": ["0.2.0"] }
+```
+
+O banco também tem uma regra: a versão anterior precisa funcionar com o esquema da nova, porque a volta não restaura o backup. Acrescente tabelas e colunas; não apague nem renomeie as que a anterior usa.

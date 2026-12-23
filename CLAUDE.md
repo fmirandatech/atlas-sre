@@ -14,6 +14,7 @@ Idioma do projeto, em duas regras:
 - `src/core`: o atlas-core de cada pacote: missões, cartões de permissão, equipe, trilha.
 - `src/dashboard`: o atlas-web de cada pacote: serve a interface e as leituras.
 - `src/mcp`: o servidor MCP do Atlas, com as ferramentas que os agentes recebem do próprio Atlas.
+- `src/atualizar`: o atualizador, que troca a versão do Atlas quando uma pessoa pede, com backup e volta automática.
 - `src/temas` e `ui/src/temas`: a conferência e os temas embutidos.
 - `ui/`: a interface.
 - `catalogo/agentes`: os agentes prontos.

@@ -251,6 +251,16 @@ test("the request and the signed text are read strictly", () => {
   assert.ok(precisaDoTerminal(["0.3.0"], "0.2.0", "0.4.0")); assert.ok(!precisaDoTerminal(["0.3.0"], "0.3.0", "0.4.0")); assert.ok(!precisaDoTerminal(["0.5.0"], "0.3.0", "0.4.0")); assert.ok(!precisaDoTerminal(undefined, "0.3.0", "0.4.0"));
 });
 
+test("on the way back it waits for the whole time: the database may still be coming up", async (t) => {
+  const c = await cena(t); c.publicar("0.1.0-beta.2"); let n = 0, volta = false;
+  c.no.falha = (l) => { if (/instalar\.ts/.test(l)) { volta = true; return "quebrou"; } return null; };
+  c.a.responde = async () => !volta || ++n > 40;
+  const rodar = c.a.rodar; let quedas = 0;
+  c.a.rodar = async (p, args, o) => { const s = await rodar(p, args, o); return args[1] === "show" && volta && n <= 40 ? s.replace("NRestarts=0", `NRestarts=${quedas++}`) : s; };
+  await atualizar(c.a, pedido("0.1.0-beta.2"));
+  assert.equal(lerEstado(c.a.home)!.fase, "voltou");
+});
+
 test("the request is taken once, and a dead updater does not look alive", async () => {
   const { pedir, pegarPedido, estadoAtual } = await import("../src/atualizar/pedido.ts");
   const { mudarEstado } = await import("../src/atualizar/troca.ts");

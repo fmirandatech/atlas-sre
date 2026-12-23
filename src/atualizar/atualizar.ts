@@ -192,8 +192,9 @@ export async function atualizar(a: Ambiente, p: Pedido): Promise<void> {
     guardarSaida(a.home, import.meta.dirname);
     await systemctl(a, "enable", "atlas-atualizar-retomar.service").catch(() => {});
   } catch (e: any) {
+    const s = statfsSync(a.raiz), cheio = s.bavail * s.bsize < 200 * 2 ** 20;
     rmSync(trabalho, { recursive: true, force: true });
-    fase({ fase: "falhou", erro: e.message, missoes: undefined });
+    fase({ fase: "falhou", erro: cheio ? `o disco encheu durante a preparação. ${e.message}` : e.message, missoes: undefined });
     return;
   }
 
@@ -223,7 +224,7 @@ export async function atualizar(a: Ambiente, p: Pedido): Promise<void> {
     await aplicar(a);
     if (ligadas.length) await systemctl(a, "start", ...ligadas);
     fase({ fase: "testando" });
-    await conferirNoAr(a, saudaveis, portas);
+    await conferirNoAr(a, saudaveis, portas, true);
     desmarcar(a.home);
   } catch (e: any) {
     await desfazer(a, e.message);

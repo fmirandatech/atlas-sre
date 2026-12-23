@@ -79,8 +79,8 @@ async function respondeDeVerdade(porta: number): Promise<boolean> {
   try { await fetch(`http://127.0.0.1:${porta}/`, { redirect: "manual", signal: AbortSignal.timeout(4000) }); return true; } catch { return false; }
 }
 
-/** Everything answers, and stays up for a few seconds without restarting. Throws saying what did not. */
-export async function conferirNoAr(m: Maquina, saudaveis: string[], portas: number[]): Promise<void> {
+/** Everything answers, and stays up for a few seconds without restarting. Throws saying what did not. On the way back it does not give up early. */
+export async function conferirNoAr(m: Maquina, saudaveis: string[], portas: number[], desistirCedo = false): Promise<void> {
   const responde = m.responde ?? respondeDeVerdade;
   const ver = async () => Promise.all(saudaveis.map(async (u) => {
     const s = await systemctl(m, "show", u, "-p", "ActiveState", "-p", "NRestarts");
@@ -93,7 +93,7 @@ export async function conferirNoAr(m: Maquina, saudaveis: string[], portas: numb
     faltam = faltam.filter((_, n) => !r[n]);
     if (!faltam.length) break;
     // Down three times since the start: it will not come up by waiting.
-    const caindo = i % 5 === 4 && (await ver()).find((d, n) => d.vezes - inicio[n].vezes >= 3);
+    const caindo = desistirCedo && i % 5 === 4 && (await ver()).find((d, n) => d.vezes - inicio[n].vezes >= 3);
     if (caindo) throw new Error(`o serviço ${caindo.u} não ficou no ar`);
     await m.esperar(1000);
   }
