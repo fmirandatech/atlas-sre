@@ -1,1 +1,2 @@
 # Public keys that may sign a release (see RELEASING.md). The updater only trusts the ones of the installed version.
+atlas-release namespaces="atlas-release" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJNJgk3lnrhnDQPBn3AEBc2xB4WTVKFXslYGuWm54cX4 atlas-release
