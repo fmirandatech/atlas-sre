@@ -3,6 +3,20 @@
 ## [0.1.0-beta.5](https://github.com/fmirandatech/atlas-sre/compare/v0.1.0-beta.4...v0.1.0-beta.5) (2026-12-23)
 
 
+### English
+
+**The version is now easy to find, and the check always answers.** The administrator sees the installed version at the end of the menu. Click it to read what is new, look for an update and install it.
+
+- **procurar agora** ("check now") used to look broken when you already had the newest version. Now it always says what it found, and when.
+- **ver o que mudou** ("see what changed") did nothing if the settings were open on another tab. Now it always takes you to the version panel.
+
+### Português
+
+**Ficou fácil achar a versão, e a busca sempre responde.** O administrador vê a versão instalada no fim do menu. Clique nela para ler as novidades, procurar uma atualização e instalar.
+
+- O **procurar agora** parecia quebrado quando você já estava na versão mais nova. Agora ele sempre diz o que achou, e a que horas.
+- O **ver o que mudou** não fazia nada se a Configuração estivesse aberta em outra aba. Agora sempre leva ao painel da versão.
+
 ### New
 
 * **ui:** show the installed version in the menu ([3749c56](https://github.com/fmirandatech/atlas-sre/commit/3749c5638b6f645ded740601e4ff9573d469533c))
