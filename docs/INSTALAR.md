@@ -50,6 +50,21 @@ git pull
 ```
 Quando sai uma versão nova, o administrador vê um aviso no topo da tela e no sino, com o que mudou. Em **Configuração › Atlas** ficam a versão instalada, o botão para procurar na hora, a escolha entre só as versões finais ou também as de teste, e a opção de desligar a busca. O Atlas pergunta ao GitHub uma vez por dia quais versões foram publicadas e não envia nada sobre a sua instalação no pedido.
 
+### Com backup e volta automática
+```bash
+./atualizar.sh
+```
+
+Ele mostra o que muda, pergunta e então instala a versão publicada mais nova, sem `sudo`:
+1. Com o Atlas no ar, baixa a versão, confere a assinatura do mantenedor e prepara tudo numa pasta à parte. Se algo falhar aqui, nada mudou.
+2. Faz o backup dos bancos e da configuração em `~/.local/state/atlas/backups`. Essa pasta tem senhas e só o seu usuário a lê. O Atlas não apaga backups: remova os antigos quando quiser.
+3. Troca a versão, com o Atlas fora do ar por alguns segundos, e confere se tudo subiu. Se não subiu, ou se a máquina desligou no meio, ele volta sozinho para a versão anterior.
+
+Se houver missão em andamento, ele não começa. Com `./atualizar.sh --quando-terminarem`, ele espera as missões acabarem. O backup do banco nunca é restaurado sozinho: para isso, use `pg_restore`.
+
+Ele se recusa a atualizar uma pasta com mudanças suas nos arquivos do projeto ou uma versão sem assinatura válida. Algumas versões precisam do `sudo`; nesse caso ele avisa, e o caminho é o `git pull` com o `./instalar.sh`. Para ver os detalhes: `journalctl --user -u atlas-atualizar`.
+
+### Pelo instalador
 O instalador atualiza as dependências, a interface, os serviços e o banco de cada pacote ligado, e reinicia tudo com o código novo. As suas contas, missões, pacotes e configurações ficam como estão. Se houver missão em andamento, ele para antes e avisa, para não interromper o agente.
 
 Os arquivos dos serviços em `~/.config/systemd/user/atlas-*` são do instalador: quando um muda, a versão anterior fica ao lado, com `.antes` no nome. Para ajustar um serviço sem perder o ajuste na próxima atualização, use `systemctl --user edit <serviço>`.

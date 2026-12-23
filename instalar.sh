@@ -92,6 +92,9 @@ done
 sudo systemctl enable --now postgresql >/dev/null 2>&1 || falha "não consegui ligar o Postgres." "Veja: sudo systemctl status postgresql"
 [ "${REINICIAR_PG:-0}" = 1 ] && sudo systemctl restart postgresql
 ok "Postgres no ar."
+case $(systemctl --user is-active atlas-atualizar.service 2>/dev/null || true) in
+  active|activating) falha "o Atlas está se atualizando agora." "Espere terminar: journalctl --user -fu atlas-atualizar" ;;
+esac
 # Atualização: os serviços reiniciam no fim, e isso interromperia um agente no meio do trabalho.
 for ID in $(pacotes_ligados); do
   N=$(missoes_em_andamento "$ID")
@@ -137,6 +140,7 @@ passo "Serviços do Atlas"
 sudo loginctl enable-linger "$(id -un)" || falha "não consegui ligar o linger." "Sem ele, os serviços param quando você sai da sessão."
 "$NODE" src/instalar.ts --sem-build --sem-banco --sobrescrever >/dev/null || falha "o instalador dos serviços falhou." "Rode \"$NODE src/instalar.ts --sem-build --sem-banco --sobrescrever\" em $RAIZ para ver o erro."
 systemctl --user daemon-reload
+systemctl --user enable atlas-atualizar-retomar.service >/dev/null 2>&1 || true   # só age se uma atualização parar no meio
 ok "unidades instaladas."
 
 esperar_provisionamento() {  # $1 = id do pacote

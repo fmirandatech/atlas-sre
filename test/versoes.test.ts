@@ -43,6 +43,13 @@ test("GitHub's answer: drafts and tags that are not a version are left out, and 
   assert.deepEqual(lerReleases({ message: "rate limit" }), []);
 });
 
+test("a release counts as signed only with both files", () => {
+  const de = (...nomes: string[]) => lerReleases([{ tag_name: "v0.2.0", draft: false, published_at: null, body: "", assets: nomes.map((name) => ({ name })) }])[0].assinada;
+  assert.equal(de("atlas-sre-v0.2.0.txt", "atlas-sre-v0.2.0.txt.sig"), true);
+  assert.equal(de("atlas-sre-v0.2.0.txt"), undefined);
+  assert.equal(de("atlas-sre-v0.1.0.txt", "atlas-sre-v0.1.0.txt.sig"), undefined);
+});
+
 test("a version GitHub marks as prerelease counts as one even without a suffix", () => {
   const lista = lerReleases([{ tag_name: "v0.5.0", draft: false, prerelease: true, published_at: null, body: null }]);
   assert.equal(novaVersao(lista, "0.1.0", "estavel"), null);

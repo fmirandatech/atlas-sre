@@ -32,7 +32,17 @@ ssh-keygen -t ed25519 -f ~/.ssh/atlas-release -C atlas-release
 
 For each release:
 ```bash
-.github/scripts/sign-release.sh v0.1.0-beta.1 ~/.ssh/atlas-release
+.github/scripts/sign-release.sh v0.1.0-beta.3 ~/.ssh/atlas-release
 ```
 
-It signs a small file with the version, the commit and the hash of the content, and attaches both files to the release. The public key will be published in the repository with the updater ([#53](https://github.com/fmirandatech/atlas-sre/issues/53)), which will check it. Until then, the signature is optional.
+It signs a small file with the version, the commit and the hash of the content, and attaches both files to the release. The updater only installs versions signed by a key in `deploy/release-signers`, and it reads the list of the version **already installed**. So a new key first ships in a version signed by the old one.
+
+If the key is lost, put the new one in `deploy/release-signers`, release, and say that this version is installed from the terminal, with `git pull` and `./instalar.sh`.
+
+## When a version needs sudo
+The updater does not use `sudo`. If a version changes something in `instalar.sh` that needs it, add the version to `package.json`, and the updater sends the person to the terminal:
+```json
+"atlas": { "pelo_terminal": ["0.2.0"] }
+```
+
+The database has a rule too: the previous version must work with the schema of the new one, because going back does not restore the backup. Add tables and columns; do not drop or rename the ones the previous version uses.

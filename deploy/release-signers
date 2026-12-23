@@ -1,0 +1,1 @@
+# Public keys that may sign a release (see RELEASING.md). The updater only trusts the ones of the installed version.
