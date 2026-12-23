@@ -54,7 +54,7 @@ export function mudarEstado(home: string, m: Partial<Estado>): Estado {
 
 /** The lines worth reading in what a program said: the ones with the error, or the last ones. Without the stack. */
 function explicacao(t: string): string {
-  const linhas = t.split("\n").filter((l) => l.trim() && !/^\s*at /.test(l)), i = linhas.findIndex((l) => /error|erro\b|fatal|failed/i.test(l));
+  const linhas = t.replace(/\x1b\[[0-9;]*m/g, "").split("\n").filter((l) => l.trim() && !/^\s*at /.test(l)), i = linhas.findIndex((l) => /error|erro\b|fatal|failed/i.test(l));
   return (i >= 0 ? linhas.slice(i, i + 5) : linhas.slice(-5)).join("\n").slice(0, 600);
 }
 
@@ -82,18 +82,22 @@ async function respondeDeVerdade(porta: number): Promise<boolean> {
 /** Everything answers, and stays up for a few seconds without restarting. Throws saying what did not. */
 export async function conferirNoAr(m: Maquina, saudaveis: string[], portas: number[]): Promise<void> {
   const responde = m.responde ?? respondeDeVerdade;
+  const ver = async () => Promise.all(saudaveis.map(async (u) => {
+    const s = await systemctl(m, "show", u, "-p", "ActiveState", "-p", "NRestarts");
+    return { u, ativa: /ActiveState=active/.test(s), vezes: Number(/NRestarts=(\d+)/.exec(s)?.[1] ?? 0) };
+  }));
   let faltam = portas;
+  const inicio = await ver();
   for (let i = 0; i < 90; i++) {
     const r = await Promise.all(faltam.map(responde));
     faltam = faltam.filter((_, n) => !r[n]);
     if (!faltam.length) break;
+    // Down three times since the start: it will not come up by waiting.
+    const caindo = i % 5 === 4 && (await ver()).find((d, n) => d.vezes - inicio[n].vezes >= 3);
+    if (caindo) throw new Error(`o serviço ${caindo.u} não ficou no ar`);
     await m.esperar(1000);
   }
   if (faltam.length) throw new Error(`o Atlas não respondeu depois de subir (porta ${faltam.join(", ")})`);
-  const ver = async () => Promise.all(saudaveis.map(async (u) => {
-    const s = await systemctl(m, "show", u, "-p", "ActiveState", "-p", "NRestarts");
-    return { u, ativa: /ActiveState=active/.test(s), vezes: /NRestarts=(\d+)/.exec(s)?.[1] ?? "0" };
-  }));
   const antes = await ver(); await m.esperar(8000); const depois = await ver();
   const ruim = depois.find((d, i) => !d.ativa || d.vezes !== antes[i].vezes);
   if (ruim) throw new Error(`o serviço ${ruim.u} não ficou no ar`);

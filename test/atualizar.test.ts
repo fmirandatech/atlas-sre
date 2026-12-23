@@ -184,7 +184,16 @@ test("on the way back, one service that cannot be stopped or started does not ho
 });
 
 test("the error of a program shows the line that explains it, not the end of a stack", async () => {
-  await assert.rejects(rodarDeVerdade("sh", ["-c", "echo 'error: falta um parentese' >&2; for i in 1 2 3 4 5 6 7 8; do echo \"    at async f (x.js:$i)\" >&2; done; exit 1"]), (e: any) => /falta um parentese/.test(e.message) && !/at async/.test(e.message));
+  await assert.rejects(rodarDeVerdade("sh", ["-c", "printf 'error: \\033[31mfalta um\\033[0m parentese\\n' >&2; for i in 1 2 3 4 5 6 7 8; do echo \"    at async f (x.js:$i)\" >&2; done; exit 1"]), (e: any) => /falta um parentese/.test(e.message) && !/at async/.test(e.message));
+});
+
+test("a service that keeps falling is noticed at once, without waiting for the whole minute and a half", async (t) => {
+  const c = await cena(t); c.publicar("0.1.0-beta.2"); let esperas = 0, quedas = 0;
+  c.a.esperar = async () => { esperas++; }; c.a.responde = async () => existsSync(join(c.raiz, "sai.txt"));
+  const rodar = c.a.rodar;
+  c.a.rodar = async (p, args, o) => { const s = await rodar(p, args, o); return args[1] === "show" && !existsSync(join(c.raiz, "sai.txt")) ? s.replace("NRestarts=0", `NRestarts=${quedas++}`) : s; };
+  await atualizar(c.a, pedido("0.1.0-beta.2"));
+  assert.equal(lerEstado(c.a.home)!.fase, "voltou"); assert.match(lerEstado(c.a.home)!.erro!, /não ficou no ar/); assert.ok(esperas < 20, String(esperas));
 });
 
 test("a new version that does not stay up is undone", async (t) => {
