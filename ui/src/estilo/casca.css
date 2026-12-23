@@ -237,6 +237,10 @@
 .versao-terminal summary { cursor: pointer; padding: 4px 0; }
 .versao-motivo { white-space: pre-line; overflow-wrap: anywhere; }
 :root .aviso.versao-pronta { border-color: color-mix(in srgb, var(--saude) 45%, transparent); border-left-color: var(--saude); background: color-mix(in srgb, var(--saude) 9%, var(--casco)); }
+.versao-menu { flex: none; display: grid; gap: 2px; width: 100%; margin-top: auto; padding: 8px; border: 0; border-radius: 8px; background: none; color: var(--texto-fraco); font: inherit; font-size: 12px; line-height: 1.35; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.versao-menu:hover, .versao-menu:focus-visible { color: var(--texto); background: color-mix(in srgb, var(--texto) 8%, transparent); }
+.versao-menu strong { color: var(--saude); font-weight: 600; }
+.folha .versao-menu { min-height: var(--alvo-toque); margin-top: 0; align-content: center; font-size: 13px; }
 .versao-resposta { animation: acende 0.6s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .versao-resposta { animation: none; } }
 .versao-janela:focus { outline: none; }

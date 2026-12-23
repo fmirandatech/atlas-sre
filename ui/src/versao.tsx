@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BASE } from "./api.ts";
 import { Painel, COR, Copiar, Md, desde } from "./pecas.tsx";
 import { t } from "./vocabulario.ts";
-import { emAndamento, passosDe, podeCancelar, recente, respostaDaBusca, type Fase, type Fim } from "./versao-logica.ts";
+import { emAndamento, passosDe, podeCancelar, recente, respostaDaBusca, situacaoNoMenu, type Fase, type Fim } from "./versao-logica.ts";
 
 export interface Andamento { fase: Fase; de: string; para: string; quem: string; inicio: string; atualizado: string; erro: string | null; backup: string | null; missoes?: number }
 export interface Versao {
@@ -17,7 +17,11 @@ export interface Versao {
   andamento: Andamento | null;
   avisar: boolean; comando: string;
 }
-export const ROTA_DA_VERSAO = "#configuracao?aba=atlas";
+const ROTA_DA_VERSAO = "#configuracao?aba=atlas";
+const ABRIR = "atlas:abrir-versao";
+/** Goes to the version panel. The settings also hear the event: with them open on another tab the address is already this one, and nothing would happen. */
+export function abrirVersao(): void { location.hash = ROTA_DA_VERSAO; dispatchEvent(new Event(ABRIR)); }
+export const ouvirAbrirVersao = (f: () => void) => { addEventListener(ABRIR, f); return () => removeEventListener(ABRIR, f); };
 
 let estado: Versao | null = null, semAcesso = false, janela = false;
 /** The version that served this page: another one on the server means that the page is old. */
@@ -75,9 +79,22 @@ export function FaixaDaVersao() {
     <div className="aviso faixa-versao" role="status">
       <span className="faixa-versao-texto">{t("versao.disponivel", { versao })}{erro && ` ${erro}`}</span>
       {v.nova.assinada && <button className="pilula" style={{ ["--cor" as any]: COR.saude }} title={t("versao.instalar.explica")} onClick={() => { setErro(""); instalar(versao, "agora").catch((e) => setErro(e.message)); }}>{t("versao.instalar")}</button>}
-      <a className="pilula contorno" href={ROTA_DA_VERSAO}>{t("versao.ver")}</a>
+      <button className="pilula contorno" onClick={abrirVersao}>{t("versao.ver")}</button>
       <button className="pilula contorno" title={t("versao.depois.explica")} onClick={() => { setErro(""); pedir("depois", { versao }).catch((e) => setErro(e.message)); }}>{t("versao.depois")}</button>
     </div>
+  );
+}
+
+/** The installed version at the end of the menu: the short way to the panel. */
+export function VersaoNoMenu({ aoAbrir }: { aoAbrir?: () => void }) {
+  const v = useVersao();
+  if (!v) return null;
+  const s = situacaoNoMenu(v);
+  return (
+    <button className={`versao-menu ${s}`} title={t("versao.menu.explica")} onClick={() => { abrirVersao(); aoAbrir?.(); }}>
+      <span>{t("versao.menu", { versao: v.atual })}</span>
+      {s !== "em-dia" && <strong>{t(`versao.menu.${s}`, { versao: v.nova?.versao ?? "" })}</strong>}
+    </button>
   );
 }
 

@@ -16,7 +16,8 @@ import { AbaTerminais } from "./AbaTerminais.tsx";
 import { AbaIntegracoes } from "./AbaIntegracoes.tsx";
 import { lerNomeHost, descreverNome, temConvencao } from "../nome-host.ts";
 import { SeletorTema } from "./SeletorTema.tsx";
-import { PainelDaVersao } from "../versao.tsx";
+import { PainelDaVersao, ouvirAbrirVersao } from "../versao.tsx";
+import { rolador } from "../rolagem.ts";
 import { InterruptorMovimento } from "../InterruptorMovimento.tsx";
 
 /** Selo PRD / HML pelo nome do host (convenção do banco); fora da convenção, nada. */
@@ -641,6 +642,7 @@ export function Configuracao({ filtroCluster, aba: abaInicial }: { filtroCluster
   const admin = !BASE || eu.dados?.papel === "admin";
   const abas = abasVisiveis({ recursos: s.dados?.recursos ?? [], admin, entrada: !!BASE });
   const [escolhida, setAba] = useState<string | null>(abaInicial ?? null);
+  useEffect(() => ouvirAbrirVersao(() => { setAba("atlas"); rolador().scrollTo({ top: 0 }); }), []);
   const aba = escolhida && abas.some((a) => a.id === escolhida) ? escolhida : abas[0]?.id ?? "atlas";
   // No celular as abas rolam de lado numa linha só: a escolhida fica sempre à vista.
   const lista = useRef<HTMLDivElement>(null);
