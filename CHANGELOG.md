@@ -3,6 +3,18 @@
 ## [0.1.0-beta.4](https://github.com/fmirandatech/atlas-sre/compare/v0.1.0-beta.3...v0.1.0-beta.4) (2026-12-23)
 
 
+### English
+
+**The first version you can install from the screen.** If you have beta.3, click **instalar e reiniciar** ("install and restart") in the notice and watch.
+
+It also fixes a problem: if the folder of one package was moved or deleted, every package stopped at the next restart. Now only that one stops, and its log says which folder is missing.
+
+### Português
+
+**A primeira versão que dá para instalar pela tela.** Se você tem a beta.3, clique em **instalar e reiniciar** no aviso e acompanhe.
+
+Ela também corrige um problema: se a pasta de um pacote fosse movida ou apagada, todos os pacotes paravam na próxima reinicialização. Agora só aquele para, e o log dele diz qual pasta falta.
+
 ### Fixed
 
 * **pacotes:** a missing folder only stops its own package ([b1a1e53](https://github.com/fmirandatech/atlas-sre/commit/b1a1e5339515ba0e6e5212655ce300ffa079b559))
