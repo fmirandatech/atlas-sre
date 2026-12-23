@@ -51,7 +51,7 @@ git pull
 Quando sai uma versão nova, o administrador vê um aviso no topo da tela e no sino, com o que mudou. Em **Configuração › Atlas** ficam a versão instalada, o botão para procurar na hora, a escolha entre só as versões finais ou também as de teste, e a opção de desligar a busca. O Atlas pergunta ao GitHub uma vez por dia quais versões foram publicadas e não envia nada sobre a sua instalação no pedido.
 
 ### Com backup e volta automática
-Pela tela, em **Configuração › Atlas** ou no próprio aviso, clique em **instalar e reiniciar**. Só o administrador vê o botão, e uma janela mostra o andamento. Pelo terminal, na pasta do Atlas:
+Pela tela, em **Configuração › Atlas** ou no próprio aviso, clique em **instalar e reiniciar**. Só o administrador vê o botão, e uma janela mostra o andamento. A versão instalada, no fim do menu, leva direto para lá. Pelo terminal, na pasta do Atlas:
 ```bash
 ./atualizar.sh
 ```

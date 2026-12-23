@@ -17,3 +17,6 @@ export const podeCancelar = (f: Fase) => ["conferindo", "baixando", "preparando"
 export const recente = (quando: string, agora = Date.now()) => agora - Date.parse(quando) < 24 * 3600_000;
 /** What to answer to someone who asked to look for a new version: there is always an answer. */
 export const respostaDaBusca = (v: { nova: { versao: string } | null; erro: string | null }): "falhou" | "achou" | "em-dia" => (v.erro ? "falhou" : v.nova ? "achou" : "em-dia");
+/** What the version in the menu says besides the number. */
+export const situacaoNoMenu = (v: { nova: { versao: string } | null; andamento: { fase: Fase } | null }): "atualizando" | "nova" | "em-dia" =>
+  v.andamento && emAndamento(v.andamento.fase) ? "atualizando" : v.nova ? "nova" : "em-dia";

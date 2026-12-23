@@ -11,7 +11,7 @@ import { atalhosDaBarra, faixaDaLargura, tecladoAberto, consumirEsc, alturaDeRef
 import { definirChamados } from "./chamados.ts";
 import { definirRegrasDeNome } from "./nomes.ts";
 import { usePacotes, SeletorPacote, Sino } from "./pacotes.tsx";
-import { FaixaDaVersao, JanelaDaAtualizacao, useAcompanharVersao } from "./versao.tsx";
+import { FaixaDaVersao, JanelaDaAtualizacao, VersaoNoMenu, useAcompanharVersao } from "./versao.tsx";
 import { Tripulacao } from "./Tripulacao.tsx";
 import { avisoDoEvento, avisoDoPedido, notificar, tituloComPendentes, pedirNotificacaoNoPrimeiroClique } from "./avisos.ts";
 import { Trilha } from "./telas/Trilha.tsx";
@@ -352,6 +352,7 @@ function App() {
           </button>
         ))}
         <div className="resto" aria-hidden="true" />
+        <VersaoNoMenu />
       </nav>
 
       <main className="conteudo"><FaixaDaVersao /><div key={rota} className={`troca-estacao ${transicao ? "com-transicao" : ""}`}>{tela}</div></main>
@@ -390,6 +391,7 @@ function App() {
         <FolhaMais estacoes={visiveis} ativa={ativa} contador={contador} fechar={fecharMais}>
           <div className="folha-indicadores">{indicadores}</div>
           <div className="folha-rodape"><Relogio /><BotaoSom /></div>
+          <VersaoNoMenu aoAbrir={fecharMais} />
         </FolhaMais>
       )}
     </div>

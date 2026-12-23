@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePopover } from "./flutuante.ts";
 import { web, BASE } from "./api.ts";
-import { useVersao, ROTA_DA_VERSAO } from "./versao.tsx";
+import { useVersao, abrirVersao } from "./versao.tsx";
 import { t } from "./vocabulario.ts";
 import { juntarContagens, linhaDoPacote, type Contagens, type ItemSino } from "./notificacoes.ts";
 
@@ -109,7 +109,7 @@ export function Sino({ pacotes, itens, total }: { pacotes: PacoteDaPonte[]; iten
       </button>
       {aberto && (
         <div ref={lista} className="sino-lista" role="menu">
-          {nova && <button role="menuitem" className="sino-item" onClick={() => { location.hash = ROTA_DA_VERSAO; setAberto(false); }}>{t("versao.sino", { versao: nova.versao })}</button>}
+          {nova && <button role="menuitem" className="sino-item" onClick={() => { abrirVersao(); setAberto(false); }}>{t("versao.sino", { versao: nova.versao })}</button>}
           {itens.map((i) => (
             <button key={i.id} role="menuitem" className={`sino-item ${i.fora ? "fora" : ""} ${i.aguardando ? "atencao" : ""}`} onClick={() => ir(i.id)}>
               {linhaDoPacote(i)}
