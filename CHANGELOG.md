@@ -3,6 +3,28 @@
 ## [0.1.0-beta.3](https://github.com/fmirandatech/atlas-sre/compare/v0.1.0-beta.2...v0.1.0-beta.3) (2026-12-23)
 
 
+### English
+
+**Atlas now updates itself, when you say so.** The notice of a new version has a button, **instalar e reiniciar** ("install and restart"). Atlas makes a backup, installs the version and comes back by itself, usually in about a minute, while a window shows each step. If the new version does not work on your machine, it returns to the one you had and says why.
+
+- With missions running, nothing is interrupted: you can have it install when they finish.
+- The button only shows for versions signed by the maintainer, and only the administrator sees it. Nothing is installed without a click.
+- Prefer the terminal? `./atualizar.sh` does the same.
+- Configuração › Atlas (settings) now also shows what changed in the version you have and in the ones before it.
+
+**To get to this version**, use the terminal one last time: `git pull` and `./instalar.sh`, in the Atlas folder. The button works from the next version on.
+
+### Português
+
+**O Atlas agora se atualiza sozinho, quando você mandar.** O aviso de versão nova tem um botão, **instalar e reiniciar**. O Atlas faz o backup, instala a versão e volta sozinho, em geral em cerca de um minuto, com uma janela mostrando cada etapa. Se a versão nova não funcionar na sua máquina, ele volta para a que você tinha e diz por quê.
+
+- Com missões em andamento, nada é interrompido: dá para mandar instalar quando elas terminarem.
+- O botão só aparece para versões assinadas pelo mantenedor, e só o administrador vê. Nada é instalado sem um clique.
+- Prefere o terminal? O `./atualizar.sh` faz o mesmo.
+- Configuração › Atlas agora também mostra o que mudou na versão que você tem e nas anteriores.
+
+**Para chegar a esta versão**, use o terminal uma última vez: `git pull` e `./instalar.sh`, na pasta do Atlas. O botão funciona a partir da próxima versão.
+
 ### New
 
 * **atualizar:** trust the maintainer's release key ([ebbe84a](https://github.com/fmirandatech/atlas-sre/commit/ebbe84a09d3bc508d5301c362b1a236747066481)), refs [#53](https://github.com/fmirandatech/atlas-sre/issues/53)
