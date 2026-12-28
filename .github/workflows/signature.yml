@@ -1,0 +1,35 @@
+name: Release signature
+
+# Signing is done by hand, away from GitHub, and is easy to forget. This opens an issue
+# when the newest release is still not signed. It never signs anything and has no key.
+on:
+  schedule:
+    - cron: "17 11 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: signature
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Newest release is signed
+    if: github.repository == 'fmirandatech/atlas-sre' # not in forks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: node .github/scripts/check-signatures.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}

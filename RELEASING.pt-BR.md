@@ -37,6 +37,10 @@ A cada versão:
 
 O script assina um arquivo pequeno com a versão, o commit e o hash do conteúdo, e anexa os dois arquivos à release. O atualizador só instala versões assinadas por uma chave de `deploy/release-signers`, e usa a lista da versão **já instalada**. Por isso, uma chave nova entra primeiro numa versão assinada pela antiga.
 
+Se o comando parecer parado depois de `Signing file`, ele está esperando a senha: num ambiente gráfico, o pedido pode abrir numa janela escondida atrás de outras. Para digitar a senha no terminal, ponha `env -u SSH_AUTH_SOCK SSH_ASKPASS_REQUIRE=never` antes do comando.
+
+Uma vez por dia, um workflow confere a versão mais nova e abre uma issue se ela ainda não estiver assinada. Ele só procura os dois arquivos; não tem chave e não assina nada.
+
 Se a chave for perdida, ponha a nova em `deploy/release-signers`, publique, e avise que essa versão se instala pelo terminal, com `git pull` e `./instalar.sh`.
 
 ## Quando a versão precisa do sudo
