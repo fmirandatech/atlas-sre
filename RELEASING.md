@@ -37,6 +37,10 @@ For each release:
 
 It signs a small file with the version, the commit and the hash of the content, and attaches both files to the release. The updater only installs versions signed by a key in `deploy/release-signers`, and it reads the list of the version **already installed**. So a new key first ships in a version signed by the old one.
 
+If the command seems stuck after `Signing file`, it is waiting for the passphrase: on a desktop, the prompt may open in a window hidden behind others. To type it in the terminal instead, put `env -u SSH_AUTH_SOCK SSH_ASKPASS_REQUIRE=never` before the command.
+
+Once a day, a workflow checks the newest release and opens an issue if it is still not signed. It only looks for the two files; it has no key and signs nothing.
+
 If the key is lost, put the new one in `deploy/release-signers`, release, and say that this version is installed from the terminal, with `git pull` and `./instalar.sh`.
 
 ## When a version needs sudo
